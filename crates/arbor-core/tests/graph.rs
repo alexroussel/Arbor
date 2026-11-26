@@ -164,4 +164,40 @@ fn large_fixture_loads_fast() {
     );
     assert!(g.len() >= 100_000);
     assert_eq!(first.len(), 2000);
+    let started = std::time::Instant::now();
+    let q = arbor_core::search::parse("commit 99").unwrap();
+    let found = arbor_core::search::search(&g, &common::git(), &path, &q).unwrap();
+    let first_search = started.elapsed();
+    let started = std::time::Instant::now();
+    arbor_core::search::search(&g, &common::git(), &path, &q).unwrap();
+    println!(
+        "search hits={} first={first_search:?} cached={:?}",
+        found.len(),
+        started.elapsed()
+    );
+}
+
+#[test]
+fn searches_by_text_author_type_file_change_and_date() {
+    use arbor_core::search::{parse, search};
+    let (f, _) = branchy();
+    let g = common::git();
+    let graph = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    let find = |q: &str| -> Vec<String> {
+        let rows = search(&graph, &g, f.path(), &parse(q).unwrap()).unwrap();
+        let all = graph.rows(0, graph.len()).unwrap();
+        rows.iter()
+            .map(|&r| all[r as usize].summary.clone())
+            .collect()
+    };
+    assert_eq!(find("c1"), ["C1"]);
+    assert_eq!(find("message:c"), ["C2", "C1"]);
+    assert_eq!(find("author:fixture type:merge"), ["M"]);
+    assert_eq!(find("@me").len(), 6);
+    assert_eq!(find("file:c.txt"), ["C2", "C1"]);
+    assert_eq!(find("change:2"), ["C2"]);
+    assert_eq!(find("before:2000-01-01"), Vec::<String>::new());
+    assert_eq!(find("after:2000-01-01").len(), 6);
+    let sha = graph.rows(0, 1).unwrap()[0].sha.clone();
+    assert_eq!(find(&format!("sha:{}", &sha[..7])), ["D"]);
 }

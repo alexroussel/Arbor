@@ -112,6 +112,19 @@ pub struct Graph {
     edge_start: Vec<u32>,
     index: HashMap<ObjectId, u32>,
     pub elapsed_ms: u64,
+    /// Lower-cased commit metadata, built on the first search.
+    search_index: std::sync::OnceLock<Vec<SearchEntry>>,
+}
+
+/// Searchable metadata of one row (lower-cased).
+#[derive(Debug, Clone)]
+pub struct SearchEntry {
+    pub sha: String,
+    pub message: String,
+    pub name: String,
+    pub email: String,
+    /// Author time, seconds since the Unix epoch.
+    pub time: i64,
 }
 
 impl std::fmt::Debug for Graph {
@@ -374,7 +387,37 @@ impl Graph {
             edge_start,
             index,
             elapsed_ms,
+            search_index: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Metadata of every row for searching; decoded once, then cached.
+    pub fn search_index(&self) -> Result<&[SearchEntry]> {
+        if let Some(index) = self.search_index.get() {
+            return Ok(index);
+        }
+        let repo = self.repo.to_thread_local();
+        let mut entries = Vec::with_capacity(self.nodes.len());
+        for node in &self.nodes {
+            let commit = repo.find_commit(node.id).map_err(walk_error)?;
+            let (name, email, time) = match commit.author() {
+                Ok(sig) => (
+                    sig.name.to_string().to_lowercase(),
+                    sig.email.to_string().to_lowercase(),
+                    sig.time().map(|t| t.seconds).unwrap_or(node.time),
+                ),
+                Err(_) => (String::new(), String::new(), node.time),
+            };
+            entries.push(SearchEntry {
+                sha: node.id.to_string(),
+                message: commit.message_raw_sloppy().to_string().to_lowercase(),
+                name,
+                email,
+                time,
+            });
+        }
+        let _ = self.search_index.set(entries);
+        Ok(self.search_index.get().expect("just set"))
     }
 
     pub fn len(&self) -> usize {
