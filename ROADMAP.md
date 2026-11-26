@@ -26,8 +26,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 **AC**
 
 - [ ] `pnpm tauri build` produces a native artifact for all 6 targets in CI > Note: workflow written; to be validated on the first push to GitHub.
-- [ ] Cold start < 1.5 s on an average machine > Note: to be measured once the release build runs locally.
-- [ ] `cargo test` and `pnpm test` are green
+- [x] Cold start < 1.5 s on an average machine
+      > Note: release build on Windows 11 x64: 340–349 ms from process start to the first
+      > IPC call of the mounted frontend (3 runs). Binary 6.4 MB, NSIS installer 2.6 MB.
+- [x] `cargo test` and `pnpm test` are green
+      > Note: 18 Rust tests (unit + integration on generated repos), 34 frontend tests,
+      > clippy `-D warnings`, rustfmt, ESLint, Prettier, tsc and the language guard all pass.
 
 ---
 
