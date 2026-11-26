@@ -75,20 +75,20 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [~] Folder tree for `/` branches, collapsed state persisted > Note: collapsed state not persisted yet.
 - [ ] Multi-select delete with confirmation listing the branches
 - [ ] "+" button on each section header
-- [~] `Ctrl/Cmd + J` toggle, resizable > Note: resizable, toolbar toggle; shortcut pending.
+- [x] `Ctrl/Cmd + J` toggle, resizable
 
 ### 1.4 Commit panel (right)
 
 - [~] WIP mode: Unstaged / Staged lists, stage/unstage all, per-file hover button, `S`/`U`,
   `Ctrl/Cmd + Shift + S`; path/tree view toggle; discard via trash icon with
-  `arbor-backup` safety stash (7 days); renames as one entry > Note: missing tree view and `Ctrl/Cmd + Shift + S`.
+  `arbor-backup` safety stash (7 days); renames as one entry > Note: missing tree view.
 - [x] Message: Summary with 72-char soft warning, Description, draft per branch
 - [~] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete > Note: Amend, Sign, Skip hooks done; co-author trailers supported by the backend.
 - [x] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)
 - [~] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
   stats, quick actions > Note: quick actions pending.
 - [~] Range mode: commit list + combined files > Note: commit list only.
-- [~] `Ctrl/Cmd + K` toggle, resizable > Note: resizable, toolbar toggle; shortcut pending.
+- [x] `Ctrl/Cmd + K` toggle, resizable
 
 ### 1.5 Diff viewer (Monaco)
 
@@ -119,8 +119,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.8 Command palette and shortcuts
 
-- [ ] `Ctrl/Cmd + P` fuzzy palette: actions, branches, files, repos, tabs, preferences,
-      "Open in…" detected IDEs; frequency ranking
+- [~] `Ctrl/Cmd + P` fuzzy palette: actions, branches, files, repos, tabs, preferences,
+  "Open in…" detected IDEs; frequency ranking > Note: all sources except "Open in…" IDEs, which need external tool detection.
 - [ ] Shortcuts screen (`Ctrl/Cmd + /`) with rebinding
 
 ### 1.9 Status bar and preferences
