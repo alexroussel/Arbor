@@ -1,0 +1,25 @@
+{
+  "name": "arbor-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:mock": "pnpm --filter @arbor/desktop dev:mock",
+    "tauri": "pnpm --filter @arbor/desktop tauri",
+    "build": "pnpm --filter @arbor/desktop build",
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "fixtures": "node scripts/fixtures/generate.mjs",
+    "check:lang": "node scripts/check-lang.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "prettier": "^3.10.1"
+  }
+}

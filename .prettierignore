@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+target/
+dist/
+apps/desktop/src/ipc/bindings.ts
+apps/desktop/src-tauri/gen/
+target/
+docs/screenshots/
+.claude/

@@ -1,0 +1,248 @@
+# Arbor Roadmap
+
+Each phase ends with **acceptance criteria (AC)**. A phase is done only when every AC is
+checked (green tests + visual check). Deviations are noted inline with `> Note:`.
+
+Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
+
+---
+
+## Phase 0 — Foundations
+
+- [x] Monorepo: `apps/desktop` (Tauri + React), `crates/arbor-core`, `crates/arbor-tauri`
+      (in `apps/desktop/src-tauri`), `packages/ui`, `scripts/fixtures`
+- [x] Fixture generators: linear, 50 branches, criss-cross merges, 100k commits, conflicts,
+      submodules, LFS, worktrees, renames
+- [x] CI: lint + tests on `ubuntu-latest`, `windows-latest`, `macos-latest`
+- [x] CI: release build matrix incl. ARM runners (`macos-15`, `windows-11-arm`, `ubuntu-24.04-arm`)
+- [x] CI: "no French outside `i18n/fr`" guard
+- [x] Frontend "mock IPC" mode working in a plain browser
+- [x] Git detection at startup (min 2.40) + help screen with per-OS install links
+- [x] `git_exec` module: `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, timeout, cancellation, progress streaming
+- [x] SQLite store for recent repositories
+- [x] Welcome screen (new tab): open, clone, init, recent repos with search (`Ctrl/Cmd + Alt + F`)
+- [x] i18n (English + French), bundled Inter + JetBrains Mono, dark/light/high-contrast tokens
+
+**AC**
+
+- [ ] `pnpm tauri build` produces a native artifact for all 6 targets in CI > Note: workflow written; to be validated on the first push to GitHub.
+- [ ] Cold start < 1.5 s on an average machine > Note: to be measured once the release build runs locally.
+- [ ] `cargo test` and `pnpm test` are green
+
+---
+
+## Phase 1 — Core: graph, staging, commit, sync
+
+### 1.1 Repositories and tabs
+
+- [ ] Open (folder picker, drop a folder on the window, CLI argument `arbor /path`)
+- [ ] Clone (URL, folder, optional shallow depth, live progress)
+- [ ] Init (with `.gitignore` and license templates)
+- [ ] Tabs: one tab = one repo; reorder by drag; dropdown of all open repos; hover = full path
+- [ ] Tab context menu: rename (alias), close others, open in file manager / terminal / editor
+- [ ] `Ctrl/Cmd + T` new tab, `Ctrl/Cmd + W` close, `Ctrl/Cmd + 1…9` go to tab
+- [ ] Restore tabs on relaunch
+- [ ] Repository manager: sortable list (resizable columns), project folders, scan a parent folder
+
+### 1.2 Commit graph
+
+- [ ] Stable lane algorithm in Rust; first-parent straight; lane 0 = current or pinned branch
+- [ ] Bézier curves for merges/forks; stable color per branch; freed lanes reused
+- [ ] Incremental load: first 2,000 commits immediately, rest in background
+- [ ] Nodes: commit with avatar (initials by default), smaller merge node, dashed WIP node with
+      file counters, rounded-square stash node, one WIP node per dirty worktree
+- [ ] Columns: Branch/Tag, Graph, Message (+ Author, Date, SHA, Changes); show/hide, reorder,
+      resize; persisted per repo; author filter
+- [ ] Ref labels: lane-colored pills, local/remote icons, ✓ checked-out, ahead/behind badges,
+      PR icon, tag icon, "+N" overflow on hover
+- [ ] Interactions: click, Shift+click range (combined diff), Ctrl/Cmd+click compare,
+      double-click checkout, ghost branch on hover, branch highlight on hover,
+      hide/solo branch or remote, pin to lane 0, "Go to HEAD", dim merges,
+      hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav
+- [ ] Search `Ctrl/Cmd + F` with `@me`, `message:`, `author:`, `sha:`, `file:`, `change:`,
+      `type:stash`, `after:`, `before:`; highlight + counter; filter mode
+- [ ] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
+      reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
+      copy SHA/message/remote link, create patch)
+- [ ] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
+      upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin)
+
+### 1.3 Left panel (List mode)
+
+- [ ] Filter (`Ctrl/Cmd + Alt + F`), fuzzy, `origin/` or `origin:` remote filter
+- [ ] Sections: Local, Remote, Pull Requests, Issues, Teams (phase 3), Tags, Stashes,
+      Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters
+- [ ] Folder tree for `/` branches, collapsed state persisted
+- [ ] Multi-select delete with confirmation listing the branches
+- [ ] "+" button on each section header
+- [ ] `Ctrl/Cmd + J` toggle, resizable
+
+### 1.4 Commit panel (right)
+
+- [ ] WIP mode: Unstaged / Staged lists, stage/unstage all, per-file hover button, `S`/`U`,
+      `Ctrl/Cmd + Shift + S`; path/tree view toggle; discard via trash icon with
+      `arbor-backup` safety stash (7 days); renames as one entry
+- [ ] Message: Summary with 72-char soft warning, Description, draft per branch
+- [ ] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete
+- [ ] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)
+- [ ] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
+      stats, quick actions
+- [ ] Range mode: commit list + combined files
+- [ ] `Ctrl/Cmd + K` toggle, resizable
+
+### 1.5 Diff viewer (Monaco)
+
+- [ ] Hunk / Inline / Split modes (persisted); syntax highlight, word diff, minimap, wrap,
+      prev/next change, search, ignore whitespace
+- [ ] Stage / unstage / discard per hunk and per line
+- [ ] Images: side-by-side, slider, difference; binaries: metadata
+- [ ] Edit in built-in editor (`Ctrl/Cmd + S`); open in external editor / diff tool
+
+### 1.6 Sync and branches
+
+- [ ] Pull menu (fetch all, ff if possible, ff only, rebase) — choice becomes default
+- [ ] Push (offer upstream creation; force only with lease, double confirmation)
+- [ ] Inline branch creation in the graph; Stash / Pop buttons
+- [ ] Auto-fetch (off, 1, 5, 10, 30 min) + "last fetch X min ago"
+- [ ] Remote branch checkout creates tracking branch; auto-stash on checkout
+- [ ] Stash: create (message, include untracked), apply, pop, drop, diff, rename
+- [ ] Tags: create, push, delete local/remote
+- [ ] Remotes: add, rename, edit URL, remove, fetch one
+- [ ] Auth via credential helpers / SSH agent; clear auth error screen with "Configure"
+
+### 1.7 Undo / Redo
+
+- [ ] Operation journal (reflog + ref snapshots) for checkout, commit, amend, branch
+      create/delete/rename, merge, rebase, reset, cherry-pick, drop, discard
+- [ ] Toolbar buttons + `Ctrl/Cmd + Z` / `Ctrl/Cmd + Shift + Z` (not in text fields)
+- [ ] Undo tooltip names the exact action; non-undoable ops flagged in confirmations
+
+### 1.8 Command palette and shortcuts
+
+- [ ] `Ctrl/Cmd + P` fuzzy palette: actions, branches, files, repos, tabs, preferences,
+      "Open in…" detected IDEs; frequency ranking
+- [ ] Shortcuts screen (`Ctrl/Cmd + /`) with rebinding
+
+### 1.9 Status bar and preferences
+
+- [ ] Status bar: Launchpad summary slot, running op with progress + cancel, zoom selector
+- [ ] Preferences: General, Profiles, Appearance, Editor, Git, Terminal, External tools,
+      Integrations, AI, Shortcuts, Language, Advanced; search
+
+**AC Phase 1**
+
+- [ ] 100k commits / 300 branches fixture: graph visible < 1 s, scrolling at 60 fps
+- [ ] Clone, branch, edit, stage one line, commit, push, undo everything — no terminal
+- [ ] Visually checked in dark and light themes, at 100 % and 200 % zoom
+
+---
+
+## Phase 2 — Advanced operations, all visual
+
+- [ ] 2.1 Drag & drop: branch→branch menu (merge, rebase, interactive rebase, fast-forward,
+      create PR, reset), local→remote (push, force with lease, ff), commits→branch
+      (cherry-pick), stash→WIP (apply), file→terminal (insert path)
+- [ ] 2.2 Merge (commit / ff / squash) with dry-run conflict prediction badge; rebase with
+      pause banner (step n/m — continue, skip, abort); multi cherry-pick; single-file
+      cherry-pick; revert incl. merge commits (parent choice explained)
+- [ ] 2.3 Visual interactive rebase: Pick/Reword/Squash/Fixup/Drop (`P R S F D`), drag to
+      reorder, reword modal, squash message preview, live result graph, start/reset/cancel,
+      undo afterwards; disabled on merge commits with explanation
+- [ ] 2.4 Merge tool: conflict list with "2/5 resolved", take all ours/theirs, 3-pane view
+      (ours, theirs, editable output), per-hunk/per-line checkboxes, take both (order),
+      prev/next conflict, base toggle, mark resolved, open in external tool
+- [ ] 2.5 File history (rename-aware) and blame (age color bar, jump to commit); folder history
+- [ ] 2.6 Submodules, Git LFS, worktrees (grouped tabs), Git Flow, GPG/SSH signing with
+      verified badge, hooks output panel, `.gitignore` actions, patches, profiles, SSH key generation
+- [ ] 2.7 Integrated terminal (`Alt/Option + T`): multiple tabs per repo/worktree, OS shell,
+      dimmed when unfocused, graph refresh after git commands, simple git completion (bonus)
+
+**AC Phase 2**
+
+- [ ] Beginner resolves 3 conflicts on the "conflicts" fixture with the mouse only
+- [ ] 10-commit interactive rebase (reorder + squash + reword + drop) by drag & drop, then Undo
+- [ ] Every context menu of section 1.2 works
+
+---
+
+## Phase 3 — Hosting integrations, PRs, issues, Launchpad
+
+- [ ] Providers: GitHub (+ Enterprise), GitLab (+ self-managed), Bitbucket Cloud, Azure DevOps,
+      Gitea/Forgejo (bonus); OAuth device flow (no embedded client secret) or PAT; tokens in OS keyring
+- [ ] Connected account: real avatars, remote repo list to clone, add SSH key, provider icons
+- [ ] Pull requests: filtered list, CI status, reviewers, labels, drafts; create from drag & drop
+      / menu / after push; PR view (description, commits, files, comments, approve, request
+      changes, merge/squash/rebase); one-click checkout; "merged" pill + cleanup
+- [ ] Stacked PRs on GitHub
+- [ ] Issues: GitHub, GitLab, Jira Cloud (+ Linear, Trello bonus); create; branch from issue
+      (`feature/123-short-title`); branch ↔ issue link
+- [ ] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary
+- [ ] Local workspaces: group repos, status table, fetch/pull all, clone all
+- [ ] Teams: who works on what, overlapping-files warning
+
+**AC Phase 3**
+
+- [ ] GitHub device-flow sign-in with no secret written to disk
+- [ ] PR created by drag & drop in < 15 s
+- [ ] Launchpad shows PRs from 3 different repos
+
+---
+
+## Phase 4 — 100 % local AI (Ollama) and agent sessions
+
+- [ ] Provider: Ollama (configurable URL) + local OpenAI-compatible servers; host must be
+      local/private (warning otherwise); no cloud AI calls
+- [ ] Setup screen: detection, installed models, pull recommended model with progress,
+      model per task, latency test, RAM-based recommendations; global AI toggle
+- [ ] Features: commit message (Conventional Commits aware), explain commit / branch,
+      stash message, PR title & description, conflict resolution suggestion per hunk,
+      Commit Composer (drag hunks between proposed commits, undoable)
+- [ ] Large diffs: exclude lockfiles/generated, chunking, streaming, cancel
+- [ ] Agents view (`List | Agents`): worktree cards with status; new agent session creates
+      worktree, runs setup commands, launches detected agent CLI in a terminal tab; start from
+      issue; sort/filter/search; card menu; live status via opt-in Claude Code hooks
+
+**AC Phase 4**
+
+- [ ] Commit message generated in < 10 s with a small model, zero non-localhost requests (tested)
+- [ ] Three parallel agent sessions visible in the Agents view
+
+---
+
+## Phase 5 — Onboarding and polish
+
+- [ ] First-run onboarding: language, theme, Git identity, git & SSH detection, optional
+      provider sign-in, 5–7 step guided tour on a generated demo repo
+- [ ] Learning mode: richer explanations, animated diagrams, equivalent git command shown
+- [ ] Human error messages for common git errors + fix button
+- [ ] Accessibility: full keyboard nav, visible focus, screen-reader panels (parallel
+      accessible list for the graph), AA contrast
+- [ ] Performance budgets enforced in CI (open time, memory < 400 MB on 100k, binary < 40 MB)
+- [ ] Native OS menus, per-OS shortcuts, custom title bar with correct drag regions
+
+---
+
+## Phase 6 — Distribution
+
+- [ ] Installers: `.dmg` (Universal, aarch64, x86_64), NSIS `.exe` + `.msi` (x64, ARM64),
+      AppImage, `.deb`, `.rpm` (x64, aarch64), Flatpak (bonus)
+- [ ] Auto-update via Tauri updater + GitHub Releases, signed updates
+- [ ] Code-signing docs (Apple notarization, Windows signing) with CI secrets; unsigned dev builds still work
+- [ ] `arbor://` URL scheme; "Open with Arbor" in file explorers
+- [ ] `CONTRIBUTING.md`, MIT license, third-party license list (`cargo about` + `license-checker`)
+- [ ] Showcase README: logo, tagline, badges, hero GIF, per-OS download buttons, package
+      manager commands, feature grid with GIFs/screenshots, Why Arbor?, honest comparison,
+      quick start, shortcuts, build from source, contributing, license
+- [ ] Reproducible media: `scripts/screenshots/` demo repo generator, Playwright captures in
+      mock IPC mode (1440×900, dark + light, @2x), scripted GIFs (< 5 MB) + MP4/WebM,
+      single `pnpm media` command, assets in `docs/media/`, no real personal data
+
+---
+
+## Cross-cutting requirements (tracked continuously)
+
+- [ ] Never lose work: restore points before destructive ops + "Recovery" screen
+- [ ] Strict CSP, minimal Tauri permissions per window, sanitized Markdown
+- [x] No telemetry
+- [ ] Performance budgets: cold start < 1.5 s, 100k repo graph < 1 s, 60 fps scroll,
+      refresh < 200 ms after file change, memory < 400 MB

@@ -1,0 +1,60 @@
+# Architecture Decision Records
+
+Short ADRs. Format: context → decision → consequences.
+
+## ADR-001 — Tauri crate lives in `apps/desktop/src-tauri`
+
+- **Context**: the spec lists both `crates/arbor-tauri` and `apps/desktop/src-tauri`.
+- **Decision**: the crate is named `arbor-tauri` and lives in `apps/desktop/src-tauri`,
+  which is where the Tauri CLI expects it. It is a member of the root Cargo workspace.
+- **Consequences**: `pnpm tauri …` works with no extra config; `crates/` holds only
+  Tauri-free crates.
+
+## ADR-002 — Fixture generators are Node scripts driving the git CLI
+
+- **Context**: fixtures must be generated identically on Windows, macOS and Linux in CI.
+- **Decision**: `scripts/fixtures/*.mjs` (plain Node ≥ 22, no dependencies) drive `git`.
+  The 100k-commit fixture uses `git fast-import` to stay under a few seconds.
+- **Consequences**: no Bash/PowerShell divergence; Rust tests build their own tiny repos
+  in temp dirs and do not depend on the Node fixtures.
+
+## ADR-003 — Mock IPC is selected at runtime
+
+- **Context**: the frontend must run in a browser with a fake backend.
+- **Decision**: `src/ipc/index.ts` uses the real Tauri bindings when
+  `window.__TAURI_INTERNALS__` exists, otherwise the mock; `VITE_MOCK_IPC=1` forces the mock.
+  The mock implements the same `Commands` type as the generated bindings, so drift is a
+  type error.
+- **Consequences**: one build serves both modes; Playwright media/regression tests run
+  against `pnpm dev:mock`.
+
+## ADR-004 — Optional crates are added when their phase starts
+
+- **Context**: the target architecture lists `arbor-integrations` and `arbor-ai`.
+- **Decision**: they are created at the start of phases 3 and 4 respectively, not as empty
+  stubs in phase 0.
+- **Consequences**: smaller workspace and faster CI until they are needed.
+
+## ADR-005 — Recent repositories are keyed by canonical path
+
+- **Context**: the same repo can be opened via different paths (symlinks, case on Windows).
+- **Decision**: paths are canonicalized (`dunce` on Windows to avoid `\\?\` prefixes) before
+  being stored in SQLite; the row is updated (not duplicated) on reopen.
+- **Consequences**: recent list never shows duplicates; missing folders are flagged, not deleted.
+
+## ADR-006 — Global zoom uses CSS `zoom` on the root element
+
+- **Context**: zoom must go from 80 % to 300 % and scale text, icons and borders alike.
+  Scaling only the root font size leaves pixel-sized icons and borders unchanged.
+- **Decision**: set `document.documentElement.style.zoom`. It is supported by WebView2,
+  WKWebView and WebKitGTK, and also works in the browser mock mode.
+- **Consequences**: layout sees a smaller CSS viewport when zoomed in, so responsive rules
+  and container queries adapt naturally. The canvas graph (phase 1) must multiply its
+  backing-store size by `devicePixelRatio * zoom` to stay sharp.
+
+## ADR-007 — TypeScript pinned to 6.0.x
+
+- **Context**: TypeScript 7 (native compiler) is out, but `typescript-eslint` 8 supports
+  `<6.1`.
+- **Decision**: pin `typescript@~6.0`; revisit when `typescript-eslint` supports 7.
+- **Consequences**: identical type-checking semantics; slower `tsc` than TS 7.
