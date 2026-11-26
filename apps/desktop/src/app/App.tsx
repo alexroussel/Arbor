@@ -1,0 +1,96 @@
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { TooltipProvider } from "@radix-ui/react-tooltip";
+import { selectActiveTab, useUi } from "./store";
+import { TabBar } from "./TabBar";
+import { StatusBar } from "./StatusBar";
+import { Toaster } from "../components/Toaster";
+import { useGlobalCommands } from "./useGlobalCommands";
+import { getBackend } from "../ipc";
+import { WelcomeScreen } from "../features/welcome/WelcomeScreen";
+import { RepoPlaceholder } from "../features/repo/RepoPlaceholder";
+import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
+
+export function useGitInfo() {
+  return useQuery({
+    queryKey: ["git-info"],
+    queryFn: async () => (await getBackend()).commands.gitInfo(),
+    staleTime: Infinity,
+  });
+}
+
+export function App() {
+  const theme = useUi((s) => s.theme);
+  const zoom = useUi((s) => s.zoom);
+  const activeTab = useUi(selectActiveTab);
+  const setOp = useUi((s) => s.setOp);
+  const { i18n } = useTranslation();
+  const git = useGitInfo();
+
+  useGlobalCommands();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    // CSS zoom scales everything uniformly (text, icons, borders) on all three webviews.
+    root.style.zoom = String(zoom);
+    root.lang = i18n.language;
+  }, [theme, zoom, i18n.language]);
+
+  // Route operation events to the status bar.
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let disposed = false;
+    void getBackend()
+      .then((b) =>
+        b.onOpEvent(({ opId, event }) => {
+          const current = useUi.getState().op;
+          switch (event.kind) {
+            case "start":
+              setOp({ opId, label: event.label });
+              break;
+            case "progress":
+              setOp({
+                opId,
+                label: current?.label ?? "",
+                phase: event.phase,
+                percent: event.percent,
+              });
+              break;
+            case "done":
+            case "error":
+              if (current?.opId === opId) setOp(null);
+              break;
+          }
+        }),
+      )
+      .then((off) => {
+        if (disposed) off();
+        else unsubscribe = off;
+      });
+    return () => {
+      disposed = true;
+      unsubscribe?.();
+    };
+  }, [setOp]);
+
+  return (
+    <TooltipProvider delayDuration={400}>
+      <div className="flex h-full flex-col bg-bg-0 text-fg-0">
+        <TabBar />
+        <main className="relative min-h-0 flex-1 overflow-hidden bg-bg-1">
+          {git.data && !git.data.supported ? (
+            <GitMissingScreen info={git.data} onRetry={() => void git.refetch()} />
+          ) : activeTab?.kind === "repo" ? (
+            <RepoPlaceholder key={activeTab.id} repo={activeTab.repo} />
+          ) : (
+            <WelcomeScreen key={activeTab?.id} gitVersion={git.data?.version ?? null} />
+          )}
+        </main>
+        <StatusBar gitVersion={git.data?.version ?? null} />
+        <Toaster />
+      </div>
+    </TooltipProvider>
+  );
+}

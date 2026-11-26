@@ -1,0 +1,122 @@
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import type { RepoInfo } from "../ipc";
+
+export const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3] as const;
+export type Theme = "dark" | "light" | "high-contrast";
+export const THEMES: Theme[] = ["dark", "light", "high-contrast"];
+
+export type Tab = { id: string; kind: "welcome" } | { id: string; kind: "repo"; repo: RepoInfo };
+
+let nextId = 1;
+const newId = () => `tab-${Date.now().toString(36)}-${nextId++}`;
+
+export interface RunningOp {
+  opId: string;
+  label: string;
+  phase?: string;
+  percent?: number | null;
+}
+
+interface UiState {
+  tabs: Tab[];
+  activeTabId: string;
+  theme: Theme;
+  zoom: number;
+  op: RunningOp | null;
+  newTab: () => void;
+  closeTab: (id: string) => void;
+  activateTab: (id: string) => void;
+  /** Opens a repo in the active welcome tab, or focuses an existing tab for it. */
+  openRepoInTab: (repo: RepoInfo) => void;
+  showWelcomeInActiveTab: () => void;
+  setTheme: (theme: Theme) => void;
+  cycleTheme: () => void;
+  setZoom: (zoom: number) => void;
+  zoomBy: (direction: 1 | -1) => void;
+  setOp: (op: RunningOp | null) => void;
+}
+
+const firstTab: Tab = { id: newId(), kind: "welcome" };
+
+export function nearestZoomIndex(zoom: number): number {
+  let best = 0;
+  ZOOM_STEPS.forEach((z, i) => {
+    if (Math.abs(z - zoom) < Math.abs((ZOOM_STEPS[best] ?? 1) - zoom)) best = i;
+  });
+  return best;
+}
+
+export const useUi = create<UiState>()(
+  persist(
+    (set, get) => ({
+      tabs: [firstTab],
+      activeTabId: firstTab.id,
+      theme: "dark",
+      zoom: 1,
+      op: null,
+      newTab: () => {
+        const tab: Tab = { id: newId(), kind: "welcome" };
+        set((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }));
+      },
+      closeTab: (id) => {
+        const { tabs, activeTabId } = get();
+        const index = tabs.findIndex((t) => t.id === id);
+        if (index < 0) return;
+        const rest = tabs.filter((t) => t.id !== id);
+        if (rest.length === 0) {
+          const tab: Tab = { id: newId(), kind: "welcome" };
+          set({ tabs: [tab], activeTabId: tab.id });
+          return;
+        }
+        const neighbour = rest[Math.min(index, rest.length - 1)] ?? rest[0];
+        const nextActive = activeTabId === id && neighbour ? neighbour.id : activeTabId;
+        set({ tabs: rest, activeTabId: nextActive });
+      },
+      activateTab: (id) => set({ activeTabId: id }),
+      openRepoInTab: (repo) => {
+        const { tabs, activeTabId } = get();
+        const existing = tabs.find((t) => t.kind === "repo" && t.repo.path === repo.path);
+        if (existing) {
+          set({ activeTabId: existing.id });
+          return;
+        }
+        const active = tabs.find((t) => t.id === activeTabId);
+        if (active?.kind === "welcome") {
+          set({
+            tabs: tabs.map((t) => (t.id === active.id ? { id: t.id, kind: "repo", repo } : t)),
+          });
+        } else {
+          const tab: Tab = { id: newId(), kind: "repo", repo };
+          set({ tabs: [...tabs, tab], activeTabId: tab.id });
+        }
+      },
+      showWelcomeInActiveTab: () => {
+        const { activeTabId } = get();
+        set((s) => ({
+          tabs: s.tabs.map((t) => (t.id === activeTabId ? { id: t.id, kind: "welcome" } : t)),
+        }));
+      },
+      setTheme: (theme) => set({ theme }),
+      cycleTheme: () => {
+        const i = THEMES.indexOf(get().theme);
+        set({ theme: THEMES[(i + 1) % THEMES.length] ?? "dark" });
+      },
+      setZoom: (zoom) => set({ zoom: ZOOM_STEPS[nearestZoomIndex(zoom)] ?? 1 }),
+      zoomBy: (direction) => {
+        const i = nearestZoomIndex(get().zoom);
+        const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, i + direction));
+        set({ zoom: ZOOM_STEPS[next] ?? 1 });
+      },
+      setOp: (op) => set({ op }),
+    }),
+    {
+      name: "arbor-ui",
+      storage: createJSONStorage(() => localStorage),
+      // Tabs are restored from SQLite in phase 1; only appearance is kept here for now.
+      partialize: (s) => ({ theme: s.theme, zoom: s.zoom }),
+    },
+  ),
+);
+
+export const selectActiveTab = (s: UiState) => s.tabs.find((t) => t.id === s.activeTabId);

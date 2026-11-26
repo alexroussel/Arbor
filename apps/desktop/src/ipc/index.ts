@@ -1,0 +1,56 @@
+import type { Backend } from "./types";
+import { createMockBackend } from "./mock";
+
+export type * from "./types";
+
+function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+async function createTauriBackend(): Promise<Backend> {
+  const { commands, events } = await import("./bindings");
+  return {
+    commands,
+    isMock: false,
+    async onOpEvent(listener) {
+      return events.opEvent.listen((e) => listener(e.payload));
+    },
+  };
+}
+
+let backendPromise: Promise<Backend> | undefined;
+
+/** Returns the real backend inside Tauri, the mock otherwise (or when `VITE_MOCK_IPC=1`). */
+export function getBackend(): Promise<Backend> {
+  if (!backendPromise) {
+    const params = new URLSearchParams(globalThis.location?.search ?? "");
+    const forceMock = import.meta.env.VITE_MOCK_IPC === "1" || !isTauri();
+    backendPromise = forceMock
+      ? Promise.resolve(createMockBackend({ gitMissing: params.has("mock-git-missing") }))
+      : createTauriBackend();
+  }
+  return backendPromise;
+}
+
+/** Error thrown by `unwrap` when a command returns `{ status: "error" }`. */
+export class IpcFailure extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "IpcFailure";
+  }
+}
+
+export function unwrap<T>(
+  result: { status: "ok"; data: T } | { status: "error"; error: { code: string; message: string } },
+): T {
+  if (result.status === "ok") return result.data;
+  throw new IpcFailure(result.error.code, result.error.message);
+}
+
+/** Test hook: replace the backend. */
+export function setBackendForTests(backend: Backend) {
+  backendPromise = Promise.resolve(backend);
+}

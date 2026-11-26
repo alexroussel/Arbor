@@ -1,0 +1,111 @@
+{
+  "app": { "tagline": "A visual Git client" },
+  "tabs": {
+    "newTab": "New tab",
+    "close": "Close tab",
+    "add": "New tab",
+    "profile": "Profile",
+    "preferences": "Preferences",
+    "comingSoon": "Coming soon"
+  },
+  "welcome": {
+    "title": "Welcome to Arbor",
+    "subtitle": "Open, clone or start a repository to see its history come alive.",
+    "open": "Open a repository",
+    "openHint": "Browse to a folder that contains a Git repository",
+    "clone": "Clone a repository",
+    "cloneHint": "Copy a remote repository to your computer",
+    "init": "Start a new repository",
+    "initHint": "Create an empty repository in a folder",
+    "recent": "Recent repositories",
+    "search": "Search repositories",
+    "noResults": "No repository matches “{{query}}”",
+    "emptyTitle": "No recent repositories yet",
+    "emptyBody": "Repositories you open, clone or create will show up here.",
+    "missing": "Folder not found",
+    "pin": "Pin to top",
+    "unpin": "Unpin",
+    "remove": "Remove from list",
+    "gitVersion": "Git {{version}}"
+  },
+  "clone": {
+    "title": "Clone a repository",
+    "url": "Repository URL",
+    "urlPlaceholder": "https://example.com/owner/project.git",
+    "parent": "Where to clone",
+    "browse": "Browse…",
+    "folderName": "Folder name",
+    "shallow": "Shallow clone (only recent history)",
+    "depth": "Depth",
+    "willCreate": "Will be created at {{path}}",
+    "submit": "Clone",
+    "cancel": "Cancel",
+    "inProgress": "Cloning…"
+  },
+  "init": {
+    "title": "Start a new repository",
+    "parent": "Location",
+    "name": "Name",
+    "branch": "Initial branch",
+    "gitignore": ".gitignore template",
+    "license": "License",
+    "none": "None",
+    "submit": "Create repository",
+    "cancel": "Cancel"
+  },
+  "repo": {
+    "placeholderTitle": "{{name}} is open",
+    "placeholderBody": "The commit graph arrives in phase 1. For now, here is what Arbor knows about this repository.",
+    "path": "Path",
+    "branch": "Current branch",
+    "detached": "Detached HEAD",
+    "bare": "Bare repository",
+    "back": "Back to welcome"
+  },
+  "gitMissing": {
+    "title": "Git is required",
+    "bodyMissing": "Arbor uses the Git installed on your computer to stay compatible with your hooks, credentials and signing setup. We could not find it.",
+    "bodyOld": "Arbor needs Git {{minimum}} or newer. You have Git {{version}}.",
+    "install": "Install Git",
+    "windows": "Windows: download Git for Windows, or run",
+    "macos": "macOS: install the Xcode Command Line Tools, or run",
+    "linux": "Linux: use your package manager, for example",
+    "retry": "Check again"
+  },
+  "status": {
+    "zoom": "Zoom",
+    "theme": "Theme",
+    "themes": { "dark": "Dark", "light": "Light", "high-contrast": "High contrast" },
+    "mock": "Mock backend",
+    "cancel": "Cancel"
+  },
+  "time": {
+    "justNow": "just now",
+    "minutes_one": "{{count}} minute ago",
+    "minutes_other": "{{count}} minutes ago",
+    "hours_one": "{{count}} hour ago",
+    "hours_other": "{{count}} hours ago",
+    "days_one": "{{count}} day ago",
+    "days_other": "{{count}} days ago"
+  },
+  "errors": {
+    "not_a_repository": "This folder is not a Git repository.",
+    "path_not_found": "This folder no longer exists.",
+    "destination_not_empty": "The destination folder is not empty.",
+    "git_failed": "Git reported an error.",
+    "cancelled": "Cancelled.",
+    "timed_out": "The operation took too long and was stopped.",
+    "invalid_input": "Some information is not valid.",
+    "unknown": "Something went wrong."
+  },
+  "commands": {
+    "newTab": "New tab",
+    "closeTab": "Close tab",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Reset zoom",
+    "focusSearch": "Search repositories",
+    "openRepo": "Open a repository",
+    "cycleTheme": "Switch theme"
+  }
+}

@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { useUi, ZOOM_STEPS } from "./store";
+
+const repo = (name: string) => ({ path: `/r/${name}`, name, headBranch: "main", isBare: false });
+
+describe("ui store", () => {
+  beforeEach(() => {
+    useUi.setState({
+      tabs: [{ id: "w", kind: "welcome" }],
+      activeTabId: "w",
+      zoom: 1,
+      theme: "dark",
+    });
+  });
+
+  it("opens a repo in the active welcome tab, then in new tabs", () => {
+    useUi.getState().openRepoInTab(repo("a"));
+    expect(useUi.getState().tabs).toHaveLength(1);
+    useUi.getState().openRepoInTab(repo("b"));
+    expect(useUi.getState().tabs).toHaveLength(2);
+  });
+
+  it("focuses an already open repo instead of duplicating it", () => {
+    useUi.getState().openRepoInTab(repo("a"));
+    useUi.getState().newTab();
+    useUi.getState().openRepoInTab(repo("a"));
+    const s = useUi.getState();
+    expect(s.tabs.filter((t) => t.kind === "repo")).toHaveLength(1);
+    expect(s.tabs.find((t) => t.id === s.activeTabId)?.kind).toBe("repo");
+  });
+
+  it("closing the last tab leaves a welcome tab", () => {
+    useUi.getState().closeTab("w");
+    const s = useUi.getState();
+    expect(s.tabs).toHaveLength(1);
+    expect(s.tabs[0]!.kind).toBe("welcome");
+    expect(s.activeTabId).toBe(s.tabs[0]!.id);
+  });
+
+  it("closing the active tab activates its neighbour", () => {
+    useUi.getState().newTab();
+    useUi.getState().newTab();
+    const [a, b, c] = useUi.getState().tabs;
+    useUi.getState().activateTab(b!.id);
+    useUi.getState().closeTab(b!.id);
+    expect(useUi.getState().activeTabId).toBe(c!.id);
+    expect(useUi.getState().tabs.map((t) => t.id)).toEqual([a!.id, c!.id]);
+  });
+
+  it("zoom steps follow the spec and clamp", () => {
+    expect([...ZOOM_STEPS]).toEqual([0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3]);
+    for (let i = 0; i < 20; i++) useUi.getState().zoomBy(1);
+    expect(useUi.getState().zoom).toBe(3);
+    for (let i = 0; i < 20; i++) useUi.getState().zoomBy(-1);
+    expect(useUi.getState().zoom).toBe(0.8);
+    useUi.getState().setZoom(1.7);
+    expect(useUi.getState().zoom).toBe(1.75);
+  });
+});

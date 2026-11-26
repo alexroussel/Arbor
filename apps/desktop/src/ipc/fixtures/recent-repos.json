@@ -1,0 +1,51 @@
+[
+  {
+    "path": "/home/demo/code/aurora-web",
+    "name": "aurora-web",
+    "lastOpenedAgoMin": 4,
+    "pinned": true,
+    "exists": true
+  },
+  {
+    "path": "/home/demo/code/lumen-api",
+    "name": "lumen-api",
+    "lastOpenedAgoMin": 55,
+    "pinned": false,
+    "exists": true
+  },
+  {
+    "path": "/home/demo/code/tidepool",
+    "name": "tidepool",
+    "lastOpenedAgoMin": 190,
+    "pinned": false,
+    "exists": true
+  },
+  {
+    "path": "/home/demo/oss/quartz-cli",
+    "name": "quartz-cli",
+    "lastOpenedAgoMin": 1500,
+    "pinned": false,
+    "exists": true
+  },
+  {
+    "path": "/home/demo/oss/fern-ui",
+    "name": "fern-ui",
+    "lastOpenedAgoMin": 4300,
+    "pinned": false,
+    "exists": true
+  },
+  {
+    "path": "/home/demo/archive/old-prototype",
+    "name": "old-prototype",
+    "lastOpenedAgoMin": 30000,
+    "pinned": false,
+    "exists": false
+  },
+  {
+    "path": "/home/demo/code/orbit-mobile",
+    "name": "orbit-mobile",
+    "lastOpenedAgoMin": 12000,
+    "pinned": false,
+    "exists": true
+  }
+]
