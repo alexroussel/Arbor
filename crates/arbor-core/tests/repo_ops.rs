@@ -1,0 +1,198 @@
+//! Integration tests against fixture repositories generated in temp dirs with the git CLI.
+
+use std::path::Path;
+
+use arbor_core::git_exec::{CancelToken, Git};
+use arbor_core::repo::{self, CloneOptions, InitOptions};
+use arbor_core::Error;
+
+fn git() -> Git {
+    Git::default()
+}
+
+/// Creates a small linear repository with `n` commits.
+fn linear_fixture(dir: &Path, n: usize) {
+    let g = git();
+    g.command(["init", "-b", "main"]).cwd(dir).run().unwrap();
+    for i in 0..n {
+        std::fs::write(dir.join("file.txt"), format!("line {i}\n")).unwrap();
+        g.command(["add", "."]).cwd(dir).run().unwrap();
+        g.command([
+            "-c",
+            "user.name=Fixture Bot",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-m",
+            &format!("Commit {i}"),
+        ])
+        .cwd(dir)
+        .run()
+        .unwrap();
+    }
+}
+
+#[test]
+fn detects_git_version() {
+    let v = git()
+        .check_version()
+        .expect("git >= 2.40 must be installed for tests");
+    assert!(v.major >= 2);
+}
+
+#[test]
+fn missing_git_is_reported() {
+    let err = Git::new("definitely-not-a-git-binary")
+        .version()
+        .unwrap_err();
+    assert!(matches!(err, Error::GitNotFound), "{err:?}");
+}
+
+#[test]
+fn failed_command_reports_stderr() {
+    let dir = tempfile::tempdir().unwrap();
+    let err = git().command(["log"]).cwd(dir.path()).run().unwrap_err();
+    match err {
+        Error::GitFailed { stderr, .. } => assert!(stderr.contains("not a git repository")),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn init_creates_repo_with_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("new-repo");
+    let info = repo::init(
+        &git(),
+        &target,
+        &InitOptions {
+            initial_branch: Some("trunk".into()),
+            gitignore: Some("node_modules/\n".into()),
+            license: Some("MIT".into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(info.name, "new-repo");
+    assert_eq!(info.head_branch.as_deref(), Some("trunk"));
+    assert!(target.join(".gitignore").exists());
+    assert!(target.join("LICENSE").exists());
+
+    // Second init on the same folder is refused.
+    assert!(repo::init(&git(), &target, &InitOptions::default()).is_err());
+}
+
+#[test]
+fn discover_walks_up_from_subfolder() {
+    let dir = tempfile::tempdir().unwrap();
+    linear_fixture(dir.path(), 2);
+    let sub = dir.path().join("a/b");
+    std::fs::create_dir_all(&sub).unwrap();
+    let info = repo::discover(&sub).unwrap();
+    assert_eq!(info.path, dunce::canonicalize(dir.path()).unwrap());
+    assert_eq!(info.head_branch.as_deref(), Some("main"));
+    assert!(!info.is_bare);
+}
+
+#[test]
+fn discover_rejects_plain_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let err = repo::discover(dir.path());
+    if let Ok(info) = &err {
+        // Host temp dir lives inside a repo: nothing meaningful to assert.
+        eprintln!("skipping: temp dir is inside {}", info.path.display());
+        return;
+    }
+    assert!(matches!(err.unwrap_err(), Error::NotARepository(_)));
+}
+
+#[test]
+fn clone_local_repo_with_progress_and_depth() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("src");
+    std::fs::create_dir(&src).unwrap();
+    linear_fixture(&src, 3);
+
+    let dest = dir.path().join("dest");
+    let url = format!("file://{}", src.to_string_lossy().replace('\\', "/"));
+    let mut updates = 0;
+    let info = repo::clone(
+        &git(),
+        &url,
+        &dest,
+        &CloneOptions { depth: Some(1) },
+        &CancelToken::new(),
+        |_| updates += 1,
+    )
+    .unwrap();
+    assert_eq!(info.head_branch.as_deref(), Some("main"));
+    assert!(updates > 0, "expected progress lines");
+    let count = git()
+        .command(["rev-list", "--count", "HEAD"])
+        .cwd(&dest)
+        .run()
+        .unwrap();
+    assert_eq!(count.stdout.trim(), "1");
+}
+
+#[test]
+fn clone_refuses_non_empty_destination() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("x"), "x").unwrap();
+    let err = repo::clone(
+        &git(),
+        "https://example.invalid/repo.git",
+        dir.path(),
+        &CloneOptions::default(),
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(err, Error::DestinationNotEmpty(_)));
+}
+
+#[test]
+fn clone_failure_cleans_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("nope");
+    let err = repo::clone(
+        &git(),
+        "file:///definitely/not/here.git",
+        &dest,
+        &CloneOptions::default(),
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(err, Error::GitFailed { .. }), "{err:?}");
+    assert!(!dest.exists());
+}
+
+#[test]
+fn cancelled_command_stops_quickly() {
+    let token = CancelToken::new();
+    let t = token.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        t.cancel();
+    });
+    let started = std::time::Instant::now();
+    // A shell alias that sleeps; git ships a POSIX shell on every platform.
+    let err = git()
+        .command(["-c", "alias.nap=!sleep 5", "nap"])
+        .run_with(&token, |_| {})
+        .unwrap_err();
+    assert!(matches!(err, Error::Cancelled), "{err:?}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(3));
+}
+
+#[test]
+fn timeout_is_enforced() {
+    let err = git()
+        .command(["-c", "alias.nap=!sleep 5", "nap"])
+        .timeout(Some(std::time::Duration::from_millis(200)))
+        .run()
+        .unwrap_err();
+    assert!(matches!(err, Error::TimedOut), "{err:?}");
+}

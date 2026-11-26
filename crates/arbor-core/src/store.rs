@@ -1,0 +1,180 @@
+//! Local persistence (SQLite): recent repositories for now; preferences, profiles and
+//! per-repo UI state later.
+
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+
+use crate::{Error, Result};
+
+const MIGRATIONS: &[&str] = &[
+    // v1
+    "CREATE TABLE recent_repos (
+        path        TEXT PRIMARY KEY NOT NULL,
+        name        TEXT NOT NULL,
+        last_opened INTEGER NOT NULL,
+        pinned      INTEGER NOT NULL DEFAULT 0
+    );",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RecentRepo {
+    pub path: PathBuf,
+    pub name: String,
+    /// Unix time in milliseconds.
+    pub last_opened: i64,
+    pub pinned: bool,
+    /// `false` when the folder no longer exists on disk.
+    pub exists: bool,
+}
+
+pub struct Store {
+    conn: Connection,
+}
+
+impl From<rusqlite::Error> for Error {
+    fn from(e: rusqlite::Error) -> Self {
+        Error::Storage(e.to_string())
+    }
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+impl Store {
+    /// Opens (or creates) the database file and applies pending migrations.
+    pub fn open(path: &Path) -> Result<Self> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        Self::init(Connection::open(path)?)
+    }
+
+    pub fn open_in_memory() -> Result<Self> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Self> {
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        for (i, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+            conn.execute_batch(sql)?;
+            conn.pragma_update(None, "user_version", (i + 1) as i64)?;
+        }
+        Ok(Self { conn })
+    }
+
+    /// Inserts or refreshes a recent repository entry.
+    pub fn touch_recent(&self, path: &Path, name: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO recent_repos (path, name, last_opened) VALUES (?1, ?2, ?3)
+             ON CONFLICT(path) DO UPDATE SET name = excluded.name, last_opened = excluded.last_opened",
+            params![path.to_string_lossy(), name, now_ms()],
+        )?;
+        Ok(())
+    }
+
+    /// Pinned first, then most recently opened.
+    pub fn list_recent(&self, limit: usize) -> Result<Vec<RecentRepo>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT path, name, last_opened, pinned FROM recent_repos
+             ORDER BY pinned DESC, last_opened DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit as i64], |r| {
+            let path: String = r.get(0)?;
+            Ok(RecentRepo {
+                exists: Path::new(&path).exists(),
+                path: PathBuf::from(path),
+                name: r.get(1)?,
+                last_opened: r.get(2)?,
+                pinned: r.get::<_, i64>(3)? != 0,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn remove_recent(&self, path: &Path) -> Result<bool> {
+        let n = self.conn.execute(
+            "DELETE FROM recent_repos WHERE path = ?1",
+            params![path.to_string_lossy()],
+        )?;
+        Ok(n > 0)
+    }
+
+    pub fn set_pinned(&self, path: &Path, pinned: bool) -> Result<()> {
+        self.conn.execute(
+            "UPDATE recent_repos SET pinned = ?2 WHERE path = ?1",
+            params![path.to_string_lossy(), pinned as i64],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_recent(&self, path: &Path) -> Result<Option<RecentRepo>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT path, name, last_opened, pinned FROM recent_repos WHERE path = ?1",
+                params![path.to_string_lossy()],
+                |r| {
+                    let path: String = r.get(0)?;
+                    Ok(RecentRepo {
+                        exists: Path::new(&path).exists(),
+                        path: PathBuf::from(path),
+                        name: r.get(1)?,
+                        last_opened: r.get(2)?,
+                        pinned: r.get::<_, i64>(3)? != 0,
+                    })
+                },
+            )
+            .optional()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recent_roundtrip() {
+        let store = Store::open_in_memory().unwrap();
+        store.touch_recent(Path::new("/a"), "a").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        store.touch_recent(Path::new("/b"), "b").unwrap();
+        let list = store.list_recent(10).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].name, "b");
+
+        // Re-opening updates rather than duplicates.
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        store.touch_recent(Path::new("/a"), "a").unwrap();
+        let list = store.list_recent(10).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].name, "a");
+
+        // Pinned entries come first.
+        store.set_pinned(Path::new("/b"), true).unwrap();
+        assert_eq!(store.list_recent(10).unwrap()[0].name, "b");
+
+        assert!(store.remove_recent(Path::new("/a")).unwrap());
+        assert_eq!(store.list_recent(10).unwrap().len(), 1);
+        assert!(store.get_recent(Path::new("/a")).unwrap().is_none());
+    }
+
+    #[test]
+    fn migrations_are_idempotent() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("arbor.db");
+        Store::open(&db)
+            .unwrap()
+            .touch_recent(Path::new("/x"), "x")
+            .unwrap();
+        let again = Store::open(&db).unwrap();
+        assert_eq!(again.list_recent(5).unwrap().len(), 1);
+    }
+}

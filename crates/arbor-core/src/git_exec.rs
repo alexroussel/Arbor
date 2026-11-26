@@ -1,0 +1,383 @@
+//! The single entry point for running the system `git` binary.
+//!
+//! Every invocation gets `LC_ALL=C` (stable, parseable output) and `GIT_TERMINAL_PROMPT=0`
+//! (never block on an interactive prompt), an optional timeout, cooperative cancellation,
+//! and streaming of `--progress` lines parsed from stderr.
+
+use std::ffi::{OsStr, OsString};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+
+use crate::{Error, Result};
+
+/// Minimum supported git version.
+pub const MIN_GIT_VERSION: GitVersion = GitVersion {
+    major: 2,
+    minor: 40,
+    patch: 0,
+};
+
+/// Default timeout for local commands. Network commands should pass their own (or none).
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct GitVersion {
+    pub major: u32,
+    pub minor: u32,
+    pub patch: u32,
+}
+
+impl std::fmt::Display for GitVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
+}
+
+impl GitVersion {
+    /// Parses the output of `git --version`, e.g. `git version 2.52.0.windows.1`
+    /// or `git version 2.39.3 (Apple Git-146)`.
+    pub fn parse(output: &str) -> Option<Self> {
+        let rest = output.trim().strip_prefix("git version ")?;
+        let token = rest.split_whitespace().next()?;
+        let mut parts = token.split('.').map(|p| {
+            let digits: String = p.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse::<u32>().ok()
+        });
+        let major = parts.next()??;
+        let minor = parts.next().flatten().unwrap_or(0);
+        let patch = parts.next().flatten().unwrap_or(0);
+        Some(Self {
+            major,
+            minor,
+            patch,
+        })
+    }
+}
+
+/// A cheap, cloneable cancellation flag.
+#[derive(Debug, Clone, Default)]
+pub struct CancelToken(Arc<AtomicBool>);
+
+impl CancelToken {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// A progress update parsed from git's stderr.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Progress {
+    /// Phase label as printed by git, e.g. `Receiving objects`.
+    pub phase: String,
+    /// Percentage when git reports one.
+    pub percent: Option<u8>,
+    /// The raw line (without the `remote: ` prefix).
+    pub line: String,
+}
+
+impl Progress {
+    /// Parses lines like `Receiving objects:  45% (450/1000), 1.2 MiB | 3 MiB/s`.
+    pub fn parse(line: &str) -> Option<Self> {
+        let line = line.trim();
+        if line.is_empty() {
+            return None;
+        }
+        let line = line.strip_prefix("remote: ").unwrap_or(line).trim();
+        let (phase, rest) = match line.split_once(':') {
+            Some((p, r)) => (p.trim(), r),
+            None => (line, ""),
+        };
+        let percent = rest.split_whitespace().find_map(|tok| {
+            tok.strip_suffix('%')
+                .and_then(|n| n.parse::<u8>().ok())
+                .filter(|n| *n <= 100)
+        });
+        Some(Self {
+            phase: phase.to_string(),
+            percent,
+            line: line.to_string(),
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct GitOutput {
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Handle to a git executable.
+#[derive(Debug, Clone)]
+pub struct Git {
+    program: PathBuf,
+}
+
+impl Default for Git {
+    fn default() -> Self {
+        Self::new("git")
+    }
+}
+
+impl Git {
+    pub fn new(program: impl Into<PathBuf>) -> Self {
+        Self {
+            program: program.into(),
+        }
+    }
+
+    pub fn program(&self) -> &Path {
+        &self.program
+    }
+
+    /// Starts building a command.
+    pub fn command<I, S>(&self, args: I) -> GitCommand
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        GitCommand {
+            program: self.program.clone(),
+            args: args.into_iter().map(|a| a.as_ref().to_owned()).collect(),
+            cwd: None,
+            env: Vec::new(),
+            timeout: Some(DEFAULT_TIMEOUT),
+        }
+    }
+
+    /// Returns the installed git version, or [`Error::GitNotFound`].
+    pub fn version(&self) -> Result<GitVersion> {
+        let out = self.command(["--version"]).run().map_err(|e| match e {
+            Error::Io(err) if err.kind() == std::io::ErrorKind::NotFound => Error::GitNotFound,
+            other => other,
+        })?;
+        GitVersion::parse(&out.stdout).ok_or(Error::GitNotFound)
+    }
+
+    /// Like [`Git::version`] but also enforces [`MIN_GIT_VERSION`].
+    pub fn check_version(&self) -> Result<GitVersion> {
+        let v = self.version()?;
+        if v < MIN_GIT_VERSION {
+            return Err(Error::GitTooOld {
+                found: v.to_string(),
+                minimum: MIN_GIT_VERSION.to_string(),
+            });
+        }
+        Ok(v)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct GitCommand {
+    program: PathBuf,
+    args: Vec<OsString>,
+    cwd: Option<PathBuf>,
+    env: Vec<(OsString, OsString)>,
+    timeout: Option<Duration>,
+}
+
+impl GitCommand {
+    pub fn cwd(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.cwd = Some(dir.into());
+        self
+    }
+
+    pub fn env(mut self, key: impl Into<OsString>, value: impl Into<OsString>) -> Self {
+        self.env.push((key.into(), value.into()));
+        self
+    }
+
+    /// `None` disables the timeout (use for clone/fetch of unknown size, with cancellation).
+    pub fn timeout(mut self, timeout: Option<Duration>) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Runs to completion without progress reporting.
+    pub fn run(self) -> Result<GitOutput> {
+        self.run_with(&CancelToken::new(), |_| {})
+    }
+
+    /// Runs the command, forwarding progress updates and honouring cancellation.
+    pub fn run_with(
+        self,
+        cancel: &CancelToken,
+        mut on_progress: impl FnMut(Progress),
+    ) -> Result<GitOutput> {
+        let mut cmd = Command::new(&self.program);
+        cmd.args(&self.args)
+            .env("LC_ALL", "C")
+            .env("LANG", "C")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (k, v) in &self.env {
+            cmd.env(k, v);
+        }
+        if let Some(dir) = &self.cwd {
+            cmd.current_dir(dir);
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+
+        tracing::debug!(program = ?self.program, args = ?self.args, "git_exec");
+        let mut child = cmd.spawn()?;
+
+        let mut stdout = child.stdout.take().expect("piped stdout");
+        let stdout_handle = thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = stdout.read_to_end(&mut buf);
+            buf
+        });
+
+        // stderr: split on both '\r' and '\n' because git rewrites progress lines in place.
+        let mut stderr = child.stderr.take().expect("piped stderr");
+        let (line_tx, line_rx) = mpsc::channel::<String>();
+        let stderr_handle = thread::spawn(move || {
+            let mut all = Vec::new();
+            let mut current = Vec::new();
+            let mut chunk = [0u8; 4096];
+            loop {
+                match stderr.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        all.extend_from_slice(&chunk[..n]);
+                        for &b in &chunk[..n] {
+                            if b == b'\r' || b == b'\n' {
+                                if !current.is_empty() {
+                                    let _ = line_tx.send(String::from_utf8_lossy(&current).into());
+                                    current.clear();
+                                }
+                            } else {
+                                current.push(b);
+                            }
+                        }
+                    }
+                }
+            }
+            if !current.is_empty() {
+                let _ = line_tx.send(String::from_utf8_lossy(&current).into());
+            }
+            all
+        });
+
+        let started = Instant::now();
+        let status = loop {
+            while let Ok(line) = line_rx.try_recv() {
+                if let Some(p) = Progress::parse(&line) {
+                    on_progress(p);
+                }
+            }
+            if let Some(status) = child.try_wait()? {
+                break status;
+            }
+            if cancel.is_cancelled() {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(Error::Cancelled);
+            }
+            if self.timeout.is_some_and(|t| started.elapsed() > t) {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(Error::TimedOut);
+            }
+            thread::sleep(Duration::from_millis(15));
+        };
+
+        let stdout =
+            String::from_utf8_lossy(&stdout_handle.join().unwrap_or_default()).into_owned();
+        let stderr_bytes = stderr_handle.join().unwrap_or_default();
+        for line in line_rx.try_iter() {
+            if let Some(p) = Progress::parse(&line) {
+                on_progress(p);
+            }
+        }
+        let stderr = String::from_utf8_lossy(&stderr_bytes).into_owned();
+
+        if status.success() {
+            Ok(GitOutput { stdout, stderr })
+        } else {
+            Err(Error::GitFailed {
+                code: status.code(),
+                stderr: stderr.trim().to_string(),
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_versions() {
+        assert_eq!(
+            GitVersion::parse("git version 2.52.0.windows.1"),
+            Some(GitVersion {
+                major: 2,
+                minor: 52,
+                patch: 0
+            })
+        );
+        assert_eq!(
+            GitVersion::parse("git version 2.39.3 (Apple Git-146)\n"),
+            Some(GitVersion {
+                major: 2,
+                minor: 39,
+                patch: 3
+            })
+        );
+        assert_eq!(
+            GitVersion::parse("git version 2.45"),
+            Some(GitVersion {
+                major: 2,
+                minor: 45,
+                patch: 0
+            })
+        );
+        assert_eq!(GitVersion::parse("hello"), None);
+    }
+
+    #[test]
+    fn version_ordering() {
+        let old = GitVersion::parse("git version 2.39.3").unwrap();
+        let new = GitVersion::parse("git version 2.40.0").unwrap();
+        assert!(old < MIN_GIT_VERSION);
+        assert!(new >= MIN_GIT_VERSION);
+    }
+
+    #[test]
+    fn parses_progress() {
+        let p =
+            Progress::parse("Receiving objects:  45% (450/1000), 1.20 MiB | 3.00 MiB/s").unwrap();
+        assert_eq!(p.phase, "Receiving objects");
+        assert_eq!(p.percent, Some(45));
+
+        let p = Progress::parse("remote: Counting objects: 100% (12/12), done.").unwrap();
+        assert_eq!(p.phase, "Counting objects");
+        assert_eq!(p.percent, Some(100));
+
+        let p = Progress::parse("Cloning into 'repo'...").unwrap();
+        assert_eq!(p.percent, None);
+
+        assert!(Progress::parse("   ").is_none());
+    }
+}

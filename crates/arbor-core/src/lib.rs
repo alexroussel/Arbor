@@ -1,0 +1,14 @@
+//! Pure Git logic for Arbor.
+//!
+//! This crate never depends on Tauri. Reads go through `gix`; every write or network
+//! operation goes through [`git_exec`], which drives the system `git` binary.
+
+pub mod error;
+pub mod git_exec;
+pub mod repo;
+pub mod store;
+
+pub use error::{Error, Result};
+
+/// Product name. Change it here (and in `apps/desktop/src/app/brand.ts`) to rename the app.
+pub const APP_NAME: &str = "Arbor";
