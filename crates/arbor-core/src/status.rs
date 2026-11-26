@@ -167,6 +167,17 @@ pub fn status(git: &Git, repo: &Path) -> Result<WorkingStatus> {
     Ok(parse_porcelain_v2(&out.stdout))
 }
 
+/// Runs git with `GIT_LITERAL_PATHSPECS=1` so a file named `*.txt` or `:(glob)x` only
+/// ever matches itself.
+fn path_command<'a>(
+    git: &Git,
+    base: &[&'a str],
+    paths: &'a [String],
+) -> crate::git_exec::GitCommand {
+    git.command(with_paths(base, paths))
+        .env("GIT_LITERAL_PATHSPECS", "1")
+}
+
 fn with_paths<'a>(base: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
     let mut args: Vec<&str> = base.to_vec();
     args.push("--");
@@ -184,9 +195,7 @@ fn require_paths(paths: &[String]) -> Result<()> {
 /// Stages the given paths (additions, modifications and deletions).
 pub fn stage(git: &Git, repo: &Path, paths: &[String]) -> Result<()> {
     require_paths(paths)?;
-    git.command(with_paths(&["add", "-A"], paths))
-        .cwd(repo)
-        .run()?;
+    path_command(git, &["add", "-A"], paths).cwd(repo).run()?;
     Ok(())
 }
 
@@ -206,11 +215,11 @@ fn has_head(git: &Git, repo: &Path) -> bool {
 pub fn unstage(git: &Git, repo: &Path, paths: &[String]) -> Result<()> {
     require_paths(paths)?;
     if has_head(git, repo) {
-        git.command(with_paths(&["restore", "--staged"], paths))
+        path_command(git, &["restore", "--staged"], paths)
             .cwd(repo)
             .run()?;
     } else {
-        git.command(with_paths(&["rm", "--cached", "-r", "-q"], paths))
+        path_command(git, &["rm", "--cached", "-r", "-q"], paths)
             .cwd(repo)
             .run()?;
     }
@@ -303,7 +312,7 @@ fn backup_stash(
         &message,
     ];
     args.extend_from_slice(flags);
-    git.command(with_paths(&args, paths)).cwd(repo).run()?;
+    path_command(git, &args, paths).cwd(repo).run()?;
     let after = stash_tip();
     let Some(after) = after.filter(|a| Some(a) != before.as_ref()) else {
         return Err(Error::InvalidInput("nothing to discard".into()));

@@ -231,3 +231,14 @@ fn commit_details_lists_files_with_stats() {
     assert_eq!(r.files.len(), 1);
     assert!(commit::details(&git(), f.path(), "--evil").is_err());
 }
+
+#[test]
+fn paths_are_literal_not_globs() {
+    let f = repo_with_history();
+    f.write("[ab].txt", "tricky name\n");
+    f.write("a.txt", "changed\n");
+    status::stage(&git(), f.path(), &["[ab].txt".into()]).unwrap();
+    let st = status::status(&git(), f.path()).unwrap();
+    let staged: Vec<_> = st.staged.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(staged, ["[ab].txt"], "a.txt must not match the glob");
+}
