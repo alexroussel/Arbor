@@ -114,8 +114,11 @@
     "zoomOut": "Zoom out",
     "zoomReset": "Reset zoom",
     "focusSearch": "Search repositories",
-    "openRepo": "Open a repository",
-    "cycleTheme": "Switch theme"
+    "openRepo": "Open a repository…",
+    "cycleTheme": "Switch theme",
+    "toggleLeftPanel": "Toggle left panel",
+    "toggleRightPanel": "Toggle commit panel",
+    "goToHead": "Go to HEAD"
   },
   "graph": {
     "label": "Commit graph",
@@ -364,6 +367,28 @@
       "discardLines": "discard of lines in {{detail}}",
       "stashCreated": "stash",
       "stashDropped": "deletion of stash “{{detail}}”"
+    }
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Type a command, branch, file, tab or repository…",
+    "empty": "No match",
+    "current": "current branch",
+    "remoteBranch": "remote branch",
+    "groups": {
+      "actions": "Actions",
+      "branches": "Branches",
+      "files": "Changed files",
+      "tabs": "Tabs",
+      "repositories": "Repositories",
+      "preferences": "Preferences"
+    },
+    "prefs": {
+      "theme": "Theme: {{theme}}",
+      "compact": "Graph density: compact",
+      "comfortable": "Graph density: comfortable",
+      "dimMerges": "Dim merge commits",
+      "undimMerges": "Stop dimming merge commits"
     }
   }
 }

@@ -11,6 +11,8 @@ import { getBackend } from "../ipc";
 import { WelcomeScreen } from "../features/welcome/WelcomeScreen";
 import { RepoView } from "../features/repo/RepoView";
 import { DialogHost } from "../components/Prompt";
+import { CommandPalette } from "../components/CommandPalette";
+import { usePaletteSources } from "./usePaletteSources";
 import { AuthHelpDialog } from "../features/repo/AuthHelp";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 
@@ -31,6 +33,7 @@ export function App() {
   const git = useGitInfo();
 
   useGlobalCommands();
+  usePaletteSources();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -93,6 +96,7 @@ export function App() {
         <StatusBar gitVersion={git.data?.version ?? null} />
         <Toaster />
         <DialogHost />
+        <CommandPalette />
         <AuthHelpDialog />
       </div>
     </TooltipProvider>

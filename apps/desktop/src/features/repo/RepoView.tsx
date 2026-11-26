@@ -41,6 +41,7 @@ import { useRepoOps } from "./useRepoOps";
 import { CommitMenu, RefMenu, type MenuContext } from "./menus";
 import { PullButton } from "./PullButton";
 import { useUndo } from "./useUndo";
+import { useRepoCommands } from "./useRepoCommands";
 
 function ToolButton({
   icon,
@@ -174,6 +175,19 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     setScrollTo(row);
   };
   const onPickRef = (r: GraphRef) => jumpToRow(r.row);
+  useRepoCommands({
+    ops,
+    path: repo.path,
+    refs: meta.data?.refs ?? [],
+    status: status.data,
+    headRow: meta.data?.headRow ?? null,
+    jumpToRow,
+    openDiff: setOpenDiff,
+    refresh: () => {
+      void meta.refetch();
+      void status.refetch();
+    },
+  });
   const jumpToSha = (sha: string) => {
     for (let i = 0; i < (meta.data?.total ?? 0); i++) {
       if (rows.getRow(i)?.sha === sha) return jumpToRow(i);

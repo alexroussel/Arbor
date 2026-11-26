@@ -56,6 +56,10 @@ export function useRepoOps(path: string) {
     /(^[-/.])|(\.\.)|([\s~^:?*[\\])|(\/$)|(\.lock$)/.test(v) ? t("refs.invalidName") : null;
 
   const ops = {
+    async stageAll() {
+      await act(async () => unwrap(await (await commands()).stageAll(path)));
+    },
+
     async fetchAll() {
       await act(
         async () =>

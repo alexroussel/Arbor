@@ -25,6 +25,7 @@ export function useGlobalCommands() {
         registerCommand({
           id: `tab.goto.${i + 1}`,
           titleKey: "commands.newTab",
+          hidden: true,
           keys: [`$mod+Digit${i + 1}`],
           allowInInput: true,
           run: () => {

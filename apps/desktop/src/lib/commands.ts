@@ -13,7 +13,34 @@ export interface Command {
   /** Allow the shortcut while typing in a text field. Default: false. */
   allowInInput?: boolean;
   enabled?: () => boolean;
+  /** Keep out of the command palette (e.g. one of many numbered shortcuts). */
+  hidden?: boolean;
   run: () => void;
+}
+
+/** An entry of the command palette contributed by a feature (branches, files, tabs…). */
+export interface PaletteItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  /** Section key, translated as `palette.groups.<group>`. */
+  group: string;
+  keys?: string[];
+  run: () => void;
+}
+
+const sources = new Map<string, () => PaletteItem[]>();
+
+/** Contributes palette items, computed when the palette opens. */
+export function registerPaletteSource(id: string, source: () => PaletteItem[]): () => void {
+  sources.set(id, source);
+  return () => {
+    if (sources.get(id) === source) sources.delete(id);
+  };
+}
+
+export function getPaletteItems(): PaletteItem[] {
+  return [...sources.values()].flatMap((source) => source());
 }
 
 const registry = new Map<string, Command>();
