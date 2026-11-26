@@ -1,0 +1,179 @@
+/*
+ * Arbor design tokens. Themes are selected with `data-theme` on <html>:
+ * dark (default), light, high-contrast. Components only reference these variables.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-0: #0b0f17; /* window / deepest */
+  --bg-1: #10151f; /* panels */
+  --bg-2: #161c28; /* raised surfaces, inputs */
+  --bg-3: #1e2534; /* hover */
+  --bg-4: #283044; /* active / selected */
+  --fg-0: #e8ecf4;
+  --fg-1: #b4bccb;
+  --fg-2: #7d8799;
+  --fg-3: #545e70;
+  --border: #ffffff12;
+  --border-strong: #ffffff24;
+  --accent: #3fb4ff;
+  --accent-fg: #04111c;
+  --accent-soft: #3fb4ff22;
+  --focus: #6cc6ff;
+  --success: #3fd68b;
+  --warning: #ffb547;
+  --danger: #ff5c5c;
+  --file-added: #3fd68b;
+  --file-modified: #ffb547;
+  --file-deleted: #ff5c5c;
+  --file-renamed: #5b9dff;
+  --file-conflict: #ff3b3b;
+  --file-untracked: #8fe3b6;
+  --shadow: 0 1px 2px #0006, 0 8px 24px #0004;
+  --overlay: #05070bcc;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-0: #e9edf3;
+  --bg-1: #f5f7fa;
+  --bg-2: #ffffff;
+  --bg-3: #e8ecf2;
+  --bg-4: #dbe3ee;
+  --fg-0: #121722;
+  --fg-1: #3a4456;
+  --fg-2: #646f82;
+  --fg-3: #959fb0;
+  --border: #0b162a14;
+  --border-strong: #0b162a26;
+  --accent: #0a7fd1;
+  --accent-fg: #ffffff;
+  --accent-soft: #0a7fd11a;
+  --focus: #0a7fd1;
+  --success: #168a50;
+  --warning: #b86e00;
+  --danger: #d42c2c;
+  --file-added: #168a50;
+  --file-modified: #b86e00;
+  --file-deleted: #d42c2c;
+  --file-renamed: #2f5fe0;
+  --file-conflict: #e00000;
+  --file-untracked: #3da874;
+  --shadow: 0 1px 2px #0b162a14, 0 8px 24px #0b162a14;
+  --overlay: #0b162a66;
+}
+
+[data-theme="high-contrast"] {
+  color-scheme: dark;
+  --bg-0: #000000;
+  --bg-1: #000000;
+  --bg-2: #0d0d0d;
+  --bg-3: #1f1f1f;
+  --bg-4: #333333;
+  --fg-0: #ffffff;
+  --fg-1: #ffffff;
+  --fg-2: #d6d6d6;
+  --fg-3: #b0b0b0;
+  --border: #ffffff80;
+  --border-strong: #ffffff;
+  --accent: #ffd400;
+  --accent-fg: #000000;
+  --accent-soft: #ffd40033;
+  --focus: #ffd400;
+  --success: #4dff88;
+  --warning: #ffd400;
+  --danger: #ff6666;
+  --file-added: #4dff88;
+  --file-modified: #ffd400;
+  --file-deleted: #ff6666;
+  --file-renamed: #66b3ff;
+  --file-conflict: #ff3333;
+  --file-untracked: #a6ffc4;
+  --shadow: none;
+  --overlay: #000000e6;
+}
+
+@theme inline {
+  --color-bg-0: var(--bg-0);
+  --color-bg-1: var(--bg-1);
+  --color-bg-2: var(--bg-2);
+  --color-bg-3: var(--bg-3);
+  --color-bg-4: var(--bg-4);
+  --color-fg-0: var(--fg-0);
+  --color-fg-1: var(--fg-1);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --radius-ui: 6px;
+  --shadow-ui: var(--shadow);
+}
+
+html {
+  font-size: 13px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-0);
+  color: var(--fg-0);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+input,
+textarea,
+[contenteditable] {
+  user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bg-4) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+@keyframes arbor-shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: calc(200px + 100%) 0;
+  }
+}
