@@ -169,3 +169,25 @@ fn saves_files_only_inside_the_repository() {
     assert!(diff::save_worktree_file(f.path(), "../outside.txt", "x").is_err());
     assert!(diff::save_worktree_file(f.path(), "missing.txt", "x").is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn refuses_to_write_through_symlinks() {
+    let f = repo();
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("secret.txt");
+    std::fs::write(
+        &target, "keep
+",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(&target, f.path().join("link.txt")).unwrap();
+    std::os::unix::fs::symlink(outside.path(), f.path().join("dir")).unwrap();
+    assert!(diff::save_worktree_file(f.path(), "link.txt", "pwned").is_err());
+    assert!(diff::save_worktree_file(f.path(), "dir/secret.txt", "pwned").is_err());
+    assert_eq!(
+        std::fs::read_to_string(&target).unwrap(),
+        "keep
+"
+    );
+}

@@ -441,10 +441,19 @@ pub fn save_worktree_file(repo: &Path, path: &str, content: &str) -> Result<()> 
         )));
     }
     let full = repo.join(rel);
-    if !full.is_file() {
-        return Err(Error::PathNotFound(full));
+    // Never write through a symlink (leaf or parent directory) that leaves the repository.
+    let meta = std::fs::symlink_metadata(&full).map_err(|_| Error::PathNotFound(full.clone()))?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(Error::InvalidInput(format!("not a regular file: {path}")));
     }
-    std::fs::write(full, content)?;
+    let root = dunce::canonicalize(repo)?;
+    let resolved = dunce::canonicalize(&full)?;
+    if !resolved.starts_with(&root) {
+        return Err(Error::InvalidInput(format!(
+            "path outside the repository: {path}"
+        )));
+    }
+    std::fs::write(resolved, content)?;
     Ok(())
 }
 
