@@ -1,0 +1,35 @@
+[package]
+name = "arbor-tauri"
+description = "Arbor desktop shell: Tauri commands, events and windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+default-run = "arbor"
+
+[[bin]]
+name = "arbor"
+path = "src/main.rs"
+
+[lib]
+name = "arbor_tauri"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+arbor-core.workspace = true
+futures-channel = "0.3.34"
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+specta-typescript = "=0.0.9"
+tauri = { version = "2.11.6", features = [] }
+tauri-plugin-dialog = "2.7.3"
+tauri-plugin-opener = "2.5.5"
+tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[build-dependencies]
+tauri-build = { version = "2.6.3", features = [] }
