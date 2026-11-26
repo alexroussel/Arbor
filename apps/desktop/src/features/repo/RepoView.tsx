@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useMemo,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
@@ -19,6 +26,13 @@ import { useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { formatKeys } from "../../lib/keys";
 import { GraphView } from "../graph/GraphView";
+import type { DiffFile } from "../diff/DiffView";
+
+const DiffView = lazy(() => import("../diff/DiffView"));
+
+function diffKey(f: DiffFile) {
+  return `${f.target.kind === "commit" ? f.target.sha : f.target.kind}:${f.path}`;
+}
 import { useGraphMeta, useGraphRows } from "../graph/useGraph";
 import { LeftPanel } from "./LeftPanel";
 import { CommitInfoPanel, RangePanel, WipPanel } from "./CommitPanel";
@@ -103,6 +117,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [selection, setSelection] = useState<number[] | null>(null);
   const [anchor, setAnchor] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
+  const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
+  const openKey = openDiff ? diffKey(openDiff) : null;
   const headRowIndex = meta.data?.headRow ?? null;
   const effective = useMemo(
     () => selection ?? (wip ? [-1] : headRowIndex !== null ? [headRowIndex] : []),
@@ -132,6 +148,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   );
 
   const jumpToRow = (row: number) => {
+    setOpenDiff(null);
     setSelection([row]);
     setAnchor(row);
     setScrollTo(row);
@@ -223,6 +240,15 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
             <div className="flex h-full items-center justify-center text-danger">
               {errorMessage(meta.error)}
             </div>
+          ) : openDiff ? (
+            <Suspense fallback={<div className="h-full bg-bg-1" />}>
+              <DiffView
+                key={openKey}
+                repoPath={repo.path}
+                file={openDiff}
+                onClose={() => setOpenDiff(null)}
+              />
+            </Suspense>
           ) : meta.data ? (
             meta.data.total === 0 && !wip ? (
               <div className="flex h-full items-center justify-center text-fg-2">
@@ -254,7 +280,12 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
             <Splitter side="right" />
             <div style={{ width: right.width }} className="shrink-0 bg-bg-1">
               {effective.includes(-1) && status.data ? (
-                <WipPanel path={repo.path} status={status.data} />
+                <WipPanel
+                  path={repo.path}
+                  status={status.data}
+                  onOpenFile={setOpenDiff}
+                  openPath={openKey}
+                />
               ) : rangeRows.length > 1 ? (
                 <RangePanel rows={rangeRows} onClear={() => setSelection(null)} />
               ) : singleRow ? (
@@ -263,6 +294,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   row={singleRow}
                   onJump={jumpToSha}
                   onClose={() => setSelection(null)}
+                  onOpenFile={setOpenDiff}
+                  openPath={openKey}
                 />
               ) : (
                 <div className="space-y-2 p-3">

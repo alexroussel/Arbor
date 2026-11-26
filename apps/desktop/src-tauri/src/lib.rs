@@ -31,6 +31,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::discard_paths,
             commands::create_commit,
             commands::commit_details,
+            commands::file_diff,
+            commands::apply_lines,
+            commands::save_worktree_file,
         ])
         .events(collect_events![OpEvent])
 }

@@ -243,6 +243,127 @@ This change keeps the **task list** responsive and adds tests.
         files: row.kind === "merge" ? [] : filesFor(sha),
       });
     },
+    async fileDiff(_path, target, file) {
+      await delay(latency / 3);
+      const base = [
+        `// ${file}`,
+        'import { loadTasks, saveTasks } from "./storage";',
+        "",
+        "export interface Task {",
+        "  id: string;",
+        "  title: string;",
+        "  done: boolean;",
+        "}",
+        "",
+        "export function addTask(tasks: Task[], title: string): Task[] {",
+        "  const task = { id: crypto.randomUUID(), title, done: false };",
+        "  return [...tasks, task];",
+        "}",
+        "",
+        "export function toggle(tasks: Task[], id: string): Task[] {",
+        "  return tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t));",
+        "}",
+        "",
+        "export function remove(tasks: Task[], id: string): Task[] {",
+        "  return tasks.filter((t) => t.id !== id);",
+        "}",
+      ];
+      const next = [...base];
+      next.splice(6, 1, "  done: boolean;", "  due?: Date;");
+      next.splice(
+        11,
+        1,
+        '  if (!title.trim()) throw new Error("empty title");',
+        "  const task = { id: crypto.randomUUID(), title: title.trim(), done: false };",
+      );
+      next.splice(21, 0, "  saveTasks(tasks);");
+      const added =
+        target.kind === "unstaged" &&
+        wt.unstaged.some((f) => f.path === file && f.status === "untracked");
+      const oldText = added ? "" : base.join("\n") + "\n";
+      const newText = next.join("\n") + "\n";
+      const hunks = added
+        ? [
+            {
+              oldStart: 0,
+              oldLines: 0,
+              newStart: 1,
+              newLines: next.length,
+              header: "",
+              lines: next.map((l) => `+${l}`),
+            },
+          ]
+        : [
+            {
+              oldStart: 4,
+              oldLines: 7,
+              newStart: 4,
+              newLines: 8,
+              header: "export interface Task {",
+              lines: [
+                "export interface Task {",
+                "  id: string;",
+                "  title: string;",
+                "  done: boolean;",
+                "}",
+                "",
+                "export function addTask(tasks: Task[], title: string): Task[] {",
+              ]
+                .map((l) => ` ${l}`)
+                .toSpliced(4, 0, "+  due?: Date;"),
+            },
+            {
+              oldStart: 9,
+              oldLines: 7,
+              newStart: 10,
+              newLines: 8,
+              header: "",
+              lines: [
+                " ",
+                " export function addTask(tasks: Task[], title: string): Task[] {",
+                "-  const task = { id: crypto.randomUUID(), title, done: false };",
+                '+  if (!title.trim()) throw new Error("empty title");',
+                "+  const task = { id: crypto.randomUUID(), title: title.trim(), done: false };",
+                "   return [...tasks, task];",
+                " }",
+                " ",
+              ],
+            },
+            {
+              oldStart: 18,
+              oldLines: 4,
+              newStart: 20,
+              newLines: 5,
+              header: "export function toggle",
+              lines: [
+                " ",
+                " export function remove(tasks: Task[], id: string): Task[] {",
+                "+  saveTasks(tasks);",
+                "   return tasks.filter((t) => t.id !== id);",
+                " }",
+              ],
+            },
+          ];
+      return ok({
+        path: file,
+        oldPath: null,
+        oldText,
+        newText,
+        binary: false,
+        oldSize: oldText.length,
+        newSize: newText.length,
+        hunks,
+      });
+    },
+    async applyLines(_path, file, _lines, op) {
+      await delay(latency / 3);
+      if (op === "stage") wt.unstaged = move(wt.unstaged, wt.staged, [file]);
+      if (op === "unstage") wt.staged = move(wt.staged, wt.unstaged, [file]);
+      return ok(null);
+    },
+    async saveWorktreeFile() {
+      return ok(null);
+    },
     async pickFolder() {
       await delay(latency / 2);
       return "/home/demo/code/picked-folder";

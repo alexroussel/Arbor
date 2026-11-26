@@ -6,6 +6,15 @@ export const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3
 export type Theme = "dark" | "light" | "high-contrast";
 export const THEMES: Theme[] = ["dark", "light", "high-contrast"];
 
+export type DiffMode = "hunk" | "inline" | "split";
+
+export interface DiffPrefs {
+  diffMode: DiffMode;
+  diffWrap: boolean;
+  diffMinimap: boolean;
+  diffIgnoreWhitespace: boolean;
+}
+
 export type Tab = { id: string; kind: "welcome" } | { id: string; kind: "repo"; repo: RepoInfo };
 
 let nextId = 1;
@@ -18,7 +27,8 @@ export interface RunningOp {
   percent?: number | null;
 }
 
-interface UiState {
+interface UiState extends DiffPrefs {
+  setDiffPref: (prefs: Partial<DiffPrefs>) => void;
   tabs: Tab[];
   activeTabId: string;
   theme: Theme;
@@ -64,6 +74,11 @@ export const useUi = create<UiState>()(
       theme: "dark",
       zoom: 1,
       op: null,
+      diffMode: "hunk",
+      diffWrap: false,
+      diffMinimap: false,
+      diffIgnoreWhitespace: false,
+      setDiffPref: (prefs) => set(prefs),
       graphDensity: "comfortable",
       dimMerges: false,
       leftPanel: { open: true, width: 250 },
@@ -143,6 +158,10 @@ export const useUi = create<UiState>()(
         theme: s.theme,
         zoom: s.zoom,
         graphDensity: s.graphDensity,
+        diffMode: s.diffMode,
+        diffWrap: s.diffWrap,
+        diffMinimap: s.diffMinimap,
+        diffIgnoreWhitespace: s.diffIgnoreWhitespace,
         dimMerges: s.dimMerges,
         leftPanel: s.leftPanel,
         rightPanel: s.rightPanel,

@@ -427,6 +427,27 @@ pub fn apply_lines(
     Ok(())
 }
 
+/// Overwrites a working-tree file from the built-in editor. `path` must stay inside `repo`.
+pub fn save_worktree_file(repo: &Path, path: &str, content: &str) -> Result<()> {
+    validate_path(path)?;
+    let rel = Path::new(path);
+    let escapes = rel.is_absolute()
+        || rel
+            .components()
+            .any(|c| !matches!(c, std::path::Component::Normal(_)));
+    if escapes {
+        return Err(Error::InvalidInput(format!(
+            "path outside the repository: {path}"
+        )));
+    }
+    let full = repo.join(rel);
+    if !full.is_file() {
+        return Err(Error::PathNotFound(full));
+    }
+    std::fs::write(full, content)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

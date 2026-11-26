@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["dist", "src-tauri", "src/ipc/bindings.ts"] },
+  { ignores: ["dist", "src-tauri", "src/ipc/bindings.ts", "src/features/diff/monaco-core.js"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

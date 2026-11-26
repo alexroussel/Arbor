@@ -150,3 +150,22 @@ fn binary_files_are_flagged() {
     assert!(d.hunks.is_empty());
     assert_eq!(d.new_size, 5);
 }
+
+#[test]
+fn saves_files_only_inside_the_repository() {
+    let f = repo();
+    diff::save_worktree_file(
+        f.path(),
+        "f.txt",
+        "edited
+",
+    )
+    .unwrap();
+    assert_eq!(
+        f.read("f.txt"),
+        "edited
+"
+    );
+    assert!(diff::save_worktree_file(f.path(), "../outside.txt", "x").is_err());
+    assert!(diff::save_worktree_file(f.path(), "missing.txt", "x").is_err());
+}

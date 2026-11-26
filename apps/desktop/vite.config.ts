@@ -2,12 +2,25 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { fileURLToPath } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
+  resolve: {
+    // Deep imports into Monaco's ESM build (blocked by its package `exports`), see
+    // src/features/diff/monaco-core.js.
+    alias: [
+      {
+        find: /^monaco-esm\//,
+        replacement: fileURLToPath(
+          new URL("./node_modules/monaco-editor/esm/vs/", import.meta.url),
+        ),
+      },
+    ],
+  },
   server: {
     port: 1420,
     strictPort: true,

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use arbor_core::commit::{self as commit_info, CommitDetails};
+use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
@@ -512,4 +513,56 @@ pub async fn commit_details(
 ) -> IpcResult<CommitDetails> {
     let git = state.git.clone();
     blocking(move || commit_info::details(&git, &PathBuf::from(path), &sha)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn file_diff(
+    state: State<'_, AppState>,
+    path: String,
+    target: DiffTarget,
+    file: String,
+    old_path: Option<String>,
+) -> IpcResult<FileDiff> {
+    let git = state.git.clone();
+    blocking(move || {
+        diff::file_diff(
+            &git,
+            &PathBuf::from(path),
+            &target,
+            &file,
+            old_path.as_deref(),
+        )
+    })
+    .await
+}
+
+/// Stages, unstages or discards the selected lines of one file.
+#[tauri::command]
+#[specta::specta]
+pub async fn apply_lines(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    lines: Vec<LineRef>,
+    op: PartialOp,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        diff::apply_lines(git, repo, &file, &lines, op)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_worktree_file(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    content: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |_, repo| {
+        diff::save_worktree_file(repo, &file, &content)
+    })
+    .await
 }

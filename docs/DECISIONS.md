@@ -89,3 +89,15 @@ Short ADRs. Format: context → decision → consequences.
   `refs/arbor/backup/discard[-untracked]-<unix time>`, then drops it from the stash list.
   Restore points older than 7 days are pruned when a repository is opened.
 - **Consequences**: backups are ordinary refs (kept by `gc`) and invisible in the graph.
+
+## ADR-011 — Lean Monaco build without language services
+
+- **Context**: the full `monaco-editor` entry bundles TypeScript, CSS, HTML and JSON
+  language services; their workers alone weigh about 9 MB. A diff viewer needs syntax
+  colors and the diff worker, not IntelliSense.
+- **Decision**: `scripts/monaco-core.mjs` generates `src/features/diff/monaco-core.js`
+  from `editor.main.js`, keeping the editor contributions and the Monarch grammars and
+  dropping the language services. Only `editor.worker` is bundled. The diff view is loaded
+  lazily. Monaco is always served from the app bundle, never a CDN.
+- **Consequences**: about 4.5 MB of lazily loaded assets instead of ~14 MB. Regenerate the
+  entry after each Monaco upgrade.

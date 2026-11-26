@@ -21,6 +21,7 @@ import { FileRow } from "./FileList";
 import { useCommitDetails, useStaging } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useDrafts } from "./drafts";
+import type { DiffFile } from "../diff/DiffView";
 
 const SUMMARY_SOFT_LIMIT = 72;
 
@@ -73,7 +74,17 @@ function SectionHeader({
 }
 
 /** WIP mode: staging lists and the commit form. */
-export function WipPanel({ path, status }: { path: string; status: WorkingStatus }) {
+export function WipPanel({
+  path,
+  status,
+  onOpenFile,
+  openPath,
+}: {
+  path: string;
+  status: WorkingStatus;
+  onOpenFile: (file: DiffFile) => void;
+  openPath: string | null;
+}) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const { stage, unstage, stageAll, unstageAll, discard, commit } = useStaging(path);
@@ -136,8 +147,13 @@ export function WipPanel({ path, status }: { path: string; status: WorkingStatus
       path={f.path}
       oldPath={f.oldPath}
       status={f.status}
-      selected={focused?.list === list && focused.path === f.path}
-      onClick={() => setFocused({ list, path: f.path })}
+      selected={
+        (focused?.list === list && focused.path === f.path) || openPath === `${list}:${f.path}`
+      }
+      onClick={() => {
+        setFocused({ list, path: f.path });
+        onOpenFile({ path: f.path, oldPath: f.oldPath, status: f.status, target: { kind: list } });
+      }}
       actions={
         list === "unstaged" ? (
           <>
@@ -318,11 +334,15 @@ export function CommitInfoPanel({
   row,
   onJump,
   onClose,
+  onOpenFile,
+  openPath,
 }: {
   path: string;
   row: GraphRow;
   onJump: (sha: string) => void;
   onClose: () => void;
+  onOpenFile: (file: DiffFile) => void;
+  openPath: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useUi((s) => s.theme) === "light" ? "light" : "dark";
@@ -420,6 +440,15 @@ export function CommitInfoPanel({
               path={f.path}
               oldPath={f.oldPath}
               status={f.status}
+              selected={openPath === `${row.sha}:${f.path}`}
+              onClick={() =>
+                onOpenFile({
+                  path: f.path,
+                  oldPath: f.oldPath,
+                  status: f.status,
+                  target: { kind: "commit", sha: row.sha },
+                })
+              }
               trailing={
                 <span className="shrink-0 font-mono text-[0.846rem]">
                   {f.binary ? (

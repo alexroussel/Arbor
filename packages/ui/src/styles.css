@@ -177,3 +177,44 @@ textarea,
     background-position: calc(200px + 100%) 0;
   }
 }
+
+/* Hunk action bar rendered by the diff viewer inside Monaco view zones. */
+.arbor-hunk-bar {
+  /* View zones sit under Monaco's text layer: lift the bar so its buttons get the mouse. */
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  background: var(--bg-2);
+  border-top: 1px solid var(--border);
+  font:
+    500 11.5px "Inter Variable",
+    system-ui,
+    sans-serif;
+  color: var(--fg-2);
+}
+.arbor-hunk-label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+.arbor-hunk-btn {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--bg-3);
+  color: var(--fg-0);
+  cursor: pointer;
+}
+.arbor-hunk-btn:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.arbor-hunk-btn.danger:hover {
+  background: var(--danger);
+  color: #fff;
+}

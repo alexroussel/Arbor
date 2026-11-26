@@ -1,0 +1,512 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  ChevronDown,
+  ChevronUp,
+  Map as MapIcon,
+  Save,
+  Trash2,
+  WrapText,
+  X,
+} from "lucide-react";
+import { Button } from "@arbor/ui";
+import { getBackend, unwrap, type DiffTarget, type FileStatus, type LineRef } from "../../ipc";
+import { useUi, type DiffMode } from "../../app/store";
+import { Tip } from "../../components/Tip";
+import { toast } from "../../components/Toaster";
+import { formatKeys } from "../../lib/keys";
+import { useErrorMessage } from "../welcome/useRepoActions";
+import { useRepoMutation } from "../repo/useRepoData";
+import { StatusBadge } from "../repo/FileList";
+import { analyzeHunks, linesInNewRange, linesInOldRange, type HunkInfo } from "./hunks";
+import { applyTheme, languageFor, monaco } from "./monaco";
+
+export interface DiffFile {
+  path: string;
+  oldPath: string | null;
+  status: FileStatus;
+  target: DiffTarget;
+}
+
+const MODES: DiffMode[] = ["hunk", "inline", "split"];
+
+function formatBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+function Toggle({
+  label,
+  active,
+  onClick,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tip label={label}>
+      <button
+        aria-label={label}
+        aria-pressed={active}
+        className={`flex h-7 w-7 items-center justify-center rounded-ui ${
+          active ? "bg-bg-4 text-fg-0" : "text-fg-2 hover:bg-bg-3 hover:text-fg-0"
+        }`}
+        onClick={onClick}
+      >
+        {children}
+      </button>
+    </Tip>
+  );
+}
+
+export default function DiffView({
+  repoPath,
+  file,
+  onClose,
+}: {
+  repoPath: string;
+  file: DiffFile;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const qc = useQueryClient();
+  const theme = useUi((s) => s.theme);
+  const mode = useUi((s) => s.diffMode);
+  const wrap = useUi((s) => s.diffWrap);
+  const minimap = useUi((s) => s.diffMinimap);
+  const ignoreWhitespace = useUi((s) => s.diffIgnoreWhitespace);
+  const setDiffPref = useUi((s) => s.setDiffPref);
+
+  const key = ["diff", repoPath, file.target, file.path, file.oldPath] as const;
+  const diff = useQuery({
+    queryKey: key,
+    queryFn: async () =>
+      unwrap(
+        await (
+          await getBackend()
+        ).commands.fileDiff(repoPath, file.target, file.path, file.oldPath),
+      ),
+  });
+
+  const kind = file.target.kind;
+  const editable = kind === "unstaged" && file.status !== "deleted";
+  const hunks = useMemo(() => analyzeHunks(diff.data?.hunks ?? []), [diff.data]);
+
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ["diff", repoPath] });
+  };
+  const applyLines = useRepoMutation(
+    repoPath,
+    "applyLines",
+    (v: { lines: LineRef[]; op: "stage" | "unstage" | "discard" }) => [
+      repoPath,
+      file.path,
+      v.lines,
+      v.op,
+    ],
+  );
+  const stageFile = useRepoMutation(repoPath, "stagePaths", () => [repoPath, [file.path]]);
+  const unstageFile = useRepoMutation(repoPath, "unstagePaths", () => [repoPath, [file.path]]);
+  const discardFile = useRepoMutation(repoPath, "discardPaths", () => [repoPath, [file.path]]);
+  const save = useRepoMutation(repoPath, "saveWorktreeFile", (content: string) => [
+    repoPath,
+    file.path,
+    content,
+  ]);
+
+  const run = (op: "stage" | "unstage" | "discard", lines: LineRef[]) => {
+    if (lines.length === 0) return;
+    applyLines.mutate(
+      { lines, op },
+      {
+        onSuccess: () => {
+          if (op === "discard") toast.success(t("staging.discarded"));
+          void refresh();
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  };
+  const runRef = useRef(run);
+
+  // --- Monaco ------------------------------------------------------------------------------
+  const host = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
+  const zonesRef = useRef<string[]>([]);
+  const [selection, setSelection] = useState<LineRef[]>([]);
+  const [dirty, setDirty] = useState(false);
+
+  const hunksRef = useRef<HunkInfo[]>(hunks);
+  const kindRef = useRef(kind);
+
+  /** Action bar above each hunk: header text and stage / unstage / discard buttons. */
+  const renderZones = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const mod = editor.getModifiedEditor();
+    mod.changeViewZones((acc) => {
+      zonesRef.current.forEach((id) => acc.removeZone(id));
+      zonesRef.current = hunksRef.current.map((h) => {
+        const dom = document.createElement("div");
+        dom.className = "arbor-hunk-bar";
+        const label = document.createElement("span");
+        label.className = "arbor-hunk-label";
+        label.textContent = `@@ -${h.hunk.oldStart},${h.hunk.oldLines} +${h.hunk.newStart},${h.hunk.newLines} @@ ${h.hunk.header}`;
+        dom.appendChild(label);
+        const all = h.changes.map((c) => c.ref);
+        const button = (text: string, op: "stage" | "unstage" | "discard") => {
+          const b = document.createElement("button");
+          b.textContent = text;
+          b.className = op === "discard" ? "arbor-hunk-btn danger" : "arbor-hunk-btn";
+          b.onmousedown = (e) => e.preventDefault();
+          b.onclick = () => runRef.current(op, all);
+          dom.appendChild(b);
+        };
+        if (kindRef.current === "unstaged") {
+          button(t("diff.discardHunk"), "discard");
+          button(t("diff.stageHunk"), "stage");
+        } else if (kindRef.current === "staged") {
+          button(t("diff.unstageHunk"), "unstage");
+        }
+        return acc.addZone({
+          // Right above the first changed line: always outside collapsed regions.
+          afterLineNumber: Math.max(0, h.firstNew - 1),
+          heightInPx: 26,
+          domNode: dom,
+        });
+      });
+    });
+  };
+
+  useEffect(() => {
+    if (!host.current) return;
+    const editor = monaco.editor.createDiffEditor(host.current, {
+      automaticLayout: true,
+      fontFamily: '"JetBrains Mono Variable", ui-monospace, monospace',
+      fontSize: 12,
+      lineHeight: 19,
+      scrollBeyondLastLine: false,
+      renderOverviewRuler: true,
+      originalEditable: false,
+      contextmenu: true,
+      diffWordWrap: "inherit",
+      useInlineViewWhenSpaceIsLimited: false,
+    });
+    editorRef.current = editor;
+    const updateSelection = () => {
+      const info = hunksRef.current;
+      const mod = editor.getModifiedEditor();
+      const orig = editor.getOriginalEditor();
+      const picked: LineRef[] = [];
+      const pick = (sel: monaco.Selection | null, side: "new" | "old") => {
+        if (!sel || sel.isEmpty()) return;
+        const end =
+          sel.endColumn === 1 && sel.endLineNumber > sel.startLineNumber
+            ? sel.endLineNumber - 1
+            : sel.endLineNumber;
+        const lines =
+          side === "new"
+            ? linesInNewRange(info, sel.startLineNumber, end)
+            : linesInOldRange(info, sel.startLineNumber, end);
+        picked.push(...lines);
+      };
+      if (mod.hasTextFocus() || !orig.hasTextFocus()) pick(mod.getSelection(), "new");
+      else pick(orig.getSelection(), "old");
+      setSelection(picked);
+    };
+    const subs = [
+      editor.getModifiedEditor().onDidChangeCursorSelection(updateSelection),
+      editor.getOriginalEditor().onDidChangeCursorSelection(updateSelection),
+      editor.onDidUpdateDiff(() => renderZones()),
+    ];
+    return () => {
+      subs.forEach((s) => s.dispose());
+      const model = editor.getModel();
+      editor.dispose();
+      model?.original.dispose();
+      model?.modified.dispose();
+      editorRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per mount
+  }, []);
+
+  // Models.
+  useEffect(() => {
+    const editor = editorRef.current;
+    const d = diff.data;
+    if (!editor || !d || d.binary) return;
+    const language = languageFor(file.path);
+    const previous = editor.getModel();
+    const original = monaco.editor.createModel(d.oldText, language);
+    const modified = monaco.editor.createModel(d.newText, language);
+    editor.setModel({ original, modified });
+    previous?.original.dispose();
+    previous?.modified.dispose();
+    setDirty(false);
+    const sub = modified.onDidChangeContent(() => setDirty(modified.getValue() !== d.newText));
+    renderZones();
+    return () => sub.dispose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diff.data, file.path]);
+
+  // Options.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.updateOptions({
+      renderSideBySide: mode === "split",
+      hideUnchangedRegions: { enabled: mode === "hunk", contextLineCount: 3, minimumLineCount: 4 },
+      ignoreTrimWhitespace: ignoreWhitespace,
+      wordWrap: wrap ? "on" : "off",
+      minimap: { enabled: minimap },
+      readOnly: !editable,
+      glyphMargin: false,
+    });
+  }, [mode, wrap, minimap, ignoreWhitespace, editable]);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  // Ctrl/Cmd+S saves the edited working-tree file.
+  const saveNow = () => {
+    const value = editorRef.current?.getModifiedEditor().getValue();
+    if (!editable || value === undefined || !dirty) return;
+    save.mutate(value, {
+      onSuccess: () => {
+        toast.success(t("diff.saved"));
+        void refresh();
+      },
+      onError: (e) => toast.error(errorMessage(e)),
+    });
+  };
+  const saveRef = useRef(saveNow);
+  // Monaco callbacks (view zones, actions) read the latest closures through refs.
+  useLayoutEffect(() => {
+    runRef.current = run;
+    saveRef.current = saveNow;
+    hunksRef.current = hunks;
+    kindRef.current = kind;
+  });
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const id = editor.getModifiedEditor().addAction({
+      id: "arbor.save",
+      label: t("diff.save"),
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+      run: () => saveRef.current(),
+    });
+    return () => id.dispose();
+  }, [t]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !(e.target as HTMLElement | null)?.closest(".monaco-editor"))
+        onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const fail = (e: unknown) => toast.error(errorMessage(e));
+  const afterFileOp = () => {
+    void refresh();
+    onClose();
+  };
+  const additions = hunks.reduce((n, h) => n + h.changes.filter((c) => !c.ref.old).length, 0);
+  const deletions = hunks.reduce((n, h) => n + h.changes.filter((c) => c.ref.old).length, 0);
+  const slash = file.path.lastIndexOf("/");
+
+  return (
+    <div className="flex h-full min-w-0 flex-col bg-bg-1" data-testid="diff-view">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+        <StatusBadge status={file.status} />
+        <span className="min-w-0 truncate" title={file.path}>
+          <span className="font-medium">{file.path.slice(slash + 1)}</span>
+          {slash >= 0 && <span className="ml-1.5 text-fg-3">{file.path.slice(0, slash)}</span>}
+        </span>
+        {!diff.data?.binary && (
+          <span className="shrink-0 font-mono text-[0.846rem]">
+            <span className="text-[var(--file-added)]">+{additions}</span>{" "}
+            <span className="text-[var(--file-deleted)]">−{deletions}</span>
+          </span>
+        )}
+        <span className="flex-1" />
+        <div
+          role="radiogroup"
+          aria-label={t("diff.mode")}
+          className="flex rounded-ui bg-bg-2 p-0.5"
+        >
+          {MODES.map((m) => (
+            <button
+              key={m}
+              role="radio"
+              aria-checked={mode === m}
+              className={`h-6 rounded-[4px] px-2 text-[0.885rem] ${
+                mode === m ? "bg-bg-4 text-fg-0" : "text-fg-2 hover:text-fg-0"
+              }`}
+              onClick={() => setDiffPref({ diffMode: m })}
+            >
+              {t(`diff.modes.${m}`)}
+            </button>
+          ))}
+        </div>
+        <Toggle
+          label={t("diff.prev")}
+          active={false}
+          onClick={() => editorRef.current?.goToDiff("previous")}
+        >
+          <ChevronUp size={15} />
+        </Toggle>
+        <Toggle
+          label={t("diff.next")}
+          active={false}
+          onClick={() => editorRef.current?.goToDiff("next")}
+        >
+          <ChevronDown size={15} />
+        </Toggle>
+        <Toggle
+          label={t("diff.ignoreWhitespace")}
+          active={ignoreWhitespace}
+          onClick={() => setDiffPref({ diffIgnoreWhitespace: !ignoreWhitespace })}
+        >
+          <span className="font-mono text-[0.846rem]">␣</span>
+        </Toggle>
+        <Toggle
+          label={t("diff.wrap")}
+          active={wrap}
+          onClick={() => setDiffPref({ diffWrap: !wrap })}
+        >
+          <WrapText size={15} />
+        </Toggle>
+        <Toggle
+          label={t("diff.minimap")}
+          active={minimap}
+          onClick={() => setDiffPref({ diffMinimap: !minimap })}
+        >
+          <MapIcon size={15} />
+        </Toggle>
+        <Toggle label={t("diff.close")} active={false} onClick={onClose}>
+          <X size={15} />
+        </Toggle>
+      </div>
+      {kind !== "commit" && (
+        <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border px-3">
+          {kind === "unstaged" ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={selection.length === 0}
+                onClick={() => run("stage", selection)}
+              >
+                <ArrowDownToLine size={13} /> {t("diff.stageLines", { count: selection.length })}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={selection.length === 0}
+                onClick={() => run("discard", selection)}
+              >
+                <Trash2 size={13} /> {t("diff.discardLines", { count: selection.length })}
+              </Button>
+              <span className="flex-1" />
+              {editable && (
+                <Tip label={formatKeys("$mod+KeyS")}>
+                  <Button
+                    size="sm"
+                    variant={dirty ? "primary" : "ghost"}
+                    disabled={!dirty}
+                    onClick={saveNow}
+                  >
+                    <Save size={13} /> {t("diff.save")}
+                  </Button>
+                </Tip>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  discardFile.mutate(undefined, { onSuccess: afterFileOp, onError: fail })
+                }
+              >
+                <Trash2 size={13} /> {t("diff.discardFile")}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() =>
+                  stageFile.mutate(undefined, { onSuccess: afterFileOp, onError: fail })
+                }
+              >
+                <ArrowDownToLine size={13} /> {t("diff.stageFile")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={selection.length === 0}
+                onClick={() => run("unstage", selection)}
+              >
+                <ArrowUpFromLine size={13} /> {t("diff.unstageLines", { count: selection.length })}
+              </Button>
+              <span className="flex-1" />
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() =>
+                  unstageFile.mutate(undefined, { onSuccess: afterFileOp, onError: fail })
+                }
+              >
+                <ArrowUpFromLine size={13} /> {t("diff.unstageFile")}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={host}
+          className="absolute inset-0"
+          style={{ visibility: diff.data?.binary ? "hidden" : "visible" }}
+        />
+        {diff.isError && (
+          <div className="absolute inset-0 flex items-center justify-center bg-bg-1 text-danger">
+            {errorMessage(diff.error)}
+          </div>
+        )}
+        {diff.data?.binary && (
+          <div className="absolute inset-0 flex items-center justify-center bg-bg-1">
+            <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1.5 rounded-ui bg-bg-2 p-5">
+              <dt className="col-span-2 mb-1 font-semibold">{t("diff.binary")}</dt>
+              <dt className="text-fg-2">{t("diff.before")}</dt>
+              <dd className="font-mono">
+                {diff.data.oldSize ? formatBytes(diff.data.oldSize) : "—"}
+              </dd>
+              <dt className="text-fg-2">{t("diff.after")}</dt>
+              <dd className="font-mono">
+                {diff.data.newSize ? formatBytes(diff.data.newSize) : "—"}
+              </dd>
+            </dl>
+          </div>
+        )}
+        {diff.data && !diff.data.binary && diff.data.hunks.length === 0 && (
+          <div className="pointer-events-none absolute inset-x-0 top-10 text-center text-fg-2">
+            {t("diff.noChanges")}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

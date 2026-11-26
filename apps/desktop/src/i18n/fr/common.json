@@ -206,5 +206,37 @@
     "typeChanged": "Type modifié",
     "untracked": "Non suivi",
     "conflicted": "En conflit"
+  },
+  "diff": {
+    "mode": "Mode de diff",
+    "modes": {
+      "hunk": "Hunks",
+      "inline": "En ligne",
+      "split": "Côte à côte"
+    },
+    "prev": "Modification précédente",
+    "next": "Modification suivante",
+    "ignoreWhitespace": "Ignorer les espaces",
+    "wrap": "Retour à la ligne",
+    "minimap": "Minimap",
+    "close": "Fermer le diff (Échap)",
+    "stageHunk": "Indexer le hunk",
+    "unstageHunk": "Désindexer le hunk",
+    "discardHunk": "Abandonner le hunk",
+    "stageLines_one": "Indexer {{count}} ligne",
+    "stageLines_other": "Indexer {{count}} lignes",
+    "unstageLines_one": "Désindexer {{count}} ligne",
+    "unstageLines_other": "Désindexer {{count}} lignes",
+    "discardLines_one": "Abandonner {{count}} ligne",
+    "discardLines_other": "Abandonner {{count}} lignes",
+    "stageFile": "Indexer le fichier",
+    "unstageFile": "Désindexer le fichier",
+    "discardFile": "Abandonner le fichier",
+    "save": "Enregistrer",
+    "saved": "Fichier enregistré",
+    "binary": "Fichier binaire",
+    "before": "Avant",
+    "after": "Après",
+    "noChanges": "Aucune modification textuelle"
   }
 }

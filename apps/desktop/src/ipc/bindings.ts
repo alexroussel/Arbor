@@ -156,6 +156,33 @@ async commitDetails(path: string, sha: string) : Promise<Result<CommitDetails, I
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async fileDiff(path: string, target: DiffTarget, file: string, oldPath: string | null) : Promise<Result<FileDiff, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("file_diff", { path, target, file, oldPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stages, unstages or discards the selected lines of one file.
+ */
+async applyLines(path: string, file: string, lines: LineRef[], op: PartialOp) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("apply_lines", { path, file, lines, op }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async saveWorktreeFile(path: string, file: string, content: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_worktree_file", { path, file, content }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -195,6 +222,22 @@ export type CommitRequest = { summary: string; description: string | null; amend
  */
 coAuthors: string[] }
 /**
+ * Which pair of versions to compare.
+ */
+export type DiffTarget = 
+/**
+ * Index → working tree (unstaged changes).
+ */
+{ kind: "unstaged" } | 
+/**
+ * HEAD → index (staged changes).
+ */
+{ kind: "staged" } | 
+/**
+ * First parent (or empty) → commit.
+ */
+{ kind: "commit"; sha: string }
+/**
  * A line segment in the band between a row and the next one: `(from_lane, to_lane, color)`.
  */
 export type Edge = [number, number, number]
@@ -207,6 +250,11 @@ path: string;
  * Previous path for renames and copies.
  */
 oldPath: string | null; status: FileStatus }
+export type FileDiff = { path: string; oldPath: string | null; 
+/**
+ * Full content of both sides (empty for added/deleted sides and binaries).
+ */
+oldText: string; newText: string; binary: boolean; oldSize: number; newSize: number; hunks: Hunk[] }
 export type FileStatus = "added" | "modified" | "deleted" | "renamed" | "copied" | "typeChanged" | "untracked" | "conflicted"
 export type GitInfo = { 
 /**
@@ -244,17 +292,35 @@ edges: Edge[]; summary: string; authorName: string; authorEmail: string;
  * Author time, seconds since the Unix epoch.
  */
 authorTime: number }
+export type Hunk = { oldStart: number; oldLines: number; newStart: number; newLines: number; 
+/**
+ * Text after the `@@ … @@` marker (usually the enclosing function).
+ */
+header: string; 
+/**
+ * Lines with their `+`, `-` or ` ` prefix.
+ */
+lines: string[] }
 export type InitRequest = { path: string; initialBranch: string | null; gitignore: string | null; license: string | null }
 /**
  * Error returned to the frontend. `code` is stable and maps to a translated message.
  */
 export type IpcError = { code: string; message: string }
+/**
+ * A line picked for a partial operation, by its number on one side of the diff.
+ */
+export type LineRef = { 
+/**
+ * `true`: a removed line, numbered in the old file; `false`: an added line, numbered in the new file.
+ */
+old: boolean; line: number }
 export type NodeKind = "commit" | "merge" | "stash"
 /**
  * Emitted as `op-event` for every long-running operation.
  */
 export type OpEvent = { opId: string; event: OpEventKind }
 export type OpEventKind = { kind: "start"; label: string } | { kind: "progress"; phase: string; percent: number | null; line: string } | { kind: "done" } | { kind: "error"; code: string; message: string }
+export type PartialOp = "stage" | "unstage" | "discard"
 export type RecentRepo = { path: string; name: string; 
 /**
  * Unix time in milliseconds.

@@ -206,5 +206,37 @@
     "typeChanged": "Type changed",
     "untracked": "Untracked",
     "conflicted": "Conflicted"
+  },
+  "diff": {
+    "mode": "Diff mode",
+    "modes": {
+      "hunk": "Hunk",
+      "inline": "Inline",
+      "split": "Split"
+    },
+    "prev": "Previous change",
+    "next": "Next change",
+    "ignoreWhitespace": "Ignore whitespace",
+    "wrap": "Wrap lines",
+    "minimap": "Minimap",
+    "close": "Close diff (Esc)",
+    "stageHunk": "Stage hunk",
+    "unstageHunk": "Unstage hunk",
+    "discardHunk": "Discard hunk",
+    "stageLines_one": "Stage {{count}} line",
+    "stageLines_other": "Stage {{count}} lines",
+    "unstageLines_one": "Unstage {{count}} line",
+    "unstageLines_other": "Unstage {{count}} lines",
+    "discardLines_one": "Discard {{count}} line",
+    "discardLines_other": "Discard {{count}} lines",
+    "stageFile": "Stage file",
+    "unstageFile": "Unstage file",
+    "discardFile": "Discard file",
+    "save": "Save",
+    "saved": "File saved",
+    "binary": "Binary file",
+    "before": "Before",
+    "after": "After",
+    "noChanges": "No textual changes"
   }
 }

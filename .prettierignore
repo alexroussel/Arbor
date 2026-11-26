@@ -6,3 +6,4 @@ apps/desktop/src-tauri/gen/
 target/
 docs/screenshots/
 .claude/
+apps/desktop/src/features/diff/monaco-core.js
