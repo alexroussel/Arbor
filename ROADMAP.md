@@ -61,11 +61,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
   hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav > Note: done: click, Shift/Ctrl selection, branch highlight on hover, Go to HEAD, > keyboard nav, density and dim-merges settings.
 - [ ] Search `Ctrl/Cmd + F` with `@me`, `message:`, `author:`, `sha:`, `file:`, `change:`,
       `type:stash`, `after:`, `before:`; highlight + counter; filter mode
-- [ ] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
-      reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
-      copy SHA/message/remote link, create patch)
-- [ ] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
-      upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin)
+- [~] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
+  reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
+  copy SHA/message/remote link, create patch) > Note: checkout, branch here, tag here, copy SHA/message done.
+- [~] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
+  upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: checkout, pull, push, rename, delete local/remote, copy name done.
 
 ### 1.3 Left panel (List mode)
 
@@ -100,15 +100,15 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.6 Sync and branches
 
-- [ ] Pull menu (fetch all, ff if possible, ff only, rebase) — choice becomes default
-- [ ] Push (offer upstream creation; force only with lease, double confirmation)
-- [ ] Inline branch creation in the graph; Stash / Pop buttons
+- [x] Pull menu (fetch all, ff if possible, ff only, rebase) — choice becomes default
+- [x] Push (offer upstream creation; force only with lease, double confirmation)
+- [~] Inline branch creation in the graph; Stash / Pop buttons > Note: branch creation uses a dialog (at HEAD or the selected commit), not inline yet.
 - [ ] Auto-fetch (off, 1, 5, 10, 30 min) + "last fetch X min ago"
-- [ ] Remote branch checkout creates tracking branch; auto-stash on checkout
-- [ ] Stash: create (message, include untracked), apply, pop, drop, diff, rename
-- [ ] Tags: create, push, delete local/remote
-- [ ] Remotes: add, rename, edit URL, remove, fetch one
-- [ ] Auth via credential helpers / SSH agent; clear auth error screen with "Configure"
+- [x] Remote branch checkout creates tracking branch; auto-stash on checkout
+- [~] Stash: create (message, include untracked), apply, pop, drop, diff, rename > Note: diff and rename pending.
+- [x] Tags: create, push, delete local/remote
+- [~] Remotes: add, rename, edit URL, remove, fetch one > Note: backend and IPC done; UI pending.
+- [x] Auth via credential helpers / SSH agent; clear auth error screen with "Configure"
 
 ### 1.7 Undo / Redo
 
