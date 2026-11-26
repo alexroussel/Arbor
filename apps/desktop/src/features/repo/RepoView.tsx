@@ -40,6 +40,7 @@ import { useErrorMessage } from "../welcome/useRepoActions";
 import { useRepoOps } from "./useRepoOps";
 import { CommitMenu, RefMenu, type MenuContext } from "./menus";
 import { PullButton } from "./PullButton";
+import { useUndo } from "./useUndo";
 
 function ToolButton({
   icon,
@@ -58,22 +59,24 @@ function ToolButton({
 }) {
   return (
     <Tip label={hint ?? label}>
-      <button
-        className="flex h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-ui px-2 text-[0.846rem] text-fg-1 hover:bg-bg-3 hover:text-fg-0 disabled:pointer-events-none disabled:opacity-40"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={label}
-      >
-        <span className="relative">
-          {icon}
-          {badge !== undefined && (
-            <span className="absolute -top-1.5 -right-2.5 rounded-full bg-accent px-1 text-[0.692rem] leading-[1.3] font-semibold text-accent-fg tabular-nums">
-              {badge}
-            </span>
-          )}
-        </span>
-        <span>{label}</span>
-      </button>
+      <span className="inline-flex">
+        <button
+          className="flex h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-ui px-2 text-[0.846rem] text-fg-1 hover:bg-bg-3 hover:text-fg-0 disabled:pointer-events-none disabled:opacity-40"
+          onClick={onClick}
+          disabled={disabled}
+          aria-label={label}
+        >
+          <span className="relative">
+            {icon}
+            {badge !== undefined && (
+              <span className="absolute -top-1.5 -right-2.5 rounded-full bg-accent px-1 text-[0.692rem] leading-[1.3] font-semibold text-accent-fg tabular-nums">
+                {badge}
+              </span>
+            )}
+          </span>
+          <span>{label}</span>
+        </button>
+      </span>
     </Tip>
   );
 }
@@ -119,6 +122,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const toggleLeft = useUi((s) => s.toggleLeftPanel);
   const toggleRight = useUi((s) => s.toggleRightPanel);
   const ops = useRepoOps(repo.path);
+  const history = useUndo(repo.path, true);
   const branch = status.data?.branch ?? null;
   const hasUpstream = Boolean(status.data?.upstream);
   const menuCtx: MenuContext = { ops, currentBranch: branch, hasUpstream };
@@ -203,8 +207,20 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center gap-0.5">
-          <ToolButton icon={<Undo2 size={16} />} label={t("toolbar.undo")} disabled />
-          <ToolButton icon={<Redo2 size={16} />} label={t("toolbar.redo")} disabled />
+          <ToolButton
+            icon={<Undo2 size={16} />}
+            label={t("toolbar.undo")}
+            hint={`${history.undoLabel} (${formatKeys("$mod+KeyZ")})`}
+            onClick={history.undo}
+            disabled={!history.canUndo}
+          />
+          <ToolButton
+            icon={<Redo2 size={16} />}
+            label={t("toolbar.redo")}
+            hint={`${history.redoLabel} (${formatKeys("$mod+Shift+KeyZ")})`}
+            onClick={history.redo}
+            disabled={!history.canRedo}
+          />
           <span className="mx-1.5 h-7 w-px bg-border" />
           <PullButton ops={ops} />
           <ToolButton

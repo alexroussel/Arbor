@@ -268,7 +268,8 @@
     "createUpstream": "Push and track",
     "rejectedTitle": "Push rejected",
     "rejectedBody": "The remote has commits that {{branch}} does not have. Pull first, or force push: Arbor uses --force-with-lease, which refuses to overwrite work you have not fetched.",
-    "forcePush": "Force push with lease"
+    "forcePush": "Force push with lease",
+    "notUndoable": "This cannot be undone from Arbor."
   },
   "refs": {
     "invalidName": "Not a valid name for Git",
@@ -341,5 +342,28 @@
     "docs": "Credential helpers",
     "close": "Got it",
     "details": "Details from Git"
+  },
+  "undo": {
+    "undoAction": "Undo {{action}}",
+    "redoAction": "Redo {{action}}",
+    "undone": "Undid {{action}}",
+    "redone": "Redid {{action}}",
+    "nothingToUndo": "Nothing to undo",
+    "nothingToRedo": "Nothing to redo",
+    "kinds": {
+      "commit": "commit “{{detail}}”",
+      "amend": "amend “{{detail}}”",
+      "branchMoved": "{{detail}}",
+      "checkout": "checkout of {{detail}}",
+      "branchCreated": "creation of branch {{detail}}",
+      "branchDeleted": "deletion of branch {{detail}}",
+      "branchRenamed": "rename {{detail}}",
+      "tagCreated": "creation of tag {{detail}}",
+      "tagDeleted": "deletion of tag {{detail}}",
+      "discard": "discard of {{detail}}",
+      "discardLines": "discard of lines in {{detail}}",
+      "stashCreated": "stash",
+      "stashDropped": "deletion of stash “{{detail}}”"
+    }
   }
 }

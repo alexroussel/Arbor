@@ -23,6 +23,7 @@ export function useRepoOps(path: string) {
       qc.invalidateQueries({ queryKey: statusKey(path) }),
       qc.invalidateQueries({ queryKey: ["graph", path] }),
       qc.invalidateQueries({ queryKey: ["diff", path] }),
+      qc.invalidateQueries({ queryKey: ["journal", path] }),
     ]);
   };
 
@@ -110,7 +111,7 @@ export function useRepoOps(path: string) {
       const name = branch ?? "HEAD";
       const ok = await confirmDialog({
         title: t("sync.rejectedTitle"),
-        body: t("sync.rejectedBody", { branch: name }),
+        body: `${t("sync.rejectedBody", { branch: name })} ${t("sync.notUndoable")}`,
         confirm: t("sync.forcePush"),
         danger: true,
         typeToConfirm: name,

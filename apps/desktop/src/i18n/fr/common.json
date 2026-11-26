@@ -268,7 +268,8 @@
     "createUpstream": "Pousser et suivre",
     "rejectedTitle": "Push refusé",
     "rejectedBody": "Le remote a des commits que {{branch}} n'a pas. Faites un pull d'abord, ou un push forcé : Arbor utilise --force-with-lease, qui refuse d'écraser du travail que vous n'avez pas récupéré.",
-    "forcePush": "Push forcé avec bail"
+    "forcePush": "Push forcé avec bail",
+    "notUndoable": "Impossible d'annuler depuis Arbor."
   },
   "refs": {
     "invalidName": "Nom invalide pour Git",
@@ -341,5 +342,28 @@
     "docs": "Gestionnaires d'identifiants",
     "close": "Compris",
     "details": "Détails de Git"
+  },
+  "undo": {
+    "undoAction": "Annuler : {{action}}",
+    "redoAction": "Rétablir : {{action}}",
+    "undone": "Annulé : {{action}}",
+    "redone": "Rétabli : {{action}}",
+    "nothingToUndo": "Rien à annuler",
+    "nothingToRedo": "Rien à rétablir",
+    "kinds": {
+      "commit": "commit « {{detail}} »",
+      "amend": "modification du commit « {{detail}} »",
+      "branchMoved": "{{detail}}",
+      "checkout": "bascule sur {{detail}}",
+      "branchCreated": "création de la branche {{detail}}",
+      "branchDeleted": "suppression de la branche {{detail}}",
+      "branchRenamed": "renommage {{detail}}",
+      "tagCreated": "création du tag {{detail}}",
+      "tagDeleted": "suppression du tag {{detail}}",
+      "discard": "abandon de {{detail}}",
+      "discardLines": "abandon de lignes dans {{detail}}",
+      "stashCreated": "remise",
+      "stashDropped": "suppression de la remise « {{detail}} »"
+    }
   }
 }

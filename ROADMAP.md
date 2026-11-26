@@ -112,10 +112,10 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.7 Undo / Redo
 
-- [ ] Operation journal (reflog + ref snapshots) for checkout, commit, amend, branch
-      create/delete/rename, merge, rebase, reset, cherry-pick, drop, discard
-- [ ] Toolbar buttons + `Ctrl/Cmd + Z` / `Ctrl/Cmd + Shift + Z` (not in text fields)
-- [ ] Undo tooltip names the exact action; non-undoable ops flagged in confirmations
+- [x] Operation journal (reflog + ref snapshots) for checkout, commit, amend, branch
+      create/delete/rename, merge, rebase, reset, cherry-pick, drop, discard > Note: merge, rebase, reset and cherry-pick get their entries with their phase 2 UI; > pulls are journaled as branch moves. The journal lives for the session.
+- [x] Toolbar buttons + `Ctrl/Cmd + Z` / `Ctrl/Cmd + Shift + Z` (not in text fields)
+- [x] Undo tooltip names the exact action; non-undoable ops flagged in confirmations
 
 ### 1.8 Command palette and shortcuts
 

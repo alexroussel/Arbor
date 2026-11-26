@@ -6,7 +6,14 @@
 import type { Backend, Commands, OpEventListener, RecentRepo, RepoInfo, Result } from "./types";
 import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
-import type { CommitFile, FileChange, GraphRef, GraphRow, WorkingStatus } from "./bindings";
+import type {
+  CommitFile,
+  EntrySummary,
+  FileChange,
+  GraphRef,
+  GraphRow,
+  WorkingStatus,
+} from "./bindings";
 
 // Demo history generated from the `demo` fixture repo by `examples/dump_graph.rs`.
 // Timestamps are shifted so the newest commit is a few minutes old.
@@ -117,6 +124,13 @@ export function createMockBackend(options: { latencyMs?: number; gitMissing?: bo
   const quick = async () => {
     await delay(latency / 2);
     return ok(null);
+  };
+
+  // Journal of the demo session: what undo / redo would revert.
+  const journal: { undo: EntrySummary[]; redo: EntrySummary[] } = { undo: [], redo: [] };
+  const journaled = (kind: string, detail = "") => {
+    journal.undo.push({ kind, detail });
+    journal.redo = [];
   };
 
   const commands: Commands = {
@@ -236,6 +250,7 @@ export function createMockBackend(options: { latencyMs?: number; gitMissing?: bo
       if (wt.staged.length === 0 && !request.amend)
         return err("git_failed", "nothing added to commit");
       wt.staged = [];
+      journaled(request.amend ? "amend" : "commit", request.summary);
       return ok("f".repeat(40));
     },
     async commitDetails(_path, sha) {
@@ -406,7 +421,11 @@ This change keeps the **task list** responsive and adds tests.
     async deleteRemoteBranch(opId, _path, name) {
       return simulateOp(opId, `delete ${name}`, ["Writing objects"]);
     },
-    createBranch: quick,
+    async createBranch(_path, name) {
+      await delay(latency / 2);
+      journaled("branchCreated", name);
+      return ok(null);
+    },
     async checkout(_path, target, kind) {
       await delay(latency / 2);
       const branch =
@@ -434,7 +453,11 @@ This change keeps the **task list** responsive and adds tests.
       await delay(latency / 2);
       return ok("refs/arbor/backup/stash");
     },
-    createTag: quick,
+    async createTag(_path, name) {
+      await delay(latency / 2);
+      journaled("tagCreated", name);
+      return ok(null);
+    },
     deleteTag: quick,
     async listRemotes() {
       return ok([
@@ -449,6 +472,23 @@ This change keeps the **task list** responsive and adds tests.
     renameRemote: quick,
     setRemoteUrl: quick,
     removeRemote: quick,
+    async journalState() {
+      return { undo: journal.undo.at(-1) ?? null, redo: journal.redo.at(-1) ?? null };
+    },
+    async undo() {
+      await delay(latency / 2);
+      const e = journal.undo.pop();
+      if (!e) return err("invalid_input", "invalid input: nothing to undo");
+      journal.redo.push(e);
+      return ok(e);
+    },
+    async redo() {
+      await delay(latency / 2);
+      const e = journal.redo.pop();
+      if (!e) return err("invalid_input", "invalid input: nothing to redo");
+      journal.undo.push(e);
+      return ok(e);
+    },
     async pickFolder() {
       await delay(latency / 2);
       return "/home/demo/code/picked-folder";

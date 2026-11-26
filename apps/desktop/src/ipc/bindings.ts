@@ -349,6 +349,31 @@ async removeRemote(path: string, name: string) : Promise<Result<null, IpcError>>
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async journalState(path: string) : Promise<JournalState> {
+    return await TAURI_INVOKE("journal_state", { path });
+},
+/**
+ * Undoes the last journaled operation; returns what was undone.
+ */
+async undo(path: string) : Promise<Result<EntrySummary, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("undo", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Redoes the last undone operation; returns what was redone.
+ */
+async redo(path: string) : Promise<Result<EntrySummary, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("redo", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -433,6 +458,10 @@ export type DiffTarget =
  * A line segment in the band between a row and the next one: `(from_lane, to_lane, color)`.
  */
 export type Edge = [number, number, number]
+/**
+ * What the UI shows for an entry: a stable kind (translated by the frontend) and a detail.
+ */
+export type EntrySummary = { kind: string; detail: string }
 export type FileChange = { 
 /**
  * Path relative to the repository root, `/`-separated.
@@ -498,6 +527,7 @@ export type InitRequest = { path: string; initialBranch: string | null; gitignor
  * Error returned to the frontend. `code` is stable and maps to a translated message.
  */
 export type IpcError = { code: string; message: string }
+export type JournalState = { undo: EntrySummary | null; redo: EntrySummary | null }
 /**
  * A line picked for a partial operation, by its number on one side of the diff.
  */

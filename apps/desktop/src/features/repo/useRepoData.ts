@@ -45,6 +45,7 @@ export function useRepoMutation<K extends keyof Commands, V>(
     },
     onSettled: async () => {
       await qc.invalidateQueries({ queryKey: statusKey(path) });
+      await qc.invalidateQueries({ queryKey: ["journal", path] });
       if (options.refreshGraph) await qc.invalidateQueries({ queryKey: ["graph", path] });
     },
   });
