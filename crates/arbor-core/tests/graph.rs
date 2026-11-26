@@ -1,0 +1,167 @@
+//! Commit graph loading and layout against real repositories.
+
+mod common;
+
+use std::collections::HashMap;
+
+use arbor_core::graph::{Graph, LayoutOptions, NodeKind, RefKind};
+use common::Fixture;
+
+/// main: A - B ------- M - D
+///            \       /
+/// feature:    C1 - C2
+fn branchy() -> (Fixture, HashMap<&'static str, String>) {
+    let f = Fixture::new();
+    let mut ids = HashMap::new();
+    ids.insert("A", f.commit("a.txt", "a", "A"));
+    ids.insert("B", f.commit("b.txt", "b", "B"));
+    f.git(&["switch", "-q", "-c", "feature"]);
+    ids.insert("C1", f.commit("c.txt", "1", "C1"));
+    ids.insert("C2", f.commit("c.txt", "2", "C2"));
+    f.git(&["switch", "-q", "main"]);
+    f.git(&["merge", "-q", "--no-ff", "-m", "M", "feature"]);
+    ids.insert("M", f.head());
+    ids.insert("D", f.commit("d.txt", "d", "D"));
+    f.git(&["tag", "-a", "v1", "-m", "release", ids["B"].as_str()]);
+    (f, ids)
+}
+
+#[test]
+fn loads_history_in_date_order_with_refs() {
+    let (f, ids) = branchy();
+    let g = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    assert_eq!(g.len(), 6);
+    let rows = g.rows(0, 100).unwrap();
+    let summaries: Vec<_> = rows.iter().map(|r| r.summary.as_str()).collect();
+    assert_eq!(summaries, ["D", "M", "C2", "C1", "B", "A"]);
+    assert_eq!(rows[0].sha, ids["D"]);
+    assert_eq!(rows[0].author_name, "Fixture Bot");
+    assert_eq!(g.head_row, Some(0));
+    assert_eq!(g.head_branch.as_deref(), Some("main"));
+
+    // Every child precedes its parents.
+    for (i, r) in rows.iter().enumerate() {
+        assert!(r.parents.iter().all(|&p| p as usize > i));
+    }
+    assert_eq!(rows[1].kind, NodeKind::Merge);
+    assert_eq!(rows[1].parents.len(), 2);
+
+    let main = g.refs.iter().find(|r| r.short == "main").unwrap();
+    assert!(main.is_head);
+    assert_eq!(main.kind, RefKind::Local);
+    assert_eq!(main.row, 0);
+    let feature = g.refs.iter().find(|r| r.short == "feature").unwrap();
+    assert_eq!(feature.row, 2);
+    let tag = g.refs.iter().find(|r| r.kind == RefKind::Tag).unwrap();
+    assert_eq!(tag.short, "v1");
+    assert_eq!(tag.row, 4, "annotated tag is peeled to its commit");
+}
+
+#[test]
+fn first_parent_of_head_is_straight_in_lane_zero() {
+    let (f, _) = branchy();
+    let g = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    let rows = g.rows(0, 100).unwrap();
+    for name in ["D", "M", "B", "A"] {
+        let r = rows.iter().find(|r| r.summary == name).unwrap();
+        assert_eq!(r.lane, 0, "{name}");
+        assert_eq!(r.color, 0, "{name}");
+    }
+    for name in ["C1", "C2"] {
+        let r = rows.iter().find(|r| r.summary == name).unwrap();
+        assert_eq!(r.lane, 1, "{name}");
+    }
+    assert_eq!(g.max_lanes, 2);
+}
+
+#[test]
+fn pinning_a_branch_moves_it_to_lane_zero() {
+    let (f, _) = branchy();
+    let g = Graph::load(
+        f.path(),
+        &LayoutOptions {
+            pinned: Some("refs/heads/feature".into()),
+        },
+    )
+    .unwrap();
+    let rows = g.rows(0, 100).unwrap();
+    let c2 = rows.iter().find(|r| r.summary == "C2").unwrap();
+    assert_eq!(c2.lane, 0);
+    let d = rows.iter().find(|r| r.summary == "D").unwrap();
+    assert_ne!(d.lane, 0);
+}
+
+#[test]
+fn stashes_appear_as_nodes_on_their_base() {
+    let f = Fixture::new();
+    f.commit("a.txt", "a", "A");
+    let base = f.commit("a.txt", "b", "B");
+    f.write("a.txt", "wip");
+    f.git(&["stash", "push", "-q", "-m", "half done"]);
+    let g = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    assert_eq!(g.len(), 3, "stash node only, no index commit");
+    let rows = g.rows(0, 10).unwrap();
+    let stash = rows.iter().find(|r| r.kind == NodeKind::Stash).unwrap();
+    let base_row = rows.iter().position(|r| r.sha == base).unwrap();
+    assert_eq!(stash.parents, vec![base_row as u32]);
+    let label = g.refs.iter().find(|r| r.kind == RefKind::Stash).unwrap();
+    assert_eq!(label.short, "stash@{0}");
+    assert!(label.message.as_deref().unwrap().contains("half done"));
+}
+
+#[test]
+fn empty_repository_has_no_rows() {
+    let f = Fixture::new();
+    let g = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    assert!(g.is_empty());
+    assert_eq!(g.head_row, None);
+}
+
+#[test]
+fn edges_connect_every_parent() {
+    let (f, _) = branchy();
+    let g = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    // Following edges band by band from each commit must reach each of its parents' lanes.
+    for (i, node) in g.nodes.iter().enumerate() {
+        for &p in &node.parents {
+            let mut lanes = vec![node.lane];
+            for band in i..p as usize {
+                let next: Vec<u16> = g
+                    .edges(band)
+                    .iter()
+                    .filter(|e| lanes.contains(&e.0))
+                    .map(|e| e.1)
+                    .collect();
+                lanes = next;
+            }
+            assert!(
+                lanes.contains(&g.nodes[p as usize].lane),
+                "row {i} does not reach parent row {p}"
+            );
+        }
+    }
+}
+
+/// Run with `cargo test --release -p arbor-core --test graph -- --ignored --nocapture`
+/// after `pnpm fixtures commits-100k`.
+#[test]
+#[ignore = "needs the generated commits-100k fixture; run in release"]
+fn large_fixture_loads_fast() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/fixtures/commits-100k");
+    let _ = tracing_subscriber::fmt().with_env_filter("info").try_init();
+    let started = std::time::Instant::now();
+    let g = Graph::load(&path, &LayoutOptions::default()).unwrap();
+    let load = started.elapsed();
+    let started = std::time::Instant::now();
+    let first = g.rows(0, 2000).unwrap();
+    let rows = started.elapsed();
+    println!(
+        "rows={} refs={} max_lanes={} load={load:?} first_2000_rows={rows:?}",
+        g.len(),
+        g.refs.len(),
+        g.max_lanes
+    );
+    assert!(g.len() >= 100_000);
+    assert_eq!(first.len(), 2000);
+}

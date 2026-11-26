@@ -67,9 +67,11 @@ dependencies = [
  "gix",
  "rusqlite",
  "serde",
+ "specta",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

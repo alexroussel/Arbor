@@ -5,6 +5,7 @@
 
 pub mod error;
 pub mod git_exec;
+pub mod graph;
 pub mod repo;
 pub mod store;
 

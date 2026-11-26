@@ -12,9 +12,15 @@ dunce = "1.0.5"
 gix = { version = "0.87.1", default-features = false, features = ["max-performance-safe", "revision", "sha1"] }
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 serde.workspace = true
+specta = { workspace = true, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
+
+[features]
+# Derives `specta::Type` on IPC-facing types so the Tauri crate can export them.
+specta = ["dep:specta"]
 
 [dev-dependencies]
 dunce = "1.0.5"
 tempfile.workspace = true
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

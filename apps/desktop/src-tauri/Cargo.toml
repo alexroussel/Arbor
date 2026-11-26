@@ -17,7 +17,7 @@ name = "arbor_tauri"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
-arbor-core.workspace = true
+arbor-core = { workspace = true, features = ["specta"] }
 futures-channel = "0.3.34"
 serde.workspace = true
 serde_json.workspace = true
