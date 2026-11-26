@@ -64,10 +64,12 @@ pub enum Entry {
         paths: Vec<String>,
         backups: Vec<String>,
     },
-    /// Some lines of `path` discarded; `backup` holds the previous file content (a blob).
+    /// Some lines of `path` discarded; `backup` holds the previous file content (a blob) and
+    /// `after` the blob id of the file right after the discard.
     LinesDiscarded {
         path: String,
         backup: String,
+        after: String,
     },
     StashCreated {
         sha: String,
@@ -135,6 +137,16 @@ fn run(git: &Git, repo: &Path, args: &[&str]) -> Result<String> {
 fn try_run(git: &Git, repo: &Path, args: &[&str]) -> Option<String> {
     git.command(args)
         .cwd(repo)
+        .run()
+        .ok()
+        .map(|o| o.stdout.trim().to_string())
+}
+
+/// Blob id the working-tree file would have (`git hash-object`, without writing it).
+pub fn file_blob(git: &Git, repo: &Path, path: &str) -> Option<String> {
+    git.command(["hash-object", "--", path])
+        .cwd(repo)
+        .env("GIT_LITERAL_PATHSPECS", "1")
         .run()
         .ok()
         .map(|o| o.stdout.trim().to_string())
@@ -236,13 +248,19 @@ pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
                 run(git, repo, &["stash", "apply", "-q", b])?;
             }
         }
-        Entry::LinesDiscarded { path, backup } => {
+        Entry::LinesDiscarded {
+            path,
+            backup,
+            after,
+        } => {
+            // The file must not have been edited since the discard.
+            expect(file_blob(git, repo, path), after)?;
             let content = git
                 .command(["cat-file", "blob", backup])
                 .cwd(repo)
                 .run()?
                 .stdout;
-            std::fs::write(repo.join(path), content)?;
+            crate::diff::write_worktree_file(repo, path, content.as_bytes())?;
         }
         Entry::StashCreated { sha } => {
             expect(ref_sha(git, repo, "refs/stash"), sha)?;

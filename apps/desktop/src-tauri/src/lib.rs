@@ -54,6 +54,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::rename_remote,
             commands::set_remote_url,
             commands::remove_remote,
+            commands::journal_state,
+            commands::undo,
+            commands::redo,
         ])
         .events(collect_events![OpEvent])
 }

@@ -432,6 +432,11 @@ pub fn apply_lines(
 
 /// Overwrites a working-tree file from the built-in editor. `path` must stay inside `repo`.
 pub fn save_worktree_file(repo: &Path, path: &str, content: &str) -> Result<()> {
+    write_worktree_file(repo, path, content.as_bytes())
+}
+
+/// Overwrites an existing regular file inside `repo`, never following a symlink out of it.
+pub fn write_worktree_file(repo: &Path, path: &str, content: &[u8]) -> Result<()> {
     validate_path(path)?;
     let rel = Path::new(path);
     let escapes = rel.is_absolute()

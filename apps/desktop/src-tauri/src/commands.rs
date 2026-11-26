@@ -9,6 +9,7 @@ use arbor_core::commit::{self as commit_info, CommitDetails};
 use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
+use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
 use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
 use arbor_core::status::{self, CommitRequest, WorkingStatus};
@@ -478,34 +479,6 @@ pub async fn unstage_all(state: State<'_, AppState>, path: String) -> IpcResult<
     write(&state, &path, status::unstage_all).await
 }
 
-/// Discards unstaged changes; returns the restore point refs.
-#[tauri::command]
-#[specta::specta]
-pub async fn discard_paths(
-    state: State<'_, AppState>,
-    path: String,
-    paths: Vec<String>,
-) -> IpcResult<Vec<String>> {
-    write(&state, &path, move |git, repo| {
-        status::discard(git, repo, &paths)
-    })
-    .await
-}
-
-/// Commits the index; returns the new HEAD sha.
-#[tauri::command]
-#[specta::specta]
-pub async fn create_commit(
-    state: State<'_, AppState>,
-    path: String,
-    request: CommitRequest,
-) -> IpcResult<String> {
-    write(&state, &path, move |git, repo| {
-        status::commit(git, repo, &request)
-    })
-    .await
-}
-
 #[tauri::command]
 #[specta::specta]
 pub async fn commit_details(
@@ -535,22 +508,6 @@ pub async fn file_diff(
             &file,
             old_path.as_deref(),
         )
-    })
-    .await
-}
-
-/// Stages, unstages or discards the selected lines of one file.
-#[tauri::command]
-#[specta::specta]
-pub async fn apply_lines(
-    state: State<'_, AppState>,
-    path: String,
-    file: String,
-    lines: Vec<LineRef>,
-    op: PartialOp,
-) -> IpcResult<()> {
-    write(&state, &path, move |git, repo| {
-        diff::apply_lines(git, repo, &file, &lines, op)
     })
     .await
 }
@@ -664,26 +621,6 @@ pub async fn fetch_remote(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pull(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    op_id: String,
-    path: String,
-    mode: PullMode,
-) -> IpcResult<()> {
-    run_op(
-        &app,
-        &state,
-        op_id,
-        "pull".into(),
-        &path,
-        move |git, repo, cancel, p| remote::pull(git, repo, mode, cancel, p),
-    )
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn push(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -754,65 +691,6 @@ pub async fn delete_remote_branch(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn create_branch(
-    state: State<'_, AppState>,
-    path: String,
-    name: String,
-    start: Option<String>,
-    checkout: bool,
-) -> IpcResult<()> {
-    write(&state, &path, move |git, repo| {
-        branch::create_branch(git, repo, &name, start.as_deref(), checkout)
-    })
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn checkout(
-    state: State<'_, AppState>,
-    path: String,
-    target: String,
-    kind: CheckoutKind,
-    auto_stash: bool,
-) -> IpcResult<CheckoutResult> {
-    write(&state, &path, move |git, repo| {
-        branch::checkout(git, repo, &target, kind, auto_stash)
-    })
-    .await
-}
-
-/// Deletes a local branch; returns the restore point ref.
-#[tauri::command]
-#[specta::specta]
-pub async fn delete_branch(
-    state: State<'_, AppState>,
-    path: String,
-    name: String,
-    force: bool,
-) -> IpcResult<String> {
-    write(&state, &path, move |git, repo| {
-        branch::delete_branch(git, repo, &name, force)
-    })
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn rename_branch(
-    state: State<'_, AppState>,
-    path: String,
-    from: String,
-    to: String,
-) -> IpcResult<()> {
-    write(&state, &path, move |git, repo| {
-        branch::rename_branch(git, repo, &from, &to)
-    })
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn set_upstream(
     state: State<'_, AppState>,
     path: String,
@@ -827,20 +705,6 @@ pub async fn set_upstream(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn stash_push(
-    state: State<'_, AppState>,
-    path: String,
-    message: Option<String>,
-    include_untracked: bool,
-) -> IpcResult<()> {
-    write(&state, &path, move |git, repo| {
-        branch::stash_push(git, repo, message.as_deref(), include_untracked)
-    })
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn stash_apply(
     state: State<'_, AppState>,
     path: String,
@@ -849,40 +713,6 @@ pub async fn stash_apply(
 ) -> IpcResult<()> {
     write(&state, &path, move |git, repo| {
         branch::stash_apply(git, repo, index, pop)
-    })
-    .await
-}
-
-/// Drops a stash; returns the restore point ref.
-#[tauri::command]
-#[specta::specta]
-pub async fn stash_drop(state: State<'_, AppState>, path: String, index: u32) -> IpcResult<String> {
-    write(&state, &path, move |git, repo| {
-        branch::stash_drop(git, repo, index)
-    })
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn create_tag(
-    state: State<'_, AppState>,
-    path: String,
-    name: String,
-    target: String,
-    message: Option<String>,
-) -> IpcResult<()> {
-    write(&state, &path, move |git, repo| {
-        branch::create_tag(git, repo, &name, &target, message.as_deref())
-    })
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn delete_tag(state: State<'_, AppState>, path: String, name: String) -> IpcResult<()> {
-    write(&state, &path, move |git, repo| {
-        branch::delete_tag(git, repo, &name)
     })
     .await
 }
@@ -945,6 +775,362 @@ pub async fn remove_remote(
 ) -> IpcResult<()> {
     write(&state, &path, move |git, repo| {
         remote::remove_remote(git, repo, &name)
+    })
+    .await
+}
+
+// --- journaled operations ------------------------------------------------------------------
+
+/// Discards unstaged changes; returns the restore point refs.
+#[tauri::command]
+#[specta::specta]
+pub async fn discard_paths(
+    state: State<'_, AppState>,
+    path: String,
+    paths: Vec<String>,
+) -> IpcResult<Vec<String>> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let backups = status::discard(git, repo, &paths)?;
+        record(
+            &journals,
+            repo,
+            Entry::Discarded {
+                paths,
+                backups: backups.clone(),
+            },
+        );
+        Ok(backups)
+    })
+    .await
+}
+
+/// Commits the index; returns the new HEAD sha.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_commit(
+    state: State<'_, AppState>,
+    path: String,
+    request: CommitRequest,
+) -> IpcResult<String> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let before = journal::head_sha(git, repo);
+        let after = status::commit(git, repo, &request)?;
+        record(
+            &journals,
+            repo,
+            Entry::Commit {
+                summary: request.summary.trim().to_string(),
+                amend: request.amend,
+                before,
+                after: after.clone(),
+            },
+        );
+        Ok(after)
+    })
+    .await
+}
+
+/// Stages, unstages or discards the selected lines of one file.
+#[tauri::command]
+#[specta::specta]
+pub async fn apply_lines(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    lines: Vec<LineRef>,
+    op: PartialOp,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        if let Some(backup) = diff::apply_lines(git, repo, &file, &lines, op)? {
+            let after = journal::file_blob(git, repo, &file).unwrap_or_default();
+            record(
+                &journals,
+                repo,
+                Entry::LinesDiscarded {
+                    path: file,
+                    backup,
+                    after,
+                },
+            );
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pull(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    mode: PullMode,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    run_op(
+        &app,
+        &state,
+        op_id,
+        "pull".into(),
+        &path,
+        move |git, repo, cancel, p| {
+            let head = journal::current_head(git, repo).ok();
+            let before = journal::head_sha(git, repo);
+            remote::pull(git, repo, mode, cancel, p)?;
+            let after = journal::head_sha(git, repo);
+            if let (Some(Head::Branch(branch)), Some(before), Some(after)) = (head, before, after) {
+                if before != after {
+                    record(
+                        &journals,
+                        repo,
+                        Entry::BranchMoved {
+                            label: "pull".into(),
+                            branch,
+                            before,
+                            after,
+                        },
+                    );
+                }
+            }
+            Ok(())
+        },
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_branch(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    start: Option<String>,
+    checkout: bool,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let from = journal::current_head(git, repo).ok();
+        branch::create_branch(git, repo, &name, start.as_deref(), checkout)?;
+        if let Some(sha) = journal::ref_sha(git, repo, &format!("refs/heads/{name}")) {
+            record(
+                &journals,
+                repo,
+                Entry::BranchCreated {
+                    name: name.clone(),
+                    sha,
+                },
+            );
+        }
+        if let (true, Some(from)) = (checkout, from) {
+            record(
+                &journals,
+                repo,
+                Entry::Checkout {
+                    from,
+                    to: Head::Branch(name),
+                },
+            );
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn checkout(
+    state: State<'_, AppState>,
+    path: String,
+    target: String,
+    kind: CheckoutKind,
+    auto_stash: bool,
+) -> IpcResult<CheckoutResult> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let from = journal::current_head(git, repo).ok();
+        let result = branch::checkout(git, repo, &target, kind, auto_stash)?;
+        if let (Some(from), Ok(to)) = (from, journal::current_head(git, repo)) {
+            if from != to {
+                record(&journals, repo, Entry::Checkout { from, to });
+            }
+        }
+        Ok(result)
+    })
+    .await
+}
+
+/// Deletes a local branch; returns the restore point ref.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_branch(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    force: bool,
+) -> IpcResult<String> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let sha = journal::ref_sha(git, repo, &format!("refs/heads/{name}"));
+        let backup = branch::delete_branch(git, repo, &name, force)?;
+        if let Some(sha) = sha {
+            record(&journals, repo, Entry::BranchDeleted { name, sha });
+        }
+        Ok(backup)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_branch(
+    state: State<'_, AppState>,
+    path: String,
+    from: String,
+    to: String,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        branch::rename_branch(git, repo, &from, &to)?;
+        record(&journals, repo, Entry::BranchRenamed { from, to });
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn stash_push(
+    state: State<'_, AppState>,
+    path: String,
+    message: Option<String>,
+    include_untracked: bool,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        branch::stash_push(git, repo, message.as_deref(), include_untracked)?;
+        if let Some(sha) = journal::ref_sha(git, repo, "refs/stash") {
+            record(&journals, repo, Entry::StashCreated { sha });
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Drops a stash; returns the restore point ref.
+#[tauri::command]
+#[specta::specta]
+pub async fn stash_drop(state: State<'_, AppState>, path: String, index: u32) -> IpcResult<String> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let spec = format!("stash@{{{index}}}");
+        let message = git
+            .command(["log", "-1", "-g", "--format=%gs", &spec])
+            .cwd(repo)
+            .run()
+            .map(|o| o.stdout.trim().to_string())
+            .unwrap_or_default();
+        let sha = journal::ref_sha(git, repo, &spec);
+        let backup = branch::stash_drop(git, repo, index)?;
+        // Only the top stash can be restored at its place by `git stash store`.
+        if let (Some(sha), 0) = (sha, index) {
+            record(&journals, repo, Entry::StashDropped { sha, message });
+        }
+        Ok(backup)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_tag(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    target: String,
+    message: Option<String>,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        branch::create_tag(git, repo, &name, &target, message.as_deref())?;
+        if let Some(sha) = journal::ref_sha(git, repo, &format!("refs/tags/{name}")) {
+            record(&journals, repo, Entry::TagCreated { name, sha });
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_tag(state: State<'_, AppState>, path: String, name: String) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let sha = journal::ref_sha(git, repo, &format!("refs/tags/{name}"));
+        branch::delete_tag(git, repo, &name)?;
+        if let Some(sha) = sha {
+            record(&journals, repo, Entry::TagDeleted { name, sha });
+        }
+        Ok(())
+    })
+    .await
+}
+
+fn record(journals: &crate::state::Journals, repo: &std::path::Path, entry: Entry) {
+    journals
+        .lock()
+        .expect("journals poisoned")
+        .entry(repo.to_path_buf())
+        .or_default()
+        .record(entry);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn journal_state(state: State<'_, AppState>, path: String) -> JournalState {
+    state
+        .journals
+        .lock()
+        .expect("journals poisoned")
+        .get(&PathBuf::from(path))
+        .map(|j| j.state())
+        .unwrap_or(JournalState {
+            undo: None,
+            redo: None,
+        })
+}
+
+/// Undoes the last journaled operation; returns what was undone.
+#[tauri::command]
+#[specta::specta]
+pub async fn undo(state: State<'_, AppState>, path: String) -> IpcResult<EntrySummary> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        journals
+            .lock()
+            .expect("journals poisoned")
+            .entry(repo.to_path_buf())
+            .or_default()
+            .undo(git, repo)
+    })
+    .await
+}
+
+/// Redoes the last undone operation; returns what was redone.
+#[tauri::command]
+#[specta::specta]
+pub async fn redo(state: State<'_, AppState>, path: String) -> IpcResult<EntrySummary> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        journals
+            .lock()
+            .expect("journals poisoned")
+            .entry(repo.to_path_buf())
+            .or_default()
+            .redo(git, repo)
     })
     .await
 }

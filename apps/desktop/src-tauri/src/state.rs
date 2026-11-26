@@ -4,7 +4,11 @@ use std::sync::{Arc, Mutex};
 
 use arbor_core::git_exec::{CancelToken, Git};
 use arbor_core::graph::Graph;
+use arbor_core::journal::Journal;
 use arbor_core::store::Store;
+
+/// Undo / redo journals per repository path (shared with blocking tasks).
+pub type Journals = Arc<Mutex<HashMap<PathBuf, Journal>>>;
 
 pub struct AppState {
     pub git: Git,
@@ -13,6 +17,7 @@ pub struct AppState {
     pub ops: Mutex<HashMap<String, CancelToken>>,
     /// Last laid-out graph per repository path; rows are served from it by range.
     pub graphs: Mutex<HashMap<PathBuf, Arc<Graph>>>,
+    pub journals: Journals,
     /// One write operation at a time per repository.
     write_locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
 }
@@ -26,6 +31,7 @@ impl AppState {
             ops: Mutex::new(HashMap::new()),
             graphs: Mutex::new(HashMap::new()),
             write_locks: Mutex::new(HashMap::new()),
+            journals: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 

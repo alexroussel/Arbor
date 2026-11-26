@@ -213,11 +213,19 @@ fn undo_discards_restores_work() {
     let backup = diff::apply_lines(&g, f.path(), "a.txt", &picked, PartialOp::Discard)
         .unwrap()
         .expect("restore point");
+    let after = journal::file_blob(&g, f.path(), "a.txt").unwrap();
     j.record(Entry::LinesDiscarded {
         path: "a.txt".into(),
         backup,
+        after,
     });
     assert_eq!(f.read("a.txt"), "one\ntwo\n");
+    f.write("a.txt", "edited since\n");
+    assert!(
+        j.undo(&g, f.path()).is_err(),
+        "later edits are never overwritten"
+    );
+    f.write("a.txt", "one\ntwo\n");
     j.undo(&g, f.path()).unwrap();
     assert_eq!(f.read("a.txt"), "ONE\ntwo\n");
 }
