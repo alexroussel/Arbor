@@ -392,7 +392,8 @@ for (const name of names) {
       continue;
     }
     rmSync(dir, { recursive: true, force: true });
-    for (const extra of ["-lib", "-a", "-b", "-origin"]) rmSync(dir + extra, { recursive: true, force: true });
+    for (const extra of ["-lib", "-a", "-b", "-origin"])
+      rmSync(dir + extra, { recursive: true, force: true });
   }
   const started = Date.now();
   const tmp = `${dir}.tmp`;
