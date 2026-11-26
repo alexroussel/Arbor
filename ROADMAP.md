@@ -46,19 +46,19 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.2 Commit graph
 
-- [ ] Stable lane algorithm in Rust; first-parent straight; lane 0 = current or pinned branch
-- [ ] Bézier curves for merges/forks; stable color per branch; freed lanes reused
-- [ ] Incremental load: first 2,000 commits immediately, rest in background
-- [ ] Nodes: commit with avatar (initials by default), smaller merge node, dashed WIP node with
-      file counters, rounded-square stash node, one WIP node per dirty worktree
-- [ ] Columns: Branch/Tag, Graph, Message (+ Author, Date, SHA, Changes); show/hide, reorder,
-      resize; persisted per repo; author filter
-- [ ] Ref labels: lane-colored pills, local/remote icons, ✓ checked-out, ahead/behind badges,
-      PR icon, tag icon, "+N" overflow on hover
-- [ ] Interactions: click, Shift+click range (combined diff), Ctrl/Cmd+click compare,
-      double-click checkout, ghost branch on hover, branch highlight on hover,
-      hide/solo branch or remote, pin to lane 0, "Go to HEAD", dim merges,
-      hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav
+- [x] Stable lane algorithm in Rust; first-parent straight; lane 0 = current or pinned branch
+- [x] Bézier curves for merges/forks; stable color per branch; freed lanes reused
+- [x] Incremental load: first 2,000 commits immediately, rest in background > Note: the full layout is computed once in Rust (~360 ms for 100k commits), rows are > then streamed in chunks of 500 as the user scrolls.
+- [~] Nodes: commit with avatar (initials by default), smaller merge node, dashed WIP node with
+  file counters, rounded-square stash node, one WIP node per dirty worktree > Note: done except one WIP node per extra worktree.
+- [~] Columns: Branch/Tag, Graph, Message (+ Author, Date, SHA, Changes); show/hide, reorder,
+  resize; persisted per repo; author filter > Note: resize only so far.
+- [~] Ref labels: lane-colored pills, local/remote icons, ✓ checked-out, ahead/behind badges,
+  PR icon, tag icon, "+N" overflow on hover > Note: missing ahead/behind badges and PR icon.
+- [~] Interactions: click, Shift+click range (combined diff), Ctrl/Cmd+click compare,
+  double-click checkout, ghost branch on hover, branch highlight on hover,
+  hide/solo branch or remote, pin to lane 0, "Go to HEAD", dim merges,
+  hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav > Note: done: click, Shift/Ctrl selection, branch highlight on hover, Go to HEAD, > keyboard nav, density and dim-merges settings.
 - [ ] Search `Ctrl/Cmd + F` with `@me`, `message:`, `author:`, `sha:`, `file:`, `change:`,
       `type:stash`, `after:`, `before:`; highlight + counter; filter mode
 - [ ] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
@@ -69,34 +69,34 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.3 Left panel (List mode)
 
-- [ ] Filter (`Ctrl/Cmd + Alt + F`), fuzzy, `origin/` or `origin:` remote filter
-- [ ] Sections: Local, Remote, Pull Requests, Issues, Teams (phase 3), Tags, Stashes,
-      Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters
-- [ ] Folder tree for `/` branches, collapsed state persisted
+- [x] Filter (`Ctrl/Cmd + Alt + F`), fuzzy, `origin/` or `origin:` remote filter
+- [~] Sections: Local, Remote, Pull Requests, Issues, Teams (phase 3), Tags, Stashes,
+  Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters > Note: Local, Remote, Tags, Stashes with counters, collapsible.
+- [~] Folder tree for `/` branches, collapsed state persisted > Note: collapsed state not persisted yet.
 - [ ] Multi-select delete with confirmation listing the branches
 - [ ] "+" button on each section header
-- [ ] `Ctrl/Cmd + J` toggle, resizable
+- [~] `Ctrl/Cmd + J` toggle, resizable > Note: resizable, toolbar toggle; shortcut pending.
 
 ### 1.4 Commit panel (right)
 
-- [ ] WIP mode: Unstaged / Staged lists, stage/unstage all, per-file hover button, `S`/`U`,
-      `Ctrl/Cmd + Shift + S`; path/tree view toggle; discard via trash icon with
-      `arbor-backup` safety stash (7 days); renames as one entry
-- [ ] Message: Summary with 72-char soft warning, Description, draft per branch
-- [ ] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete
-- [ ] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)
-- [ ] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
-      stats, quick actions
-- [ ] Range mode: commit list + combined files
-- [ ] `Ctrl/Cmd + K` toggle, resizable
+- [~] WIP mode: Unstaged / Staged lists, stage/unstage all, per-file hover button, `S`/`U`,
+  `Ctrl/Cmd + Shift + S`; path/tree view toggle; discard via trash icon with
+  `arbor-backup` safety stash (7 days); renames as one entry > Note: missing tree view and `Ctrl/Cmd + Shift + S`.
+- [x] Message: Summary with 72-char soft warning, Description, draft per branch
+- [~] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete > Note: Amend, Sign, Skip hooks done; co-author trailers supported by the backend.
+- [x] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)
+- [~] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
+  stats, quick actions > Note: quick actions pending.
+- [~] Range mode: commit list + combined files > Note: commit list only.
+- [~] `Ctrl/Cmd + K` toggle, resizable > Note: resizable, toolbar toggle; shortcut pending.
 
 ### 1.5 Diff viewer (Monaco)
 
-- [ ] Hunk / Inline / Split modes (persisted); syntax highlight, word diff, minimap, wrap,
+- [x] Hunk / Inline / Split modes (persisted); syntax highlight, word diff, minimap, wrap,
       prev/next change, search, ignore whitespace
-- [ ] Stage / unstage / discard per hunk and per line
-- [ ] Images: side-by-side, slider, difference; binaries: metadata
-- [ ] Edit in built-in editor (`Ctrl/Cmd + S`); open in external editor / diff tool
+- [x] Stage / unstage / discard per hunk and per line
+- [~] Images: side-by-side, slider, difference; binaries: metadata > Note: binary metadata only.
+- [~] Edit in built-in editor (`Ctrl/Cmd + S`); open in external editor / diff tool > Note: built-in editing done; external tools pending.
 
 ### 1.6 Sync and branches
 
