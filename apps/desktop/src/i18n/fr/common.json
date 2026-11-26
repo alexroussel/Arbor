@@ -118,7 +118,8 @@
     "cycleTheme": "Changer de thème",
     "toggleLeftPanel": "Afficher/masquer le panneau de gauche",
     "toggleRightPanel": "Afficher/masquer le panneau de commit",
-    "goToHead": "Aller à HEAD"
+    "goToHead": "Aller à HEAD",
+    "searchCommits": "Chercher des commits"
   },
   "graph": {
     "label": "Graphe des commits",
@@ -390,5 +391,15 @@
       "dimMerges": "Atténuer les commits de merge",
       "undimMerges": "Ne plus atténuer les commits de merge"
     }
+  },
+  "search": {
+    "placeholder": "Chercher des commits : texte, author:, message:, sha:, file:, change:, @me, type:stash, after:, before:",
+    "count": "{{current}} sur {{total}}",
+    "none": "Aucun résultat",
+    "prev": "Résultat précédent (Maj+Entrée)",
+    "next": "Résultat suivant (Entrée)",
+    "filter": "N'afficher que les résultats",
+    "close": "Fermer la recherche (Échap)",
+    "help": "Syntaxe de recherche"
   }
 }

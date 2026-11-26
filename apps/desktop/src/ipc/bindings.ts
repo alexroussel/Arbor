@@ -374,6 +374,17 @@ async redo(path: string) : Promise<Result<EntrySummary, IpcError>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Rows of the cached graph matching a search query (see `arbor_core::search`).
+ */
+async searchGraph(path: string, query: string) : Promise<Result<number[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("search_graph", { path, query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 

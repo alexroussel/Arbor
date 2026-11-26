@@ -489,6 +489,52 @@ This change keeps the **task list** responsive and adds tests.
       journal.undo.push(e);
       return ok(e);
     },
+    async searchGraph(_path, query) {
+      await delay(latency / 4);
+      // Approximation of arbor_core::search for the demo data (file:/change: match messages).
+      const terms = query.toLowerCase().match(/(\w+:)?"[^"]*"|\S+/g) ?? [];
+      const shift = Math.floor(now / 1000) - 7 * 60 - (demoRows[0]?.authorTime ?? 0);
+      const day = (v: string) => Date.parse(`${v}T00:00:00Z`) / 1000;
+      const rows: number[] = [];
+      demoRows.forEach((r, i) => {
+        const msg = r.summary.toLowerCase();
+        const who = `${r.authorName} ${r.authorEmail}`.toLowerCase();
+        const time = r.authorTime + shift;
+        const ok = terms.every((raw) => {
+          const term = raw.replace(/"/g, "");
+          const [key, value = ""] = term.includes(":") ? term.split(/:(.*)/) : ["", term];
+          switch (key) {
+            case "message":
+            case "file":
+            case "change":
+              return msg.includes(value);
+            case "author":
+              return who.includes(value);
+            case "sha":
+              return r.sha.startsWith(value);
+            case "type":
+              return value === "merge"
+                ? r.kind === "merge"
+                : value === "stash"
+                  ? r.kind === "stash"
+                  : true;
+            case "after":
+              return time >= day(value);
+            case "before":
+              return time < day(value);
+            default:
+              if (term === "@me") return r.authorName === "Ada Lovegood";
+              return (
+                msg.includes(term) ||
+                who.includes(term) ||
+                (term.length >= 4 && r.sha.startsWith(term))
+              );
+          }
+        });
+        if (ok && terms.length > 0) rows.push(i);
+      });
+      return ok(rows);
+    },
     async pickFolder() {
       await delay(latency / 2);
       return "/home/demo/code/picked-folder";

@@ -1134,3 +1134,29 @@ pub async fn redo(state: State<'_, AppState>, path: String) -> IpcResult<EntrySu
     })
     .await
 }
+
+/// Rows of the cached graph matching a search query (see `arbor_core::search`).
+#[tauri::command]
+#[specta::specta]
+pub async fn search_graph(
+    state: State<'_, AppState>,
+    path: String,
+    query: String,
+) -> IpcResult<Vec<u32>> {
+    let graph = state
+        .graphs
+        .lock()
+        .expect("graphs poisoned")
+        .get(&PathBuf::from(&path))
+        .cloned()
+        .ok_or_else(|| IpcError {
+            code: "graph_not_loaded".into(),
+            message: format!("graph not loaded for {path}"),
+        })?;
+    let git = state.git.clone();
+    blocking(move || {
+        let q = arbor_core::search::parse(&query)?;
+        arbor_core::search::search(&graph, &git, &PathBuf::from(path), &q)
+    })
+    .await
+}

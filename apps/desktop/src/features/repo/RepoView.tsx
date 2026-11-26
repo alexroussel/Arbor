@@ -42,6 +42,7 @@ import { CommitMenu, RefMenu, type MenuContext } from "./menus";
 import { PullButton } from "./PullButton";
 import { useUndo } from "./useUndo";
 import { useRepoCommands } from "./useRepoCommands";
+import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
 
 function ToolButton({
   icon,
@@ -124,6 +125,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const toggleRight = useUi((s) => s.toggleRightPanel);
   const ops = useRepoOps(repo.path);
   const history = useUndo(repo.path, true);
+  const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
   const hasUpstream = Boolean(status.data?.upstream);
   const menuCtx: MenuContext = { ops, currentBranch: branch, hasUpstream };
@@ -339,31 +341,49 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                 {t("graph.empty")}
               </div>
             ) : (
-              <GraphView
-                meta={meta.data}
-                getRow={rows.getRow}
-                ensure={rows.ensure}
-                version={rows.version}
-                selected={selectedSet}
-                onSelect={onSelect}
-                wip={wip}
-                wipSelected={effective.includes(-1)}
-                scrollToRow={scrollTo}
-                wrapRow={(i, refs, el) => (
-                  <CommitMenu row={rows.getRow(i)} refs={refs} ctx={menuCtx}>
-                    {el}
-                  </CommitMenu>
+              <div className="flex h-full flex-col">
+                {search.open && (
+                  <GraphSearch
+                    search={search}
+                    onGoTo={(row) => {
+                      setSelection([row]);
+                      setAnchor(row);
+                      setScrollTo(row);
+                    }}
+                  />
                 )}
-                onActivate={(i, refs) => {
-                  const local = refs.find((r) => r.kind === "local");
-                  const remote = refs.find((r) => r.kind === "remote");
-                  const row = rows.getRow(i);
-                  if (local) {
-                    if (local.short !== branch) void ops.checkout(local.short, "local");
-                  } else if (remote) void ops.checkout(remote.short, "remote");
-                  else if (row && row.kind !== "stash") void ops.checkout(row.sha, "detached");
-                }}
-              />
+                <div className="min-h-0 flex-1">
+                  <GraphView
+                    highlight={search.open && search.query.trim() ? search.matchSet : null}
+                    rowMap={
+                      search.open && search.filter && search.query.trim() ? search.matches : null
+                    }
+                    meta={meta.data}
+                    getRow={rows.getRow}
+                    ensure={rows.ensure}
+                    version={rows.version}
+                    selected={selectedSet}
+                    onSelect={onSelect}
+                    wip={wip}
+                    wipSelected={effective.includes(-1)}
+                    scrollToRow={scrollTo}
+                    wrapRow={(i, refs, el) => (
+                      <CommitMenu row={rows.getRow(i)} refs={refs} ctx={menuCtx}>
+                        {el}
+                      </CommitMenu>
+                    )}
+                    onActivate={(i, refs) => {
+                      const local = refs.find((r) => r.kind === "local");
+                      const remote = refs.find((r) => r.kind === "remote");
+                      const row = rows.getRow(i);
+                      if (local) {
+                        if (local.short !== branch) void ops.checkout(local.short, "local");
+                      } else if (remote) void ops.checkout(remote.short, "remote");
+                      else if (row && row.kind !== "stash") void ops.checkout(row.sha, "detached");
+                    }}
+                  />
+                </div>
+              </div>
             )
           ) : (
             <div className="space-y-2.5 p-4">

@@ -118,7 +118,8 @@
     "cycleTheme": "Switch theme",
     "toggleLeftPanel": "Toggle left panel",
     "toggleRightPanel": "Toggle commit panel",
-    "goToHead": "Go to HEAD"
+    "goToHead": "Go to HEAD",
+    "searchCommits": "Search commits"
   },
   "graph": {
     "label": "Commit graph",
@@ -390,5 +391,15 @@
       "dimMerges": "Dim merge commits",
       "undimMerges": "Stop dimming merge commits"
     }
+  },
+  "search": {
+    "placeholder": "Search commits: text, author:, message:, sha:, file:, change:, @me, type:stash, after:, before:",
+    "count": "{{current}} of {{total}}",
+    "none": "No match",
+    "prev": "Previous match (Shift+Enter)",
+    "next": "Next match (Enter)",
+    "filter": "Show only matches",
+    "close": "Close search (Esc)",
+    "help": "Search syntax"
   }
 }

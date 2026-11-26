@@ -59,7 +59,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
   double-click checkout, ghost branch on hover, branch highlight on hover,
   hide/solo branch or remote, pin to lane 0, "Go to HEAD", dim merges,
   hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav > Note: done: click, Shift/Ctrl selection, branch highlight on hover, Go to HEAD, > keyboard nav, density and dim-merges settings.
-- [ ] Search `Ctrl/Cmd + F` with `@me`, `message:`, `author:`, `sha:`, `file:`, `change:`,
+- [x] Search `Ctrl/Cmd + F` with `@me`, `message:`, `author:`, `sha:`, `file:`, `change:`,
       `type:stash`, `after:`, `before:`; highlight + counter; filter mode
 - [~] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
   reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,

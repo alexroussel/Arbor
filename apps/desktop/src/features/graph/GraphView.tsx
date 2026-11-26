@@ -50,6 +50,10 @@ interface Props {
   wrapRow?: (row: number, refs: GraphRef[], element: ReactElement) => ReactNode;
   /** Double-click on a row. */
   onActivate?: (row: number, refs: GraphRef[]) => void;
+  /** Search matches: highlighted, other rows dimmed. */
+  highlight?: ReadonlySet<number> | null;
+  /** Filter mode: only these rows are listed (graph lines hidden). */
+  rowMap?: number[] | null;
 }
 
 function useElementSize<T extends HTMLElement>() {
@@ -80,6 +84,8 @@ export function GraphView(props: Props) {
     scrollToRow,
     wrapRow,
     onActivate,
+    highlight,
+    rowMap,
   } = props;
   const { t, i18n } = useTranslation();
   const uiTheme = useUi((s) => s.theme);
@@ -103,24 +109,36 @@ export function GraphView(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverColor, setHoverColor] = useState<number | null>(null);
 
-  const offset = wip ? 1 : 0;
-  const totalRows = meta.total + offset;
+  // Rows are positioned by their visible index; in filter mode it maps to a graph row.
+  const filtered = rowMap != null;
+  const offset = !filtered && wip ? 1 : 0;
+  const count = rowMap ? rowMap.length : meta.total;
+  const totalRows = count + offset;
+  const actualOf = useCallback((v: number) => (rowMap ? (rowMap[v] ?? -1) : v), [rowMap]);
+  const visibleOf = useCallback((row: number) => (rowMap ? rowMap.indexOf(row) : row), [rowMap]);
   const firstVisible = Math.max(0, Math.floor(scrollTop / rowHeight) - offset);
   const lastVisible = Math.min(
-    meta.total - 1,
+    count - 1,
     Math.ceil((scrollTop + viewport.height) / rowHeight) - offset,
   );
 
   useEffect(() => {
-    ensure(firstVisible - 200, lastVisible + 300);
-  }, [ensure, firstVisible, lastVisible]);
+    if (!rowMap) {
+      ensure(firstVisible - 200, lastVisible + 300);
+      return;
+    }
+    for (let v = firstVisible; v <= lastVisible; v++) {
+      const row = rowMap[v];
+      if (row !== undefined) ensure(row, row);
+    }
+  }, [ensure, firstVisible, lastVisible, rowMap]);
 
   const refsByRow = useMemo(() => groupRefs(meta.refs), [meta.refs]);
 
   // Canvas drawing.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || viewport.height === 0) return;
+    if (!canvas || viewport.height === 0 || filtered) return;
     const dpr = (window.devicePixelRatio || 1) * zoom;
     const w = graphCol;
     const h = viewport.height;
@@ -179,43 +197,49 @@ export function GraphView(props: Props) {
     rowHeight,
     meta.headRow,
     zoom,
+    filtered,
   ]);
 
   // External "scroll to row" requests (left panel click, Go to HEAD).
   useEffect(() => {
     if (scrollToRow === null) return;
     const el = scrollRef.current;
-    if (!el) return;
-    const top = (scrollToRow + offset) * rowHeight;
+    const v = visibleOf(scrollToRow);
+    if (!el || v < 0) return;
+    const top = (v + offset) * rowHeight;
     if (top < el.scrollTop || top + rowHeight > el.scrollTop + el.clientHeight) {
       el.scrollTop = Math.max(0, top - el.clientHeight / 3);
     }
-  }, [scrollToRow, offset, rowHeight, scrollRef]);
+  }, [scrollToRow, offset, rowHeight, scrollRef, visibleOf]);
 
   const lastClicked = useRef<number | null>(null);
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      const current = lastClicked.current ?? (wip ? -1 : 0);
-      let next: number | null = null;
-      if (e.key === "ArrowDown") next = Math.min(meta.total - 1, current + 1);
-      if (e.key === "ArrowUp") next = Math.max(wip ? -1 : 0, current - 1);
-      if (e.key === "Home") next = wip ? -1 : 0;
-      if (e.key === "End") next = meta.total - 1;
-      if (e.key === "PageDown") next = Math.min(meta.total - 1, current + 20);
-      if (e.key === "PageUp") next = Math.max(wip ? -1 : 0, current - 20);
-      if (next === null) return;
+      // Navigation happens in visible-index space (-1 is the WIP row).
+      const min = offset ? -1 : 0;
+      const last = lastClicked.current;
+      const current = last === null ? min : last === -1 ? -1 : Math.max(min, visibleOf(last));
+      let nextV: number | null = null;
+      if (e.key === "ArrowDown") nextV = Math.min(count - 1, current + 1);
+      if (e.key === "ArrowUp") nextV = Math.max(min, current - 1);
+      if (e.key === "Home") nextV = min;
+      if (e.key === "End") nextV = count - 1;
+      if (e.key === "PageDown") nextV = Math.min(count - 1, current + 20);
+      if (e.key === "PageUp") nextV = Math.max(min, current - 20);
+      if (nextV === null) return;
       e.preventDefault();
+      const next = nextV === -1 ? -1 : actualOf(nextV);
       lastClicked.current = next;
       onSelect(next, e.shiftKey ? "range" : "single");
       const el = scrollRef.current;
       if (el) {
-        const top = (next + offset) * rowHeight;
+        const top = (nextV + offset) * rowHeight;
         if (top < el.scrollTop) el.scrollTop = top;
         else if (top + rowHeight > el.scrollTop + el.clientHeight)
           el.scrollTop = top + rowHeight - el.clientHeight;
       }
     },
-    [meta.total, onSelect, wip, offset, rowHeight, scrollRef],
+    [count, onSelect, offset, rowHeight, scrollRef, visibleOf, actualOf],
   );
 
   const dateFormat = useMemo(
@@ -297,9 +321,13 @@ export function GraphView(props: Props) {
             ref={canvasRef}
             aria-hidden
             className="pointer-events-none sticky top-0 z-10 block"
-            style={{ marginLeft: widths.refs, marginBottom: -viewport.height }}
+            style={{
+              marginLeft: widths.refs,
+              marginBottom: -viewport.height,
+              display: filtered ? "none" : undefined,
+            }}
           />
-          {wip && (
+          {wip && !filtered && (
             <div
               role="row"
               aria-selected={wipSelected}
@@ -322,8 +350,11 @@ export function GraphView(props: Props) {
               </div>
             </div>
           )}
-          {rows.map((i) => {
+          {rows.map((v) => {
+            const i = actualOf(v);
             const row = getRow(i);
+            const dimmed = highlight != null && !highlight.has(i);
+            const matched = highlight != null && highlight.has(i);
             const isSelected = selected.has(i);
             const color = row ? laneColor(row.color, theme) : undefined;
             const refs = refsByRow.get(i);
@@ -332,17 +363,19 @@ export function GraphView(props: Props) {
               <div
                 key={i}
                 role="row"
-                aria-rowindex={i + offset + 1}
+                aria-rowindex={v + offset + 1}
                 aria-selected={isSelected}
                 data-row={i}
                 className={`absolute inset-x-0 grid cursor-default items-center ${
                   isSelected ? "" : "hover:bg-bg-3"
                 }`}
                 style={{
-                  top: (i + offset) * rowHeight,
+                  top: (v + offset) * rowHeight,
                   height: rowHeight,
                   gridTemplateColumns: template,
                   background: isSelected && color ? `${color}2e` : undefined,
+                  opacity: dimmed && !isSelected ? 0.42 : undefined,
+                  boxShadow: matched ? "inset 3px 0 0 var(--accent)" : undefined,
                 }}
                 onClick={(e) => {
                   const mode = e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "single";
