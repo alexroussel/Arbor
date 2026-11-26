@@ -1,0 +1,152 @@
+//! File diffs and hunk / line staging against real repositories.
+
+mod common;
+
+use arbor_core::diff::{self, DiffTarget, LineRef, PartialOp};
+use arbor_core::status;
+use common::{git, Fixture};
+
+/// 20 lines `l01`..`l20`: changes at lines 2 and 19 land in separate hunks.
+const BASE: &str = "l01\nl02\nl03\nl04\nl05\nl06\nl07\nl08\nl09\nl10\n\
+                    l11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\n";
+
+fn repo() -> Fixture {
+    let f = Fixture::new();
+    f.commit("f.txt", BASE, "Base");
+    f
+}
+
+fn added(line: u32) -> LineRef {
+    LineRef { old: false, line }
+}
+
+fn removed(line: u32) -> LineRef {
+    LineRef { old: true, line }
+}
+
+fn two_changes() -> String {
+    BASE.replace("l02", "L02").replace("l19", "L19")
+}
+
+#[test]
+fn unstaged_diff_has_contents_and_hunks() {
+    let f = repo();
+    f.write("f.txt", &two_changes());
+    let d = diff::file_diff(&git(), f.path(), &DiffTarget::Unstaged, "f.txt", None).unwrap();
+    assert_eq!(d.old_text, BASE);
+    assert!(d.new_text.contains("L02"));
+    assert!(!d.binary);
+    assert_eq!(d.hunks.len(), 2);
+    assert!(d.hunks[0].lines.contains(&"-l02".to_string()));
+    assert!(d.hunks[0].lines.contains(&"+L02".to_string()));
+}
+
+#[test]
+fn stage_a_single_line() {
+    let f = repo();
+    f.write("f.txt", &two_changes());
+    let picked = [removed(2), added(2)];
+    diff::apply_lines(&git(), f.path(), "f.txt", &picked, PartialOp::Stage).unwrap();
+    assert_eq!(f.git(&["show", ":f.txt"]), BASE.replace("l02", "L02"));
+    assert!(f.read("f.txt").contains("L19"), "working tree untouched");
+    let st = status::status(&git(), f.path()).unwrap();
+    assert_eq!(st.staged.len(), 1);
+    assert_eq!(st.unstaged.len(), 1);
+}
+
+#[test]
+fn stage_only_an_addition_inside_a_mixed_hunk() {
+    let f = repo();
+    f.write(
+        "f.txt",
+        &BASE.replace("l03\n", "l03\nextra\n").replace("l04", "L04"),
+    );
+    let d = diff::file_diff(&git(), f.path(), &DiffTarget::Unstaged, "f.txt", None).unwrap();
+    assert_eq!(d.hunks.len(), 1);
+    let extra = d.new_text.lines().position(|l| l == "extra").unwrap() as u32 + 1;
+    diff::apply_lines(&git(), f.path(), "f.txt", &[added(extra)], PartialOp::Stage).unwrap();
+    let index = f.git(&["show", ":f.txt"]);
+    assert!(index.contains("extra\n"));
+    assert!(
+        index.contains("l04\n") && !index.contains("L04"),
+        "modification not staged"
+    );
+    assert_eq!(index.lines().count(), 21);
+}
+
+#[test]
+fn unstage_a_single_line() {
+    let f = repo();
+    f.write("f.txt", &two_changes());
+    status::stage_all(&git(), f.path()).unwrap();
+    let picked = [removed(19), added(19)];
+    diff::apply_lines(&git(), f.path(), "f.txt", &picked, PartialOp::Unstage).unwrap();
+    assert_eq!(f.git(&["show", ":f.txt"]), BASE.replace("l02", "L02"));
+    assert!(f.read("f.txt").contains("L19"));
+}
+
+#[test]
+fn discard_a_single_line_keeps_a_restore_point() {
+    let f = repo();
+    let edited = two_changes();
+    f.write("f.txt", &edited);
+    let picked = [removed(2), added(2)];
+    diff::apply_lines(&git(), f.path(), "f.txt", &picked, PartialOp::Discard).unwrap();
+    assert_eq!(f.read("f.txt"), BASE.replace("l19", "L19"));
+    let backups = f.git(&["for-each-ref", "--format=%(refname)", "refs/arbor/backup/"]);
+    let name = backups.lines().next().expect("restore point");
+    assert_eq!(f.git(&["cat-file", "-p", name]), edited);
+}
+
+#[test]
+fn stage_part_of_an_untracked_file() {
+    let f = repo();
+    f.write("new.txt", "a\nb\nc\n");
+    let picked = [added(1), added(2)];
+    diff::apply_lines(&git(), f.path(), "new.txt", &picked, PartialOp::Stage).unwrap();
+    assert_eq!(f.git(&["show", ":new.txt"]), "a\nb\n");
+}
+
+#[test]
+fn whole_hunk_staging_across_two_hunks() {
+    let f = repo();
+    f.write(
+        "f.txt",
+        &BASE.replace("l01\n", "l00\nl01\n").replace("l20", "L20"),
+    );
+    let d = diff::file_diff(&git(), f.path(), &DiffTarget::Unstaged, "f.txt", None).unwrap();
+    assert_eq!(d.hunks.len(), 2);
+    // Stage the second hunk only: the first one shifts new-side line numbers by one.
+    let picked = [removed(20), added(21)];
+    diff::apply_lines(&git(), f.path(), "f.txt", &picked, PartialOp::Stage).unwrap();
+    assert_eq!(f.git(&["show", ":f.txt"]), BASE.replace("l20", "L20"));
+}
+
+#[test]
+fn commit_diff_against_parent() {
+    let f = repo();
+    let sha = f.commit("f.txt", &BASE.replace("l05", "L05"), "Shout l05");
+    let target = DiffTarget::Commit { sha };
+    let d = diff::file_diff(&git(), f.path(), &target, "f.txt", None).unwrap();
+    assert_eq!(d.old_text, BASE);
+    assert_eq!(d.hunks.len(), 1);
+    let root = f
+        .git(&["rev-list", "--max-parents=0", "HEAD"])
+        .trim()
+        .to_string();
+    let target = DiffTarget::Commit { sha: root };
+    let r = diff::file_diff(&git(), f.path(), &target, "f.txt", None).unwrap();
+    assert_eq!(r.old_text, "");
+    assert_eq!(r.hunks[0].new_lines, 20);
+}
+
+#[test]
+fn binary_files_are_flagged() {
+    let f = repo();
+    f.write("img.bin", "\u{0}\u{1}PNG");
+    status::stage_all(&git(), f.path()).unwrap();
+    let d = diff::file_diff(&git(), f.path(), &DiffTarget::Staged, "img.bin", None).unwrap();
+    assert!(d.binary);
+    assert!(d.hunks.is_empty());
+    assert_eq!(d.new_size, 5);
+}

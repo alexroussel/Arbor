@@ -4,6 +4,7 @@
 //! operation goes through [`git_exec`], which drives the system `git` binary.
 
 pub mod commit;
+pub mod diff;
 pub mod error;
 pub mod git_exec;
 pub mod graph;
