@@ -85,7 +85,8 @@ pub fn init(git: &Git, path: &Path, opts: &InitOptions) -> Result<RepoInfo> {
     discover(path)
 }
 
-fn validate_branch_name(name: &str) -> Result<()> {
+/// Rejects names git would refuse (and anything that could be read as an option).
+pub fn validate_branch_name(name: &str) -> Result<()> {
     let bad = name.is_empty()
         || name.starts_with('-')
         || name.contains("..")

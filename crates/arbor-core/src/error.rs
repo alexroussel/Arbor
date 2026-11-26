@@ -22,6 +22,12 @@ pub enum Error {
     DestinationNotEmpty(PathBuf),
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    #[error("authentication failed: {0}")]
+    AuthFailed(String),
+    #[error("branch {0} has no upstream")]
+    NoUpstream(String),
+    #[error("push rejected: {0}")]
+    PushRejected(String),
     #[error("storage error: {0}")]
     Storage(String),
     #[error(transparent)]
@@ -41,6 +47,9 @@ impl Error {
             Error::PathNotFound(_) => "path_not_found",
             Error::DestinationNotEmpty(_) => "destination_not_empty",
             Error::InvalidInput(_) => "invalid_input",
+            Error::AuthFailed(_) => "auth_failed",
+            Error::NoUpstream(_) => "no_upstream",
+            Error::PushRejected(_) => "push_rejected",
             Error::Storage(_) => "storage",
             Error::Io(_) => "io",
         }
