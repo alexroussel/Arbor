@@ -12,7 +12,19 @@ export function useErrorMessage() {
   return (e: unknown) => {
     if (e instanceof IpcFailure) {
       const key = `errors.${e.code}`;
-      return i18n.exists(key) ? t(key) : `${t("errors.unknown")} ${e.message}`;
+      if (!i18n.exists(key)) return `${t("errors.unknown")} ${e.message}`;
+      // Show git's own explanation (last meaningful stderr line) for raw git failures.
+      if (e.code === "git_failed" || e.code === "invalid_input") {
+        const detail = e.message
+          .replace(/^git exited with status [^:]*: /, "")
+          .replace(/^invalid input: /, "")
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l && !l.startsWith("warning:") && !l.startsWith("hint:"))
+          .pop();
+        if (detail) return `${t(key)} ${detail}`;
+      }
+      return t(key);
     }
     return t("errors.unknown");
   };

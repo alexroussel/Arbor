@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { RepoInfo } from "../ipc";
+import type { PullMode, RepoInfo } from "../ipc";
 
 export const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3] as const;
 export type Theme = "dark" | "light" | "high-contrast";
@@ -28,6 +28,10 @@ export interface RunningOp {
 }
 
 interface UiState extends DiffPrefs {
+  pullMode: PullMode;
+  autoStash: boolean;
+  setPullMode: (mode: PullMode) => void;
+  setAutoStash: (v: boolean) => void;
   setDiffPref: (prefs: Partial<DiffPrefs>) => void;
   tabs: Tab[];
   activeTabId: string;
@@ -74,6 +78,10 @@ export const useUi = create<UiState>()(
       theme: "dark",
       zoom: 1,
       op: null,
+      pullMode: "fastForward",
+      autoStash: true,
+      setPullMode: (pullMode) => set({ pullMode }),
+      setAutoStash: (autoStash) => set({ autoStash }),
       diffMode: "hunk",
       diffWrap: false,
       diffMinimap: false,
@@ -158,6 +166,8 @@ export const useUi = create<UiState>()(
         theme: s.theme,
         zoom: s.zoom,
         graphDensity: s.graphDensity,
+        pullMode: s.pullMode,
+        autoStash: s.autoStash,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,
         diffMinimap: s.diffMinimap,

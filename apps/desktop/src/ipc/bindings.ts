@@ -183,6 +183,172 @@ async saveWorktreeFile(path: string, file: string, content: string) : Promise<Re
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async fetchRemote(opId: string, path: string, remote: string | null, prune: boolean) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_remote", { opId, path, remote, prune }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async pull(opId: string, path: string, mode: PullMode) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pull", { opId, path, mode }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async push(opId: string, path: string, request: PushRequest) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("push", { opId, path, request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async pushTag(opId: string, path: string, remoteName: string, tag: string, remove: boolean) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("push_tag", { opId, path, remoteName, tag, remove }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createBranch(path: string, name: string, start: string | null, checkout: boolean) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_branch", { path, name, start, checkout }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async checkout(path: string, target: string, kind: CheckoutKind, autoStash: boolean) : Promise<Result<CheckoutResult, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("checkout", { path, target, kind, autoStash }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes a local branch; returns the restore point ref.
+ */
+async deleteBranch(path: string, name: string, force: boolean) : Promise<Result<string, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_branch", { path, name, force }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async renameBranch(path: string, from: string, to: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_branch", { path, from, to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setUpstream(path: string, branchName: string, upstream: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_upstream", { path, branchName, upstream }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async stashPush(path: string, message: string | null, includeUntracked: boolean) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stash_push", { path, message, includeUntracked }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async stashApply(path: string, index: number, pop: boolean) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stash_apply", { path, index, pop }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Drops a stash; returns the restore point ref.
+ */
+async stashDrop(path: string, index: number) : Promise<Result<string, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stash_drop", { path, index }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createTag(path: string, name: string, target: string, message: string | null) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_tag", { path, name, target, message }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteTag(path: string, name: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_tag", { path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listRemotes(path: string) : Promise<Result<RemoteInfo[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_remotes", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async addRemote(path: string, name: string, url: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_remote", { path, name, url }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async renameRemote(path: string, from: string, to: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_remote", { path, from, to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setRemoteUrl(path: string, name: string, url: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_remote_url", { path, name, url }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async removeRemote(path: string, name: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_remote", { path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -201,6 +367,32 @@ opEvent: "op-event"
 
 /** user-defined types **/
 
+export type CheckoutKind = 
+/**
+ * A local branch name.
+ */
+"local" | 
+/**
+ * A remote branch like `origin/feature`: switches to (or creates) the tracking branch.
+ */
+"remote" | 
+/**
+ * Any commit: detached HEAD.
+ */
+"detached"
+export type CheckoutResult = { 
+/**
+ * Branch now checked out (`None` when detached).
+ */
+branch: string | null; 
+/**
+ * Local changes were stashed before switching and re-applied after.
+ */
+autoStashed: boolean; 
+/**
+ * The re-applied stash conflicted; it was kept in the stash list.
+ */
+stashConflict: boolean }
 export type CloneRequest = { 
 /**
  * Frontend-generated id used for progress events and cancellation.
@@ -321,12 +513,43 @@ export type NodeKind = "commit" | "merge" | "stash"
 export type OpEvent = { opId: string; event: OpEventKind }
 export type OpEventKind = { kind: "start"; label: string } | { kind: "progress"; phase: string; percent: number | null; line: string } | { kind: "done" } | { kind: "error"; code: string; message: string }
 export type PartialOp = "stage" | "unstage" | "discard"
+export type PullMode = 
+/**
+ * Fast-forward when possible, merge otherwise.
+ */
+"fastForward" | 
+/**
+ * Fast-forward or fail.
+ */
+"fastForwardOnly" | "rebase" | 
+/**
+ * Fetch every remote without touching the current branch.
+ */
+"fetchAll"
+export type PushRequest = { 
+/**
+ * Local branch to push (current branch when `None`).
+ */
+branch: string | null; 
+/**
+ * Remote to push to when creating the upstream (default `origin`).
+ */
+remote: string | null; 
+/**
+ * Create the upstream (`-u`) on the remote.
+ */
+setUpstream: boolean; 
+/**
+ * Force push, always as `--force-with-lease`.
+ */
+force: boolean }
 export type RecentRepo = { path: string; name: string; 
 /**
  * Unix time in milliseconds.
  */
 lastOpened: number; pinned: boolean; exists: boolean }
 export type RefKind = "local" | "remote" | "tag" | "stash"
+export type RemoteInfo = { name: string; fetchUrl: string; pushUrl: string }
 export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean }
 export type WorkingStatus = { 
 /**

@@ -102,7 +102,10 @@
     "cancelled": "Annulé.",
     "timed_out": "L'opération a pris trop de temps et a été arrêtée.",
     "invalid_input": "Certaines informations ne sont pas valides.",
-    "unknown": "Une erreur est survenue."
+    "unknown": "Une erreur est survenue.",
+    "auth_failed": "Échec de l'authentification.",
+    "no_upstream": "Cette branche n'a pas de branche distante.",
+    "push_rejected": "Le remote a refusé le push."
   },
   "commands": {
     "newTab": "Nouvel onglet",
@@ -154,7 +157,9 @@
     "pop": "Restaurer",
     "head": "HEAD",
     "refresh": "Actualiser",
-    "details": "Détails"
+    "details": "Détails",
+    "pushAhead_one": "Pousser {{count}} commit",
+    "pushAhead_other": "Pousser {{count}} commits"
   },
   "staging": {
     "changes_one": "{{count}} fichier modifié",
@@ -238,5 +243,103 @@
     "before": "Avant",
     "after": "Après",
     "noChanges": "Aucune modification textuelle"
+  },
+  "common": {
+    "cancel": "Annuler",
+    "typeToConfirm": "Tapez « {{text}} » pour confirmer"
+  },
+  "pull": {
+    "options": "Options de pull",
+    "defaultHint": "L'option choisie devient celle par défaut.",
+    "modes": {
+      "fetchAll": "Récupérer tous les remotes",
+      "fastForward": "Pull (avance rapide si possible)",
+      "fastForwardOnly": "Pull (avance rapide uniquement)",
+      "rebase": "Pull (rebase)"
+    }
+  },
+  "sync": {
+    "fetched": "Tous les remotes ont été récupérés",
+    "pulled": "Pull terminé",
+    "pushed": "Push terminé",
+    "forcePushed": "Push forcé (avec bail)",
+    "noUpstreamTitle": "Pas de branche distante",
+    "noUpstreamBody": "{{branch}} n'existe pas encore sur le remote. La créer sur origin et la suivre ?",
+    "createUpstream": "Pousser et suivre",
+    "rejectedTitle": "Push refusé",
+    "rejectedBody": "Le remote a des commits que {{branch}} n'a pas. Faites un pull d'abord, ou un push forcé : Arbor utilise --force-with-lease, qui refuse d'écraser du travail que vous n'avez pas récupéré.",
+    "forcePush": "Push forcé avec bail"
+  },
+  "refs": {
+    "invalidName": "Nom invalide pour Git",
+    "newBranchTitle": "Nouvelle branche depuis HEAD",
+    "branchHereTitle": "Nouvelle branche sur {{sha}}",
+    "branchName": "Nom de la branche",
+    "createAndCheckout": "Créer et basculer",
+    "branchCreated": "{{name}} créée et active",
+    "checkout": "Basculer",
+    "checkedOut": "Sur la branche {{name}}",
+    "detached": "HEAD est maintenant détaché",
+    "detachTitle": "Basculer sur ce commit ?",
+    "detachBody": "HEAD sera détaché sur {{sha}}. Les nouveaux commits n'appartiendront à aucune branche tant que vous n'en créez pas une.",
+    "stashConflict": "Vos modifications locales sont entrées en conflit après le changement de branche ; elles sont gardées dans la liste des remises.",
+    "renameTitle": "Renommer {{name}}",
+    "rename": "Renommer",
+    "renamed": "Renommée en {{name}}",
+    "deleteTitle": "Supprimer {{name}} ?",
+    "deleteBody": "Un point de restauration est gardé 7 jours.",
+    "deleteRemoteTitle": "Supprimer {{name}} sur le remote ?",
+    "deleteRemoteBody": "La branche disparaît pour tous les utilisateurs de ce remote. Impossible d'annuler depuis Arbor.",
+    "delete": "Supprimer",
+    "deleted": "{{name}} supprimé",
+    "tagTitle": "Nouveau tag sur {{sha}}",
+    "tagName": "Nom du tag",
+    "tagMessage": "Message (facultatif, crée un tag annoté)",
+    "tagMessageHint": "Notes de version…",
+    "createTag": "Créer le tag",
+    "tagCreated": "Tag {{name}} créé",
+    "tagPushed": "Tag {{name}} poussé",
+    "deleteTagTitle": "Supprimer le tag {{name}} ?"
+  },
+  "stash": {
+    "title": "Remiser les modifications",
+    "message": "Message",
+    "placeholder": "Sur quoi travailliez-vous ?",
+    "create": "Remiser",
+    "created": "Modifications remisées (fichiers non suivis compris)",
+    "pop": "Restaurer la remise",
+    "apply": "Appliquer la remise",
+    "popped": "Remise restaurée",
+    "applied": "Remise appliquée",
+    "drop": "Supprimer la remise",
+    "dropTitle": "Supprimer stash@{{{index}}} ?",
+    "dropBody": "Un point de restauration est gardé 7 jours.",
+    "dropped": "Remise supprimée"
+  },
+  "menu": {
+    "checkout": "Basculer sur {{name}}",
+    "rename": "Renommer…",
+    "delete": "Supprimer {{name}}",
+    "deleteRemote": "Supprimer {{name}} sur le remote",
+    "copyName": "Copier le nom",
+    "pushTag": "Pousser le tag sur origin",
+    "deleteTag": "Supprimer le tag {{name}}",
+    "branchHere": "Créer une branche ici…",
+    "tagHere": "Créer un tag ici…",
+    "checkoutCommit": "Basculer sur ce commit",
+    "copySha": "Copier le SHA du commit",
+    "copyMessage": "Copier le message du commit"
+  },
+  "auth": {
+    "title": "Échec de l'authentification",
+    "body": "Arbor ne stocke jamais de mot de passe : Git utilise votre gestionnaire d'identifiants (HTTPS) ou votre agent SSH. Configurez-en un, puis réessayez.",
+    "steps": {
+      "https": "HTTPS : installez et activez un gestionnaire d'identifiants, par exemple Git Credential Manager :",
+      "ssh": "SSH : vérifiez que votre clé est chargée dans l'agent :",
+      "test": "Testez la connexion depuis un terminal dans le dépôt :"
+    },
+    "docs": "Gestionnaires d'identifiants",
+    "close": "Compris",
+    "details": "Détails de Git"
   }
 }

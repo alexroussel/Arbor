@@ -102,7 +102,10 @@
     "cancelled": "Cancelled.",
     "timed_out": "The operation took too long and was stopped.",
     "invalid_input": "Some information is not valid.",
-    "unknown": "Something went wrong."
+    "unknown": "Something went wrong.",
+    "auth_failed": "Authentication failed.",
+    "no_upstream": "This branch has no upstream on the remote.",
+    "push_rejected": "The remote rejected the push."
   },
   "commands": {
     "newTab": "New tab",
@@ -154,7 +157,9 @@
     "pop": "Pop",
     "head": "HEAD",
     "refresh": "Refresh",
-    "details": "Details"
+    "details": "Details",
+    "pushAhead_one": "Push {{count}} commit",
+    "pushAhead_other": "Push {{count}} commits"
   },
   "staging": {
     "changes_one": "{{count}} file change",
@@ -238,5 +243,103 @@
     "before": "Before",
     "after": "After",
     "noChanges": "No textual changes"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "typeToConfirm": "Type “{{text}}” to confirm"
+  },
+  "pull": {
+    "options": "Pull options",
+    "defaultHint": "The option you pick becomes the default.",
+    "modes": {
+      "fetchAll": "Fetch all remotes",
+      "fastForward": "Pull (fast-forward if possible)",
+      "fastForwardOnly": "Pull (fast-forward only)",
+      "rebase": "Pull (rebase)"
+    }
+  },
+  "sync": {
+    "fetched": "Fetched all remotes",
+    "pulled": "Pulled",
+    "pushed": "Pushed",
+    "forcePushed": "Force pushed (with lease)",
+    "noUpstreamTitle": "No upstream branch",
+    "noUpstreamBody": "{{branch}} does not exist on the remote yet. Create it on origin and track it?",
+    "createUpstream": "Push and track",
+    "rejectedTitle": "Push rejected",
+    "rejectedBody": "The remote has commits that {{branch}} does not have. Pull first, or force push: Arbor uses --force-with-lease, which refuses to overwrite work you have not fetched.",
+    "forcePush": "Force push with lease"
+  },
+  "refs": {
+    "invalidName": "Not a valid name for Git",
+    "newBranchTitle": "New branch from HEAD",
+    "branchHereTitle": "New branch at {{sha}}",
+    "branchName": "Branch name",
+    "createAndCheckout": "Create and check out",
+    "branchCreated": "Created and checked out {{name}}",
+    "checkout": "Check out",
+    "checkedOut": "Checked out {{name}}",
+    "detached": "HEAD is now detached",
+    "detachTitle": "Check out this commit?",
+    "detachBody": "HEAD will be detached at {{sha}}. New commits will not belong to any branch until you create one.",
+    "stashConflict": "Your local changes conflicted after the checkout; they are kept in the stash list.",
+    "renameTitle": "Rename {{name}}",
+    "rename": "Rename",
+    "renamed": "Renamed to {{name}}",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "A restore point is kept for 7 days.",
+    "deleteRemoteTitle": "Delete {{name}} on the remote?",
+    "deleteRemoteBody": "This removes the branch for everyone using this remote. It cannot be undone from Arbor.",
+    "delete": "Delete",
+    "deleted": "Deleted {{name}}",
+    "tagTitle": "New tag at {{sha}}",
+    "tagName": "Tag name",
+    "tagMessage": "Message (optional, makes an annotated tag)",
+    "tagMessageHint": "Release notes…",
+    "createTag": "Create tag",
+    "tagCreated": "Created tag {{name}}",
+    "tagPushed": "Pushed tag {{name}}",
+    "deleteTagTitle": "Delete tag {{name}}?"
+  },
+  "stash": {
+    "title": "Stash changes",
+    "message": "Message",
+    "placeholder": "What were you doing?",
+    "create": "Stash",
+    "created": "Changes stashed (including untracked files)",
+    "pop": "Pop stash",
+    "apply": "Apply stash",
+    "popped": "Stash popped",
+    "applied": "Stash applied",
+    "drop": "Delete stash",
+    "dropTitle": "Delete stash@{{{index}}}?",
+    "dropBody": "A restore point is kept for 7 days.",
+    "dropped": "Stash deleted"
+  },
+  "menu": {
+    "checkout": "Check out {{name}}",
+    "rename": "Rename…",
+    "delete": "Delete {{name}}",
+    "deleteRemote": "Delete {{name}} on the remote",
+    "copyName": "Copy name",
+    "pushTag": "Push tag to origin",
+    "deleteTag": "Delete tag {{name}}",
+    "branchHere": "Create branch here…",
+    "tagHere": "Create tag here…",
+    "checkoutCommit": "Check out this commit",
+    "copySha": "Copy commit SHA",
+    "copyMessage": "Copy commit message"
+  },
+  "auth": {
+    "title": "Authentication failed",
+    "body": "Arbor never stores passwords: Git uses your credential helper (HTTPS) or your SSH agent. Set one up, then try again.",
+    "steps": {
+      "https": "HTTPS: install and enable a credential helper, for example Git Credential Manager:",
+      "ssh": "SSH: make sure your key is loaded in the agent:",
+      "test": "Check the connection from a terminal in the repository:"
+    },
+    "docs": "Credential helpers",
+    "close": "Got it",
+    "details": "Details from Git"
   }
 }

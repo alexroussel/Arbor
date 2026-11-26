@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -6,6 +7,8 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -43,6 +46,10 @@ interface Props {
   wip: WipInfo | null;
   wipSelected: boolean;
   scrollToRow: number | null;
+  /** Wraps a row element, e.g. in a context menu trigger. */
+  wrapRow?: (row: number, refs: GraphRef[], element: ReactElement) => ReactNode;
+  /** Double-click on a row. */
+  onActivate?: (row: number, refs: GraphRef[]) => void;
 }
 
 function useElementSize<T extends HTMLElement>() {
@@ -61,8 +68,19 @@ function useElementSize<T extends HTMLElement>() {
 }
 
 export function GraphView(props: Props) {
-  const { meta, getRow, ensure, version, selected, onSelect, wip, wipSelected, scrollToRow } =
-    props;
+  const {
+    meta,
+    getRow,
+    ensure,
+    version,
+    selected,
+    onSelect,
+    wip,
+    wipSelected,
+    scrollToRow,
+    wrapRow,
+    onActivate,
+  } = props;
   const { t, i18n } = useTranslation();
   const uiTheme = useUi((s) => s.theme);
   const theme = uiTheme === "light" ? "light" : "dark";
@@ -309,7 +327,8 @@ export function GraphView(props: Props) {
             const isSelected = selected.has(i);
             const color = row ? laneColor(row.color, theme) : undefined;
             const refs = refsByRow.get(i);
-            return (
+            const flatRefs = refs?.flatMap((g) => g.refs) ?? [];
+            const element = (
               <div
                 key={i}
                 role="row"
@@ -330,6 +349,7 @@ export function GraphView(props: Props) {
                   lastClicked.current = i;
                   onSelect(i, mode);
                 }}
+                onDoubleClick={() => onActivate?.(i, flatRefs)}
                 onMouseEnter={() => row && setHoverColor(refs ? row.color : null)}
                 onMouseLeave={() => setHoverColor(null)}
               >
@@ -376,6 +396,7 @@ export function GraphView(props: Props) {
                 )}
               </div>
             );
+            return wrapRow ? <Fragment key={i}>{wrapRow(i, flatRefs, element)}</Fragment> : element;
           })}
         </div>
       </div>

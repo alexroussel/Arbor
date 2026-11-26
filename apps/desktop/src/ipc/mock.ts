@@ -98,6 +98,27 @@ export function createMockBackend(options: { latencyMs?: number; gitMissing?: bo
     }));
   };
 
+  /** Simulates a network operation with progress events and cancellation. */
+  const simulateOp = async (opId: string, label: string, phases: string[]) => {
+    emit(opId, { kind: "start", label });
+    for (const phase of phases) {
+      for (let p = 0; p <= 100; p += 25) {
+        await delay(latency / 5);
+        if (cancelled.delete(opId)) {
+          emit(opId, { kind: "error", code: "cancelled", message: "operation cancelled" });
+          return err("cancelled", "operation cancelled");
+        }
+        emit(opId, { kind: "progress", phase, percent: p, line: `${phase}: ${p}%` });
+      }
+    }
+    emit(opId, { kind: "done" });
+    return ok(null);
+  };
+  const quick = async () => {
+    await delay(latency / 2);
+    return ok(null);
+  };
+
   const commands: Commands = {
     async gitInfo() {
       await delay(latency / 3);
@@ -364,6 +385,70 @@ This change keeps the **task list** responsive and adds tests.
     async saveWorktreeFile() {
       return ok(null);
     },
+    async fetchRemote(opId, _path, remote) {
+      return simulateOp(opId, `fetch ${remote ?? "--all"}`, [
+        "Receiving objects",
+        "Resolving deltas",
+      ]);
+    },
+    async pull(opId) {
+      return simulateOp(opId, "pull", ["Receiving objects", "Updating files"]);
+    },
+    async push(opId, _path, request) {
+      return simulateOp(opId, request.force ? "push --force-with-lease" : "push", [
+        "Compressing objects",
+        "Writing objects",
+      ]);
+    },
+    async pushTag(opId, _path, _remote, tag) {
+      return simulateOp(opId, `push tag ${tag}`, ["Writing objects"]);
+    },
+    async deleteRemoteBranch(opId, _path, name) {
+      return simulateOp(opId, `delete ${name}`, ["Writing objects"]);
+    },
+    createBranch: quick,
+    async checkout(_path, target, kind) {
+      await delay(latency / 2);
+      const branch =
+        kind === "detached"
+          ? null
+          : kind === "remote"
+            ? target.split("/").slice(1).join("/")
+            : target;
+      return ok({ branch, autoStashed: false, stashConflict: false });
+    },
+    async deleteBranch(_path, name) {
+      await delay(latency / 2);
+      return ok(`refs/arbor/backup/branch-${name}`);
+    },
+    renameBranch: quick,
+    setUpstream: quick,
+    async stashPush() {
+      await delay(latency / 2);
+      wt.staged = [];
+      wt.unstaged = [];
+      return ok(null);
+    },
+    stashApply: quick,
+    async stashDrop() {
+      await delay(latency / 2);
+      return ok("refs/arbor/backup/stash");
+    },
+    createTag: quick,
+    deleteTag: quick,
+    async listRemotes() {
+      return ok([
+        {
+          name: "origin",
+          fetchUrl: "https://example.com/demo/orchard.git",
+          pushUrl: "https://example.com/demo/orchard.git",
+        },
+      ]);
+    },
+    addRemote: quick,
+    renameRemote: quick,
+    setRemoteUrl: quick,
+    removeRemote: quick,
     async pickFolder() {
       await delay(latency / 2);
       return "/home/demo/code/picked-folder";

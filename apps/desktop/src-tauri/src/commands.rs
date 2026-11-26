@@ -4,10 +4,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use arbor_core::branch::{self, CheckoutKind, CheckoutResult};
 use arbor_core::commit::{self as commit_info, CommitDetails};
 use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
+use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
 use arbor_core::status::{self, CommitRequest, WorkingStatus};
 use serde::{Deserialize, Serialize};
@@ -563,6 +565,386 @@ pub async fn save_worktree_file(
 ) -> IpcResult<()> {
     write(&state, &path, move |_, repo| {
         diff::save_worktree_file(repo, &file, &content)
+    })
+    .await
+}
+
+type ProgressSink<'a> = &'a mut dyn FnMut(arbor_core::git_exec::Progress);
+
+/// Runs a long, cancellable operation on `repo`: emits `op-event` start/progress/done/error,
+/// registers the cancel token under `op_id` and holds the repository write lock.
+async fn run_op<T: Send + 'static>(
+    app: &AppHandle,
+    state: &AppState,
+    op_id: String,
+    label: String,
+    repo: &str,
+    f: impl FnOnce(
+            &arbor_core::git_exec::Git,
+            &std::path::Path,
+            &CancelToken,
+            ProgressSink<'_>,
+        ) -> arbor_core::Result<T>
+        + Send
+        + 'static,
+) -> IpcResult<T> {
+    let token = CancelToken::new();
+    state
+        .ops
+        .lock()
+        .expect("ops poisoned")
+        .insert(op_id.clone(), token.clone());
+    let emit = {
+        let app = app.clone();
+        let op_id = op_id.clone();
+        move |event: OpEventKind| {
+            let _ = OpEvent {
+                op_id: op_id.clone(),
+                event,
+            }
+            .emit(&app);
+        }
+    };
+    emit(OpEventKind::Start { label });
+    let progress = emit.clone();
+    let repo_path = PathBuf::from(repo);
+    let lock = state.write_lock(&repo_path);
+    let git = state.git.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let _guard = lock.lock().expect("write lock poisoned");
+        let mut on_progress = |p: arbor_core::git_exec::Progress| {
+            progress(OpEventKind::Progress {
+                phase: p.phase,
+                percent: p.percent,
+                line: p.line,
+            })
+        };
+        f(&git, &repo_path, &token, &mut on_progress)
+    })
+    .await
+    .map_err(internal)?;
+    state.ops.lock().expect("ops poisoned").remove(&op_id);
+    match result {
+        Ok(v) => {
+            emit(OpEventKind::Done);
+            Ok(v)
+        }
+        Err(e) => {
+            let err = IpcError::from(e);
+            emit(OpEventKind::Error {
+                code: err.code.clone(),
+                message: err.message.clone(),
+            });
+            Err(err)
+        }
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_remote(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    remote: Option<String>,
+    prune: bool,
+) -> IpcResult<()> {
+    let label = format!("fetch {}", remote.as_deref().unwrap_or("--all"));
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, p| remote::fetch(git, repo, remote.as_deref(), prune, cancel, p),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pull(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    mode: PullMode,
+) -> IpcResult<()> {
+    run_op(
+        &app,
+        &state,
+        op_id,
+        "pull".into(),
+        &path,
+        move |git, repo, cancel, p| remote::pull(git, repo, mode, cancel, p),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn push(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    request: PushRequest,
+) -> IpcResult<()> {
+    let label = if request.force {
+        "push --force-with-lease"
+    } else {
+        "push"
+    }
+    .to_string();
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, p| remote::push(git, repo, &request, cancel, p),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn push_tag(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    remote_name: String,
+    tag: String,
+    remove: bool,
+) -> IpcResult<()> {
+    let label = format!("push tag {tag}");
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, _| remote::push_tag(git, repo, &remote_name, &tag, remove, cancel),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_remote_branch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    name: String,
+) -> IpcResult<()> {
+    let label = format!("delete {name}");
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, _| remote::delete_remote_branch(git, repo, &name, cancel),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_branch(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    start: Option<String>,
+    checkout: bool,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::create_branch(git, repo, &name, start.as_deref(), checkout)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn checkout(
+    state: State<'_, AppState>,
+    path: String,
+    target: String,
+    kind: CheckoutKind,
+    auto_stash: bool,
+) -> IpcResult<CheckoutResult> {
+    write(&state, &path, move |git, repo| {
+        branch::checkout(git, repo, &target, kind, auto_stash)
+    })
+    .await
+}
+
+/// Deletes a local branch; returns the restore point ref.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_branch(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    force: bool,
+) -> IpcResult<String> {
+    write(&state, &path, move |git, repo| {
+        branch::delete_branch(git, repo, &name, force)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_branch(
+    state: State<'_, AppState>,
+    path: String,
+    from: String,
+    to: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::rename_branch(git, repo, &from, &to)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_upstream(
+    state: State<'_, AppState>,
+    path: String,
+    branch_name: String,
+    upstream: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::set_upstream(git, repo, &branch_name, &upstream)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn stash_push(
+    state: State<'_, AppState>,
+    path: String,
+    message: Option<String>,
+    include_untracked: bool,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::stash_push(git, repo, message.as_deref(), include_untracked)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn stash_apply(
+    state: State<'_, AppState>,
+    path: String,
+    index: u32,
+    pop: bool,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::stash_apply(git, repo, index, pop)
+    })
+    .await
+}
+
+/// Drops a stash; returns the restore point ref.
+#[tauri::command]
+#[specta::specta]
+pub async fn stash_drop(state: State<'_, AppState>, path: String, index: u32) -> IpcResult<String> {
+    write(&state, &path, move |git, repo| {
+        branch::stash_drop(git, repo, index)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_tag(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    target: String,
+    message: Option<String>,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::create_tag(git, repo, &name, &target, message.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_tag(state: State<'_, AppState>, path: String, name: String) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::delete_tag(git, repo, &name)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_remotes(state: State<'_, AppState>, path: String) -> IpcResult<Vec<RemoteInfo>> {
+    let git = state.git.clone();
+    blocking(move || remote::list_remotes(&git, &PathBuf::from(path))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn add_remote(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    url: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        remote::add_remote(git, repo, &name, &url)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_remote(
+    state: State<'_, AppState>,
+    path: String,
+    from: String,
+    to: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        remote::rename_remote(git, repo, &from, &to)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_remote_url(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    url: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        remote::set_remote_url(git, repo, &name, &url)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_remote(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        remote::remove_remote(git, repo, &name)
     })
     .await
 }

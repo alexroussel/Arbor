@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import {
   Archive,
   ArchiveRestore,
-  ArrowDown,
   ArrowUp,
   GitBranchPlus,
   PanelLeft,
@@ -38,6 +37,9 @@ import { LeftPanel } from "./LeftPanel";
 import { CommitInfoPanel, RangePanel, WipPanel } from "./CommitPanel";
 import { useWorkingStatus } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
+import { useRepoOps } from "./useRepoOps";
+import { CommitMenu, RefMenu, type MenuContext } from "./menus";
+import { PullButton } from "./PullButton";
 
 function ToolButton({
   icon,
@@ -45,7 +47,9 @@ function ToolButton({
   hint,
   onClick,
   disabled,
+  badge,
 }: {
+  badge?: number;
   icon: React.ReactNode;
   label: string;
   hint?: string;
@@ -60,7 +64,14 @@ function ToolButton({
         disabled={disabled}
         aria-label={label}
       >
-        {icon}
+        <span className="relative">
+          {icon}
+          {badge !== undefined && (
+            <span className="absolute -top-1.5 -right-2.5 rounded-full bg-accent px-1 text-[0.692rem] leading-[1.3] font-semibold text-accent-fg tabular-nums">
+              {badge}
+            </span>
+          )}
+        </span>
         <span>{label}</span>
       </button>
     </Tip>
@@ -107,6 +118,11 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const right = useUi((s) => s.rightPanel);
   const toggleLeft = useUi((s) => s.toggleLeftPanel);
   const toggleRight = useUi((s) => s.toggleRightPanel);
+  const ops = useRepoOps(repo.path);
+  const branch = status.data?.branch ?? null;
+  const hasUpstream = Boolean(status.data?.upstream);
+  const menuCtx: MenuContext = { ops, currentBranch: branch, hasUpstream };
+  const stashCount = meta.data?.refs.filter((r) => r.kind === "stash").length ?? 0;
 
   const dirty = status.data
     ? status.data.staged.length + status.data.unstaged.length + status.data.conflicted.length
@@ -190,15 +206,37 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           <ToolButton icon={<Undo2 size={16} />} label={t("toolbar.undo")} disabled />
           <ToolButton icon={<Redo2 size={16} />} label={t("toolbar.redo")} disabled />
           <span className="mx-1.5 h-7 w-px bg-border" />
-          <ToolButton icon={<ArrowDown size={16} />} label={t("toolbar.pull")} disabled />
-          <ToolButton icon={<ArrowUp size={16} />} label={t("toolbar.push")} disabled />
+          <PullButton ops={ops} />
+          <ToolButton
+            icon={<ArrowUp size={16} />}
+            label={t("toolbar.push")}
+            hint={
+              status.data?.ahead
+                ? t("toolbar.pushAhead", { count: status.data.ahead })
+                : t("toolbar.push")
+            }
+            badge={status.data?.ahead || undefined}
+            onClick={() => void ops.push({ hasUpstream, branch })}
+            disabled={!status.data?.head}
+          />
           <ToolButton
             icon={<GitBranchPlus size={16} />}
             label={t("toolbar.branchAction")}
-            disabled
+            onClick={() => void ops.createBranch(singleRow?.sha ?? null)}
+            disabled={!status.data?.head}
           />
-          <ToolButton icon={<Archive size={16} />} label={t("toolbar.stash")} disabled />
-          <ToolButton icon={<ArchiveRestore size={16} />} label={t("toolbar.pop")} disabled />
+          <ToolButton
+            icon={<Archive size={16} />}
+            label={t("toolbar.stash")}
+            onClick={() => void ops.stash()}
+            disabled={!wip}
+          />
+          <ToolButton
+            icon={<ArchiveRestore size={16} />}
+            label={t("toolbar.pop")}
+            onClick={() => void ops.applyStash(0, true)}
+            disabled={stashCount === 0}
+          />
         </div>
         <ToolButton
           icon={<Crosshair size={16} />}
@@ -223,7 +261,23 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           <>
             <div style={{ width: left.width }} className="shrink-0">
               {meta.data ? (
-                <LeftPanel refs={meta.data.refs} onPick={onPickRef} selectedRow={single ?? null} />
+                <LeftPanel
+                  refs={meta.data.refs}
+                  onPick={onPickRef}
+                  selectedRow={single ?? null}
+                  onActivate={(r) =>
+                    r.kind === "local"
+                      ? void ops.checkout(r.short, "local")
+                      : r.kind === "remote"
+                        ? void ops.checkout(r.short, "remote")
+                        : undefined
+                  }
+                  wrapRef={(r, el) => (
+                    <RefMenu r={r} ctx={menuCtx}>
+                      {el}
+                    </RefMenu>
+                  )}
+                />
               ) : (
                 <div className="space-y-2 p-3">
                   {Array.from({ length: 6 }, (_, i) => (
@@ -265,6 +319,20 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                 wip={wip}
                 wipSelected={effective.includes(-1)}
                 scrollToRow={scrollTo}
+                wrapRow={(i, refs, el) => (
+                  <CommitMenu row={rows.getRow(i)} refs={refs} ctx={menuCtx}>
+                    {el}
+                  </CommitMenu>
+                )}
+                onActivate={(i, refs) => {
+                  const local = refs.find((r) => r.kind === "local");
+                  const remote = refs.find((r) => r.kind === "remote");
+                  const row = rows.getRow(i);
+                  if (local) {
+                    if (local.short !== branch) void ops.checkout(local.short, "local");
+                  } else if (remote) void ops.checkout(remote.short, "remote");
+                  else if (row && row.kind !== "stash") void ops.checkout(row.sha, "detached");
+                }}
               />
             )
           ) : (

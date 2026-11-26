@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
@@ -53,10 +53,12 @@ export function parseRefFilter(query: string): { remote: string | null; text: st
 interface Props {
   refs: GraphRef[];
   onPick: (ref: GraphRef) => void;
+  onActivate?: (ref: GraphRef) => void;
+  wrapRef?: (ref: GraphRef, element: React.ReactElement) => React.ReactNode;
   selectedRow: number | null;
 }
 
-export function LeftPanel({ refs, onPick, selectedRow }: Props) {
+export function LeftPanel({ refs, onPick, onActivate, wrapRef, selectedRow }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -129,7 +131,7 @@ export function LeftPanel({ refs, onPick, selectedRow }: Props) {
                 : r.isHead
                   ? Check
                   : GitBranch;
-        return (
+        const element = (
           <button
             key={key}
             className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-2 text-left hover:bg-bg-3 ${
@@ -141,6 +143,7 @@ export function LeftPanel({ refs, onPick, selectedRow }: Props) {
             }`}
             style={{ paddingLeft: 21 + depth * 14 }}
             onClick={() => onPick(r)}
+            onDoubleClick={() => onActivate?.(r)}
             title={r.message ?? r.name}
           >
             <Icon size={13} className={r.isHead ? "text-accent" : "text-fg-2"} />
@@ -149,6 +152,7 @@ export function LeftPanel({ refs, onPick, selectedRow }: Props) {
             </span>
           </button>
         );
+        return wrapRef ? <Fragment key={key}>{wrapRef(r, element)}</Fragment> : element;
       });
 
   return (

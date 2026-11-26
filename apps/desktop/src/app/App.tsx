@@ -10,6 +10,8 @@ import { useGlobalCommands } from "./useGlobalCommands";
 import { getBackend } from "../ipc";
 import { WelcomeScreen } from "../features/welcome/WelcomeScreen";
 import { RepoView } from "../features/repo/RepoView";
+import { DialogHost } from "../components/Prompt";
+import { AuthHelpDialog } from "../features/repo/AuthHelp";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 
 export function useGitInfo() {
@@ -90,6 +92,8 @@ export function App() {
         </main>
         <StatusBar gitVersion={git.data?.version ?? null} />
         <Toaster />
+        <DialogHost />
+        <AuthHelpDialog />
       </div>
     </TooltipProvider>
   );

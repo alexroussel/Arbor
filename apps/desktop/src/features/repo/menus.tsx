@@ -1,0 +1,280 @@
+import type { ReactNode } from "react";
+import * as Menu from "@radix-ui/react-context-menu";
+import { useTranslation } from "react-i18next";
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronRight,
+  Copy,
+  GitBranch,
+  GitBranchPlus,
+  Pencil,
+  Tag,
+  Trash2,
+} from "lucide-react";
+import type { GraphRef, GraphRow } from "../../ipc";
+import type { RepoOps } from "./useRepoOps";
+
+const itemClass =
+  "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 text-fg-0 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
+const contentClass =
+  "z-50 min-w-56 rounded-ui bg-bg-2 p-1 text-[0.923rem] shadow-ui ring-1 ring-[var(--border-strong)]";
+
+function Item({
+  icon,
+  children,
+  onSelect,
+  danger,
+  disabled,
+}: {
+  icon?: ReactNode;
+  children: ReactNode;
+  onSelect: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Menu.Item
+      className={`${itemClass} ${danger ? "text-danger data-[highlighted]:bg-danger data-[highlighted]:text-white" : ""}`}
+      onSelect={onSelect}
+      disabled={disabled}
+    >
+      <span className="flex w-4 justify-center">{icon}</span>
+      {children}
+    </Menu.Item>
+  );
+}
+
+const Separator = () => <Menu.Separator className="my-1 h-px bg-[var(--border)]" />;
+
+export interface MenuContext {
+  ops: RepoOps;
+  currentBranch: string | null;
+  hasUpstream: boolean;
+}
+
+/** Items for one branch / tag / stash label. */
+function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
+  const { t } = useTranslation();
+  const { ops } = ctx;
+  if (r.kind === "local") {
+    const current = r.short === ctx.currentBranch;
+    return (
+      <>
+        {!current && (
+          <Item icon={<Check size={13} />} onSelect={() => void ops.checkout(r.short, "local")}>
+            {t("menu.checkout", { name: r.short })}
+          </Item>
+        )}
+        {current && (
+          <>
+            <Item icon={<ArrowDown size={13} />} onSelect={() => void ops.pull()}>
+              {t("toolbar.pull")}
+            </Item>
+            <Item
+              icon={<ArrowUp size={13} />}
+              onSelect={() => void ops.push({ hasUpstream: ctx.hasUpstream, branch: r.short })}
+            >
+              {t("toolbar.push")}
+            </Item>
+          </>
+        )}
+        <Item icon={<Pencil size={13} />} onSelect={() => void ops.renameBranch(r.short)}>
+          {t("menu.rename")}
+        </Item>
+        <Item
+          icon={<Trash2 size={13} />}
+          danger
+          disabled={current}
+          onSelect={() => void ops.deleteBranch(r.short)}
+        >
+          {t("menu.delete", { name: r.short })}
+        </Item>
+        <Item icon={<Copy size={13} />} onSelect={() => ops.copy(r.short)}>
+          {t("menu.copyName")}
+        </Item>
+      </>
+    );
+  }
+  if (r.kind === "remote") {
+    return (
+      <>
+        <Item icon={<Check size={13} />} onSelect={() => void ops.checkout(r.short, "remote")}>
+          {t("menu.checkout", { name: r.short })}
+        </Item>
+        <Item
+          icon={<Trash2 size={13} />}
+          danger
+          onSelect={() => void ops.deleteRemoteBranch(r.short)}
+        >
+          {t("menu.deleteRemote", { name: r.short })}
+        </Item>
+        <Item icon={<Copy size={13} />} onSelect={() => ops.copy(r.short)}>
+          {t("menu.copyName")}
+        </Item>
+      </>
+    );
+  }
+  if (r.kind === "tag") {
+    return (
+      <>
+        <Item icon={<ArrowUp size={13} />} onSelect={() => void ops.pushTag(r.short)}>
+          {t("menu.pushTag")}
+        </Item>
+        <Item icon={<Trash2 size={13} />} danger onSelect={() => void ops.deleteTag(r.short)}>
+          {t("menu.deleteTag", { name: r.short })}
+        </Item>
+        <Item icon={<Copy size={13} />} onSelect={() => ops.copy(r.short)}>
+          {t("menu.copyName")}
+        </Item>
+      </>
+    );
+  }
+  const index = Number(/\{(\d+)\}/.exec(r.short)?.[1] ?? 0);
+  return (
+    <>
+      <Item icon={<Archive size={13} />} onSelect={() => void ops.applyStash(index, true)}>
+        {t("stash.pop")}
+      </Item>
+      <Item icon={<Archive size={13} />} onSelect={() => void ops.applyStash(index, false)}>
+        {t("stash.apply")}
+      </Item>
+      <Item icon={<Trash2 size={13} />} danger onSelect={() => void ops.dropStash(index)}>
+        {t("stash.drop")}
+      </Item>
+    </>
+  );
+}
+
+function SubMenu({
+  label,
+  icon,
+  children,
+}: {
+  label: ReactNode;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Menu.Sub>
+      <Menu.SubTrigger className={itemClass}>
+        <span className="flex w-4 justify-center">{icon}</span>
+        <span className="flex-1 truncate">{label}</span>
+        <ChevronRight size={13} />
+      </Menu.SubTrigger>
+      <Menu.Portal>
+        <Menu.SubContent className={contentClass} sideOffset={4}>
+          {children}
+        </Menu.SubContent>
+      </Menu.Portal>
+    </Menu.Sub>
+  );
+}
+
+/** Context menu of a graph row: its labels (as submenus when several) and commit actions. */
+export function CommitMenu({
+  row,
+  refs,
+  ctx,
+  children,
+}: {
+  row: GraphRow | undefined;
+  refs: GraphRef[];
+  ctx: MenuContext;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { ops } = ctx;
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{children}</Menu.Trigger>
+      {row && (
+        <Menu.Portal>
+          <Menu.Content className={contentClass}>
+            {refs.length === 1 && refs[0] && (
+              <>
+                <Menu.Label className="px-2 py-1 text-[0.846rem] text-fg-2">
+                  {refs[0].short}
+                </Menu.Label>
+                <RefItems r={refs[0]} ctx={ctx} />
+                <Separator />
+              </>
+            )}
+            {refs.length > 1 && (
+              <>
+                {refs.map((r) => (
+                  <SubMenu
+                    key={r.name}
+                    label={r.short}
+                    icon={
+                      r.kind === "tag" ? (
+                        <Tag size={13} />
+                      ) : r.kind === "stash" ? (
+                        <Archive size={13} />
+                      ) : (
+                        <GitBranch size={13} />
+                      )
+                    }
+                  >
+                    <RefItems r={r} ctx={ctx} />
+                  </SubMenu>
+                ))}
+                <Separator />
+              </>
+            )}
+            {row.kind !== "stash" && (
+              <>
+                <Item
+                  icon={<GitBranchPlus size={13} />}
+                  onSelect={() => void ops.createBranch(row.sha)}
+                >
+                  {t("menu.branchHere")}
+                </Item>
+                <Item icon={<Tag size={13} />} onSelect={() => void ops.createTag(row.sha)}>
+                  {t("menu.tagHere")}
+                </Item>
+                <Item
+                  icon={<Check size={13} />}
+                  onSelect={() => void ops.checkout(row.sha, "detached")}
+                >
+                  {t("menu.checkoutCommit")}
+                </Item>
+                <Separator />
+              </>
+            )}
+            <Item icon={<Copy size={13} />} onSelect={() => ops.copy(row.sha)}>
+              {t("menu.copySha")}
+            </Item>
+            <Item icon={<Copy size={13} />} onSelect={() => ops.copy(row.summary)}>
+              {t("menu.copyMessage")}
+            </Item>
+          </Menu.Content>
+        </Menu.Portal>
+      )}
+    </Menu.Root>
+  );
+}
+
+/** Context menu of one label in the left panel. */
+export function RefMenu({
+  r,
+  ctx,
+  children,
+}: {
+  r: GraphRef;
+  ctx: MenuContext;
+  children: ReactNode;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{children}</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className={contentClass}>
+          <RefItems r={r} ctx={ctx} />
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
