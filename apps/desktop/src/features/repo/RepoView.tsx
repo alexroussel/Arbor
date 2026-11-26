@@ -1,0 +1,279 @@
+import { useCallback, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
+  GitBranchPlus,
+  PanelLeft,
+  PanelRight,
+  Redo2,
+  RefreshCw,
+  Undo2,
+  Crosshair,
+} from "lucide-react";
+import { Skeleton } from "@arbor/ui";
+import type { GraphRef, RepoInfo } from "../../ipc";
+import { useUi } from "../../app/store";
+import { Tip } from "../../components/Tip";
+import { formatKeys } from "../../lib/keys";
+import { GraphView } from "../graph/GraphView";
+import { useGraphMeta, useGraphRows } from "../graph/useGraph";
+import { LeftPanel } from "./LeftPanel";
+import { CommitInfoPanel, RangePanel, WipPanel } from "./CommitPanel";
+import { useWorkingStatus } from "./useRepoData";
+import { useErrorMessage } from "../welcome/useRepoActions";
+
+function ToolButton({
+  icon,
+  label,
+  hint,
+  onClick,
+  disabled,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  hint?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Tip label={hint ?? label}>
+      <button
+        className="flex h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-ui px-2 text-[0.846rem] text-fg-1 hover:bg-bg-3 hover:text-fg-0 disabled:pointer-events-none disabled:opacity-40"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+      >
+        {icon}
+        <span>{label}</span>
+      </button>
+    </Tip>
+  );
+}
+
+function Splitter({ side }: { side: "left" | "right" }) {
+  const setPanelWidth = useUi((s) => s.setPanelWidth);
+  const onPointerDown = (e: ReactPointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW =
+      side === "left" ? useUi.getState().leftPanel.width : useUi.getState().rightPanel.width;
+    const zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
+    const move = (ev: PointerEvent) => {
+      const delta = (ev.clientX - startX) / zoom;
+      const w = Math.round(side === "left" ? startW + delta : startW - delta);
+      setPanelWidth(side, Math.max(180, Math.min(640, w)));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      className="w-1 shrink-0 cursor-col-resize bg-bg-0 transition-colors hover:bg-accent"
+      onPointerDown={onPointerDown}
+    />
+  );
+}
+
+export function RepoView({ repo }: { repo: RepoInfo }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const meta = useGraphMeta(repo.path);
+  const rows = useGraphRows(repo.path, meta.data);
+  const status = useWorkingStatus(repo.path);
+  const left = useUi((s) => s.leftPanel);
+  const right = useUi((s) => s.rightPanel);
+  const toggleLeft = useUi((s) => s.toggleLeftPanel);
+  const toggleRight = useUi((s) => s.toggleRightPanel);
+
+  const dirty = status.data
+    ? status.data.staged.length + status.data.unstaged.length + status.data.conflicted.length
+    : 0;
+  const wip = useMemo(() => (dirty > 0 ? { files: dirty } : null), [dirty]);
+
+  // -1 is the WIP row; null means "WIP if dirty, else HEAD".
+  const [selection, setSelection] = useState<number[] | null>(null);
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [scrollTo, setScrollTo] = useState<number | null>(null);
+  const headRowIndex = meta.data?.headRow ?? null;
+  const effective = useMemo(
+    () => selection ?? (wip ? [-1] : headRowIndex !== null ? [headRowIndex] : []),
+    [selection, wip, headRowIndex],
+  );
+  const selectedSet = useMemo(() => new Set(effective.filter((r) => r >= 0)), [effective]);
+
+  const onSelect = useCallback(
+    (row: number, mode: "single" | "range" | "toggle") => {
+      if (mode === "range" && anchor !== null && row >= 0 && anchor >= 0) {
+        const [a, b] = anchor < row ? [anchor, row] : [row, anchor];
+        setSelection(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+        return;
+      }
+      if (mode === "toggle" && row >= 0) {
+        setSelection((prev) => {
+          const cur = (prev ?? []).filter((r) => r >= 0);
+          return cur.includes(row) ? cur.filter((r) => r !== row) : [...cur, row];
+        });
+        setAnchor(row);
+        return;
+      }
+      setSelection([row]);
+      setAnchor(row);
+    },
+    [anchor],
+  );
+
+  const jumpToRow = (row: number) => {
+    setSelection([row]);
+    setAnchor(row);
+    setScrollTo(row);
+  };
+  const onPickRef = (r: GraphRef) => jumpToRow(r.row);
+  const jumpToSha = (sha: string) => {
+    for (let i = 0; i < (meta.data?.total ?? 0); i++) {
+      if (rows.getRow(i)?.sha === sha) return jumpToRow(i);
+    }
+  };
+
+  const single = effective.length === 1 ? effective[0] : undefined;
+  const singleRow = single !== undefined && single >= 0 ? rows.getRow(single) : undefined;
+  const rangeRows =
+    effective.length > 1 ? effective.map((i) => rows.getRow(i)).filter((r) => r !== undefined) : [];
+
+  const headRow = meta.data?.headRow ?? null;
+
+  return (
+    <div className="flex h-full flex-col" data-testid="repo-view">
+      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg-1 px-2">
+        <ToolButton
+          icon={<PanelLeft size={16} />}
+          label={t("toolbar.panel")}
+          hint={formatKeys("$mod+KeyJ")}
+          onClick={toggleLeft}
+        />
+        <div className="mx-2 min-w-0 leading-tight">
+          <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.repository")}</div>
+          <div className="truncate font-semibold">{repo.name}</div>
+        </div>
+        <div className="mx-2 min-w-0 leading-tight">
+          <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.branch")}</div>
+          <div className="truncate font-semibold">
+            {status.data?.branch ?? meta.data?.headBranch ?? t("repo.detached")}
+          </div>
+        </div>
+        <div className="flex flex-1 items-center justify-center gap-0.5">
+          <ToolButton icon={<Undo2 size={16} />} label={t("toolbar.undo")} disabled />
+          <ToolButton icon={<Redo2 size={16} />} label={t("toolbar.redo")} disabled />
+          <span className="mx-1.5 h-7 w-px bg-border" />
+          <ToolButton icon={<ArrowDown size={16} />} label={t("toolbar.pull")} disabled />
+          <ToolButton icon={<ArrowUp size={16} />} label={t("toolbar.push")} disabled />
+          <ToolButton
+            icon={<GitBranchPlus size={16} />}
+            label={t("toolbar.branchAction")}
+            disabled
+          />
+          <ToolButton icon={<Archive size={16} />} label={t("toolbar.stash")} disabled />
+          <ToolButton icon={<ArchiveRestore size={16} />} label={t("toolbar.pop")} disabled />
+        </div>
+        <ToolButton
+          icon={<Crosshair size={16} />}
+          label={t("toolbar.head")}
+          onClick={() => headRow !== null && jumpToRow(headRow)}
+          disabled={headRow === null}
+        />
+        <ToolButton
+          icon={<RefreshCw size={16} />}
+          label={t("toolbar.refresh")}
+          onClick={() => void meta.refetch()}
+        />
+        <ToolButton
+          icon={<PanelRight size={16} />}
+          label={t("toolbar.details")}
+          hint={formatKeys("$mod+KeyK")}
+          onClick={toggleRight}
+        />
+      </div>
+      <div className="flex min-h-0 flex-1">
+        {left.open && (
+          <>
+            <div style={{ width: left.width }} className="shrink-0">
+              {meta.data ? (
+                <LeftPanel refs={meta.data.refs} onPick={onPickRef} selectedRow={single ?? null} />
+              ) : (
+                <div className="space-y-2 p-3">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <Skeleton key={i} className="h-4" />
+                  ))}
+                </div>
+              )}
+            </div>
+            <Splitter side="left" />
+          </>
+        )}
+        <div className="min-w-0 flex-1">
+          {meta.isError ? (
+            <div className="flex h-full items-center justify-center text-danger">
+              {errorMessage(meta.error)}
+            </div>
+          ) : meta.data ? (
+            meta.data.total === 0 && !wip ? (
+              <div className="flex h-full items-center justify-center text-fg-2">
+                {t("graph.empty")}
+              </div>
+            ) : (
+              <GraphView
+                meta={meta.data}
+                getRow={rows.getRow}
+                ensure={rows.ensure}
+                version={rows.version}
+                selected={selectedSet}
+                onSelect={onSelect}
+                wip={wip}
+                wipSelected={effective.includes(-1)}
+                scrollToRow={scrollTo}
+              />
+            )
+          ) : (
+            <div className="space-y-2.5 p-4">
+              {Array.from({ length: 14 }, (_, i) => (
+                <Skeleton key={i} className="h-4" style={{ width: `${90 - ((i * 13) % 40)}%` }} />
+              ))}
+            </div>
+          )}
+        </div>
+        {right.open && (
+          <>
+            <Splitter side="right" />
+            <div style={{ width: right.width }} className="shrink-0 bg-bg-1">
+              {effective.includes(-1) && status.data ? (
+                <WipPanel path={repo.path} status={status.data} />
+              ) : rangeRows.length > 1 ? (
+                <RangePanel rows={rangeRows} onClear={() => setSelection(null)} />
+              ) : singleRow ? (
+                <CommitInfoPanel
+                  path={repo.path}
+                  row={singleRow}
+                  onJump={jumpToSha}
+                  onClose={() => setSelection(null)}
+                />
+              ) : (
+                <div className="space-y-2 p-3">
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-4" />
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

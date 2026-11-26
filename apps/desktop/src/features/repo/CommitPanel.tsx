@@ -1,0 +1,467 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Check,
+  Copy,
+  GitCommitHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Button, Skeleton, laneColor } from "@arbor/ui";
+import type { FileChange, GraphRow, WorkingStatus } from "../../ipc";
+import { useUi } from "../../app/store";
+import { Tip } from "../../components/Tip";
+import { toast } from "../../components/Toaster";
+import { renderMarkdown } from "../../lib/markdown";
+import { formatKeys } from "../../lib/keys";
+import { initials } from "../graph/drawGraph";
+import { FileRow } from "./FileList";
+import { useCommitDetails, useStaging } from "./useRepoData";
+import { useErrorMessage } from "../welcome/useRepoActions";
+import { useDrafts } from "./drafts";
+
+const SUMMARY_SOFT_LIMIT = 72;
+
+function IconButton({
+  label,
+  onClick,
+  children,
+  danger,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+  danger?: boolean;
+}) {
+  return (
+    <Tip label={label}>
+      <button
+        aria-label={label}
+        className={`flex h-5 w-5 items-center justify-center rounded-[4px] text-fg-1 hover:bg-bg-4 ${
+          danger ? "hover:text-danger" : "hover:text-fg-0"
+        }`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+      >
+        {children}
+      </button>
+    </Tip>
+  );
+}
+
+function SectionHeader({
+  title,
+  count,
+  action,
+}: {
+  title: string;
+  count: number;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-2 px-3 text-[0.846rem] font-semibold uppercase tracking-wide text-fg-2">
+      <span className="flex-1">
+        {title} <span className="ml-1 rounded-full bg-bg-3 px-1.5 tabular-nums">{count}</span>
+      </span>
+      {action}
+    </div>
+  );
+}
+
+/** WIP mode: staging lists and the commit form. */
+export function WipPanel({ path, status }: { path: string; status: WorkingStatus }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const { stage, unstage, stageAll, unstageAll, discard, commit } = useStaging(path);
+  const [focused, setFocused] = useState<{ list: "staged" | "unstaged"; path: string } | null>(
+    null,
+  );
+  const draftKey = `${path}::${status.branch ?? "HEAD"}`;
+  const draft = useDrafts((s) => s.drafts[draftKey]) ?? { summary: "", description: "" };
+  const setDraft = useDrafts((s) => s.setDraft);
+  const [amend, setAmend] = useState(false);
+  const [skipHooks, setSkipHooks] = useState(false);
+  const [sign, setSign] = useState(false);
+  const summaryRef = useRef<HTMLInputElement>(null);
+
+  const fail = (e: unknown) => toast.error(errorMessage(e));
+  const total = status.staged.length + status.unstaged.length + status.conflicted.length;
+  const canCommit = (status.staged.length > 0 || amend) && draft.summary.trim().length > 0;
+
+  const submit = () => {
+    if (!canCommit || commit.isPending) return;
+    commit.mutate(
+      {
+        summary: draft.summary,
+        description: draft.description || null,
+        amend,
+        sign,
+        skipHooks,
+        coAuthors: [],
+      },
+      {
+        onSuccess: (sha) => {
+          toast.success(t("commit.done", { sha: sha.slice(0, 7) }));
+          setDraft(draftKey, null);
+          setAmend(false);
+        },
+        onError: fail,
+      },
+    );
+  };
+
+  // S / U on the focused file (outside text fields).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!focused) return;
+      if (e.key.toLowerCase() === "s" && focused.list === "unstaged")
+        stage.mutate([focused.path], { onError: fail });
+      if (e.key.toLowerCase() === "u" && focused.list === "staged")
+        unstage.mutate([focused.path], { onError: fail });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const row = (f: FileChange, list: "staged" | "unstaged") => (
+    <FileRow
+      key={`${list}:${f.path}`}
+      path={f.path}
+      oldPath={f.oldPath}
+      status={f.status}
+      selected={focused?.list === list && focused.path === f.path}
+      onClick={() => setFocused({ list, path: f.path })}
+      actions={
+        list === "unstaged" ? (
+          <>
+            <IconButton
+              label={t("staging.discardFile")}
+              danger
+              onClick={() =>
+                discard.mutate([f.path], {
+                  onSuccess: () => toast.success(t("staging.discarded")),
+                  onError: fail,
+                })
+              }
+            >
+              <Trash2 size={13} />
+            </IconButton>
+            <IconButton
+              label={t("staging.stageFile")}
+              onClick={() => stage.mutate([f.path], { onError: fail })}
+            >
+              <ArrowDownToLine size={13} />
+            </IconButton>
+          </>
+        ) : (
+          <IconButton
+            label={t("staging.unstageFile")}
+            onClick={() => unstage.mutate([f.path], { onError: fail })}
+          >
+            <ArrowUpFromLine size={13} />
+          </IconButton>
+        )
+      }
+    />
+  );
+
+  const over = draft.summary.length - SUMMARY_SOFT_LIMIT;
+
+  return (
+    <div className="flex h-full flex-col" data-testid="wip-panel">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+        <GitCommitHorizontal size={15} className="text-fg-2" />
+        <span className="flex-1 truncate font-medium">
+          {t("staging.changes", { count: total })}{" "}
+          <span className="text-fg-2">
+            {t("staging.onBranch", { branch: status.branch ?? "HEAD" })}
+          </span>
+        </span>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <SectionHeader
+          title={t("staging.unstaged")}
+          count={status.unstaged.length + status.conflicted.length}
+          action={
+            status.unstaged.length > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => stageAll.mutate(undefined, { onError: fail })}
+              >
+                {t("staging.stageAll")}
+              </Button>
+            )
+          }
+        />
+        <div
+          role="grid"
+          aria-label={t("staging.unstaged")}
+          className="min-h-12 flex-1 overflow-y-auto px-1.5"
+        >
+          {status.conflicted.map((f) => (
+            <FileRow key={`c:${f.path}`} path={f.path} status="conflicted" />
+          ))}
+          {status.unstaged.map((f) => row(f, "unstaged"))}
+          {status.unstaged.length === 0 && status.conflicted.length === 0 && (
+            <p className="px-2 py-1.5 text-fg-3">{t("staging.noUnstaged")}</p>
+          )}
+        </div>
+        <SectionHeader
+          title={t("staging.staged")}
+          count={status.staged.length}
+          action={
+            status.staged.length > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => unstageAll.mutate(undefined, { onError: fail })}
+              >
+                {t("staging.unstageAll")}
+              </Button>
+            )
+          }
+        />
+        <div
+          role="grid"
+          aria-label={t("staging.staged")}
+          className="min-h-12 flex-1 overflow-y-auto px-1.5"
+        >
+          {status.staged.map((f) => row(f, "staged"))}
+          {status.staged.length === 0 && (
+            <p className="px-2 py-1.5 text-fg-3">{t("staging.noStaged")}</p>
+          )}
+        </div>
+      </div>
+      <form
+        className="shrink-0 border-t border-border p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            submit();
+          }
+        }}
+      >
+        <div className="mb-1.5 flex items-baseline justify-between text-[0.846rem] font-semibold uppercase tracking-wide text-fg-2">
+          <label htmlFor="commit-summary">{t("commit.message")}</label>
+          <span className={`tabular-nums normal-case ${over > 0 ? "text-warning" : "text-fg-3"}`}>
+            {over > 0
+              ? t("commit.tooLong", { count: over })
+              : SUMMARY_SOFT_LIMIT - draft.summary.length}
+          </span>
+        </div>
+        <input
+          id="commit-summary"
+          ref={summaryRef}
+          value={draft.summary}
+          onChange={(e) => setDraft(draftKey, { ...draft, summary: e.target.value })}
+          placeholder={t("commit.summary")}
+          className="h-8 w-full rounded-ui bg-bg-2 px-2.5 text-fg-0 outline-none placeholder:text-fg-3 focus:ring-1 focus:ring-focus"
+        />
+        <textarea
+          value={draft.description}
+          onChange={(e) => setDraft(draftKey, { ...draft, description: e.target.value })}
+          placeholder={t("commit.description")}
+          rows={3}
+          className="mt-1.5 w-full resize-none rounded-ui bg-bg-2 px-2.5 py-1.5 text-fg-0 outline-none placeholder:text-fg-3 focus:ring-1 focus:ring-focus"
+        />
+        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-fg-1">
+          {(
+            [
+              ["amend", amend, setAmend],
+              ["skipHooks", skipHooks, setSkipHooks],
+              ["sign", sign, setSign],
+            ] as const
+          ).map(([key, value, set]) => (
+            <label key={key} className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={value}
+                onChange={(e) => set(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              {t(`commit.${key}`)}
+            </label>
+          ))}
+        </div>
+        <Tip label={formatKeys("$mod+Enter")} side="top">
+          <Button
+            type="submit"
+            className="mt-2.5 w-full justify-center"
+            disabled={!canCommit || commit.isPending}
+          >
+            <Check size={14} />
+            {amend
+              ? t("commit.amendSubmit")
+              : t("commit.submit", { branch: status.branch ?? "HEAD" })}
+          </Button>
+        </Tip>
+      </form>
+    </div>
+  );
+}
+
+/** Commit mode: metadata, message and changed files of one commit. */
+export function CommitInfoPanel({
+  path,
+  row,
+  onJump,
+  onClose,
+}: {
+  path: string;
+  row: GraphRow;
+  onJump: (sha: string) => void;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const theme = useUi((s) => s.theme) === "light" ? "light" : "dark";
+  const { data, isLoading } = useCommitDetails(path, row.sha);
+  const color = laneColor(row.color, theme);
+  const fmt = useMemo(
+    () => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }),
+    [i18n.language],
+  );
+  const copy = (text: string) => {
+    void navigator.clipboard?.writeText(text).then(() => toast.success(t("commit.copied")));
+  };
+  const additions = data?.files.reduce((n, f) => n + f.additions, 0) ?? 0;
+  const deletions = data?.files.reduce((n, f) => n + f.deletions, 0) ?? 0;
+
+  return (
+    <div className="flex h-full flex-col" data-testid="commit-panel">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+        <span className="text-fg-2">{t("commit.commit")}</span>
+        <button
+          className="flex items-center gap-1 rounded-[4px] px-1 font-mono text-fg-0 hover:bg-bg-3"
+          onClick={() => copy(row.sha)}
+          title={t("commit.copySha")}
+        >
+          {row.sha.slice(0, 7)} <Copy size={11} className="text-fg-2" />
+        </button>
+        <span className="flex-1" />
+        <IconButton label={t("commit.close")} onClick={onClose}>
+          <X size={14} />
+        </IconButton>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="border-b border-border px-3 py-3">
+          <h2 className="text-[1.077rem] font-semibold leading-snug">{row.summary}</h2>
+          {data && data.message.includes("\n") && (
+            <div className="mt-1 text-fg-1">
+              {renderMarkdown(data.message.split("\n").slice(1).join("\n").trim())}
+            </div>
+          )}
+          <div className="mt-3 flex items-center gap-2.5">
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[0.846rem] font-semibold"
+              style={{ background: `${color}33`, color, boxShadow: `inset 0 0 0 2px ${color}` }}
+            >
+              {initials(row.authorName)}
+            </span>
+            <div className="min-w-0 leading-tight">
+              <div className="truncate font-medium">{row.authorName}</div>
+              <div className="truncate text-fg-2">
+                {t("commit.authored", { date: fmt.format(new Date(row.authorTime * 1000)) })}
+              </div>
+            </div>
+          </div>
+          {data && data.committerTime !== data.authorTime && (
+            <div className="mt-1.5 text-fg-2">
+              {t("commit.committed", {
+                name: data.committerName,
+                date: fmt.format(new Date(data.committerTime * 1000)),
+              })}
+            </div>
+          )}
+          {data && data.parents.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-fg-2">
+              {t("commit.parents", { count: data.parents.length })}
+              {data.parents.map((p) => (
+                <button
+                  key={p}
+                  className="rounded-[4px] bg-bg-3 px-1.5 font-mono text-fg-1 hover:text-accent"
+                  onClick={() => onJump(p)}
+                >
+                  {p.slice(0, 7)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <SectionHeader
+          title={t("commit.files")}
+          count={data?.files.length ?? 0}
+          action={
+            data && (
+              <span className="font-mono normal-case tracking-normal">
+                <span className="text-[var(--file-added)]">+{additions}</span>{" "}
+                <span className="text-[var(--file-deleted)]">−{deletions}</span>
+              </span>
+            )
+          }
+        />
+        <div className="px-1.5 pb-3">
+          {isLoading &&
+            Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
+          {data?.files.map((f) => (
+            <FileRow
+              key={f.path}
+              path={f.path}
+              oldPath={f.oldPath}
+              status={f.status}
+              trailing={
+                <span className="shrink-0 font-mono text-[0.846rem]">
+                  {f.binary ? (
+                    <span className="text-fg-2">{t("commit.binary")}</span>
+                  ) : (
+                    <>
+                      <span className="text-[var(--file-added)]">+{f.additions}</span>{" "}
+                      <span className="text-[var(--file-deleted)]">−{f.deletions}</span>
+                    </>
+                  )}
+                </span>
+              }
+            />
+          ))}
+          {data && data.files.length === 0 && (
+            <p className="px-2 py-1.5 text-fg-3">{t("commit.noFiles")}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Range mode: several selected commits. */
+export function RangePanel({ rows, onClear }: { rows: GraphRow[]; onClear: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full flex-col" data-testid="range-panel">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+        <span className="flex-1 font-medium">{t("commit.range", { count: rows.length })}</span>
+        <IconButton label={t("commit.close")} onClick={onClear}>
+          <X size={14} />
+        </IconButton>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+        {rows.map((r) => (
+          <div key={r.sha} className="flex h-6 items-center gap-2 rounded-[4px] px-2 hover:bg-bg-3">
+            <span className="font-mono text-fg-2">{r.sha.slice(0, 7)}</span>
+            <span className="truncate">{r.summary}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

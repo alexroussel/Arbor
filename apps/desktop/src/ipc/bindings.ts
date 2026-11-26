@@ -66,6 +66,96 @@ async cancelOperation(opId: string) : Promise<boolean> {
  */
 async pickFolder(title: string) : Promise<string | null> {
     return await TAURI_INVOKE("pick_folder", { title });
+},
+/**
+ * Walks and lays out the whole history, caches it, and returns its summary.
+ * Rows are then fetched with [`graph_rows`].
+ */
+async loadGraph(path: string, pinned: string | null) : Promise<Result<GraphMeta, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("load_graph", { path, pinned }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async graphRows(path: string, start: number, count: number) : Promise<Result<GraphRow[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("graph_rows", { path, start, count }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workingStatus(path: string) : Promise<Result<WorkingStatus, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("working_status", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async stagePaths(path: string, paths: string[]) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stage_paths", { path, paths }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async stageAll(path: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stage_all", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async unstagePaths(path: string, paths: string[]) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("unstage_paths", { path, paths }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async unstageAll(path: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("unstage_all", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Discards unstaged changes; returns the restore point refs.
+ */
+async discardPaths(path: string, paths: string[]) : Promise<Result<string[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("discard_paths", { path, paths }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Commits the index; returns the new HEAD sha.
+ */
+async createCommit(path: string, request: CommitRequest) : Promise<Result<string, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_commit", { path, request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async commitDetails(path: string, sha: string) : Promise<Result<CommitDetails, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("commit_details", { path, sha }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -89,16 +179,77 @@ export type CloneRequest = {
  * Frontend-generated id used for progress events and cancellation.
  */
 opId: string; url: string; destination: string; depth: number | null }
+export type CommitDetails = { sha: string; parents: string[]; authorName: string; authorEmail: string; authorTime: number; committerName: string; committerEmail: string; committerTime: number; 
+/**
+ * Full message, trailing whitespace trimmed.
+ */
+message: string; 
+/**
+ * Changes against the first parent (or the empty tree for a root commit).
+ */
+files: CommitFile[] }
+export type CommitFile = { path: string; oldPath: string | null; status: FileStatus; additions: number; deletions: number; binary: boolean }
+export type CommitRequest = { summary: string; description: string | null; amend: boolean; sign: boolean; skipHooks: boolean; 
+/**
+ * `Name <email>` entries appended as `Co-authored-by:` trailers.
+ */
+coAuthors: string[] }
+/**
+ * A line segment in the band between a row and the next one: `(from_lane, to_lane, color)`.
+ */
+export type Edge = [number, number, number]
+export type FileChange = { 
+/**
+ * Path relative to the repository root, `/`-separated.
+ */
+path: string; 
+/**
+ * Previous path for renames and copies.
+ */
+oldPath: string | null; status: FileStatus }
+export type FileStatus = "added" | "modified" | "deleted" | "renamed" | "copied" | "typeChanged" | "untracked" | "conflicted"
 export type GitInfo = { 
 /**
  * `None` when git was not found.
  */
 version: string | null; minimum: string; supported: boolean; program: string }
+export type GraphMeta = { total: number; maxLanes: number; headRow: number | null; headBranch: string | null; refs: GraphRef[]; elapsedMs: number }
+export type GraphRef = { 
+/**
+ * Full name, e.g. `refs/heads/main`.
+ */
+name: string; 
+/**
+ * Display name, e.g. `main`, `origin/main`, `v1.0`, `stash@{0}`.
+ */
+short: string; kind: RefKind; row: number; 
+/**
+ * Checked-out branch (or detached HEAD target for the `HEAD` pseudo-ref).
+ */
+isHead: boolean; 
+/**
+ * Remote name for remote branches.
+ */
+remote: string | null; 
+/**
+ * Stash message for stash entries.
+ */
+message: string | null }
+export type GraphRow = { sha: string; lane: number; color: number; kind: NodeKind; parents: number[]; 
+/**
+ * Segments drawn between this row and the next.
+ */
+edges: Edge[]; summary: string; authorName: string; authorEmail: string; 
+/**
+ * Author time, seconds since the Unix epoch.
+ */
+authorTime: number }
 export type InitRequest = { path: string; initialBranch: string | null; gitignore: string | null; license: string | null }
 /**
  * Error returned to the frontend. `code` is stable and maps to a translated message.
  */
 export type IpcError = { code: string; message: string }
+export type NodeKind = "commit" | "merge" | "stash"
 /**
  * Emitted as `op-event` for every long-running operation.
  */
@@ -109,7 +260,17 @@ export type RecentRepo = { path: string; name: string;
  * Unix time in milliseconds.
  */
 lastOpened: number; pinned: boolean; exists: boolean }
+export type RefKind = "local" | "remote" | "tag" | "stash"
 export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean }
+export type WorkingStatus = { 
+/**
+ * `None` on an unborn branch.
+ */
+head: string | null; 
+/**
+ * `None` when HEAD is detached.
+ */
+branch: string | null; upstream: string | null; ahead: number; behind: number; staged: FileChange[]; unstaged: FileChange[]; conflicted: FileChange[] }
 
 /** tauri-specta globals **/
 

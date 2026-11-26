@@ -2,9 +2,13 @@
 //! TypeScript bindings are generated, never written by hand.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
+use arbor_core::commit::{self as commit_info, CommitDetails};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
+use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
+use arbor_core::status::{self, CommitRequest, WorkingStatus};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, State};
@@ -189,6 +193,9 @@ fn remember(state: &AppState, info: &repo::RepoInfo) -> IpcResult<()> {
 pub async fn open_repository(state: State<'_, AppState>, path: String) -> IpcResult<RepoInfo> {
     let info = repo::discover(&PathBuf::from(path))?;
     remember(&state, &info)?;
+    if let Err(e) = status::prune_backups(&state.git, &info.path) {
+        tracing::warn!(error = %e, "could not prune restore points");
+    }
     Ok(info.into())
 }
 
@@ -320,4 +327,189 @@ fn tokio_oneshot<T>() -> (
     futures_channel::oneshot::Receiver<T>,
 ) {
     futures_channel::oneshot::channel()
+}
+
+fn internal(e: impl std::fmt::Display) -> IpcError {
+    IpcError {
+        code: "internal".into(),
+        message: e.to_string(),
+    }
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphMeta {
+    pub total: u32,
+    pub max_lanes: u16,
+    pub head_row: Option<u32>,
+    pub head_branch: Option<String>,
+    pub refs: Vec<GraphRef>,
+    pub elapsed_ms: u32,
+}
+
+/// Walks and lays out the whole history, caches it, and returns its summary.
+/// Rows are then fetched with [`graph_rows`].
+#[tauri::command]
+#[specta::specta]
+pub async fn load_graph(
+    state: State<'_, AppState>,
+    path: String,
+    pinned: Option<String>,
+) -> IpcResult<GraphMeta> {
+    let key = PathBuf::from(&path);
+    let graph = tauri::async_runtime::spawn_blocking(move || {
+        Graph::load(&PathBuf::from(path), &LayoutOptions { pinned })
+    })
+    .await
+    .map_err(internal)??;
+    let meta = GraphMeta {
+        total: graph.len() as u32,
+        max_lanes: graph.max_lanes,
+        head_row: graph.head_row,
+        head_branch: graph.head_branch.clone(),
+        refs: graph.refs.clone(),
+        elapsed_ms: graph.elapsed_ms as u32,
+    };
+    state
+        .graphs
+        .lock()
+        .expect("graphs poisoned")
+        .insert(key, Arc::new(graph));
+    Ok(meta)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn graph_rows(
+    state: State<'_, AppState>,
+    path: String,
+    start: u32,
+    count: u32,
+) -> IpcResult<Vec<GraphRow>> {
+    let graph = state
+        .graphs
+        .lock()
+        .expect("graphs poisoned")
+        .get(&PathBuf::from(&path))
+        .cloned()
+        .ok_or_else(|| IpcError {
+            code: "graph_not_loaded".into(),
+            message: format!("graph not loaded for {path}"),
+        })?;
+    tauri::async_runtime::spawn_blocking(move || graph.rows(start as usize, count as usize))
+        .await
+        .map_err(internal)?
+        .map_err(Into::into)
+}
+
+/// Runs a blocking read off the async runtime.
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> arbor_core::Result<T> + Send + 'static,
+) -> IpcResult<T> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(internal)?
+        .map_err(Into::into)
+}
+
+/// Runs a blocking write while holding the repository's write lock.
+async fn write<T: Send + 'static>(
+    state: &AppState,
+    path: &str,
+    f: impl FnOnce(&arbor_core::git_exec::Git, &std::path::Path) -> arbor_core::Result<T>
+        + Send
+        + 'static,
+) -> IpcResult<T> {
+    let repo = PathBuf::from(path);
+    let lock = state.write_lock(&repo);
+    let git = state.git.clone();
+    blocking(move || {
+        let _guard = lock.lock().expect("write lock poisoned");
+        f(&git, &repo)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn working_status(state: State<'_, AppState>, path: String) -> IpcResult<WorkingStatus> {
+    let git = state.git.clone();
+    blocking(move || status::status(&git, &PathBuf::from(path))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn stage_paths(
+    state: State<'_, AppState>,
+    path: String,
+    paths: Vec<String>,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        status::stage(git, repo, &paths)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn stage_all(state: State<'_, AppState>, path: String) -> IpcResult<()> {
+    write(&state, &path, status::stage_all).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn unstage_paths(
+    state: State<'_, AppState>,
+    path: String,
+    paths: Vec<String>,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        status::unstage(git, repo, &paths)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn unstage_all(state: State<'_, AppState>, path: String) -> IpcResult<()> {
+    write(&state, &path, status::unstage_all).await
+}
+
+/// Discards unstaged changes; returns the restore point refs.
+#[tauri::command]
+#[specta::specta]
+pub async fn discard_paths(
+    state: State<'_, AppState>,
+    path: String,
+    paths: Vec<String>,
+) -> IpcResult<Vec<String>> {
+    write(&state, &path, move |git, repo| {
+        status::discard(git, repo, &paths)
+    })
+    .await
+}
+
+/// Commits the index; returns the new HEAD sha.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_commit(
+    state: State<'_, AppState>,
+    path: String,
+    request: CommitRequest,
+) -> IpcResult<String> {
+    write(&state, &path, move |git, repo| {
+        status::commit(git, repo, &request)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_details(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+) -> IpcResult<CommitDetails> {
+    let git = state.git.clone();
+    blocking(move || commit_info::details(&git, &PathBuf::from(path), &sha)).await
 }

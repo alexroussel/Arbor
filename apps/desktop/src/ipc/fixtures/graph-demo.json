@@ -1,0 +1,495 @@
+{
+  "headBranch": "main",
+  "headRow": 2,
+  "maxLanes": 3,
+  "refs": [
+    {
+      "isHead": false,
+      "kind": "stash",
+      "message": "On main: WIP on theme switcher",
+      "name": "refs/stash@{0}",
+      "remote": null,
+      "row": 0,
+      "short": "stash@{0}"
+    },
+    {
+      "isHead": false,
+      "kind": "local",
+      "message": null,
+      "name": "refs/heads/experiment/offline",
+      "remote": null,
+      "row": 1,
+      "short": "experiment/offline"
+    },
+    {
+      "isHead": true,
+      "kind": "local",
+      "message": null,
+      "name": "refs/heads/main",
+      "remote": null,
+      "row": 2,
+      "short": "main"
+    },
+    {
+      "isHead": false,
+      "kind": "remote",
+      "message": null,
+      "name": "refs/remotes/origin/main",
+      "remote": "origin",
+      "row": 4,
+      "short": "origin/main"
+    },
+    {
+      "isHead": false,
+      "kind": "local",
+      "message": null,
+      "name": "refs/heads/release/0.3",
+      "remote": null,
+      "row": 6,
+      "short": "release/0.3"
+    },
+    {
+      "isHead": false,
+      "kind": "remote",
+      "message": null,
+      "name": "refs/remotes/origin/release/0.3",
+      "remote": "origin",
+      "row": 6,
+      "short": "origin/release/0.3"
+    },
+    {
+      "isHead": false,
+      "kind": "local",
+      "message": null,
+      "name": "refs/heads/feature/sync",
+      "remote": null,
+      "row": 9,
+      "short": "feature/sync"
+    },
+    {
+      "isHead": false,
+      "kind": "remote",
+      "message": null,
+      "name": "refs/remotes/origin/feature/sync",
+      "remote": "origin",
+      "row": 9,
+      "short": "origin/feature/sync"
+    },
+    {
+      "isHead": false,
+      "kind": "local",
+      "message": null,
+      "name": "refs/heads/feature/tags",
+      "remote": null,
+      "row": 11,
+      "short": "feature/tags"
+    },
+    {
+      "isHead": false,
+      "kind": "remote",
+      "message": null,
+      "name": "refs/remotes/origin/feature/tags",
+      "remote": "origin",
+      "row": 12,
+      "short": "origin/feature/tags"
+    },
+    {
+      "isHead": false,
+      "kind": "tag",
+      "message": null,
+      "name": "refs/tags/v0.2.0",
+      "remote": null,
+      "row": 14,
+      "short": "v0.2.0"
+    },
+    {
+      "isHead": false,
+      "kind": "local",
+      "message": null,
+      "name": "refs/heads/fix/empty-title",
+      "remote": null,
+      "row": 17,
+      "short": "fix/empty-title"
+    },
+    {
+      "isHead": false,
+      "kind": "local",
+      "message": null,
+      "name": "refs/heads/feature/due-dates",
+      "remote": null,
+      "row": 19,
+      "short": "feature/due-dates"
+    },
+    {
+      "isHead": false,
+      "kind": "tag",
+      "message": null,
+      "name": "refs/tags/v0.1.0",
+      "remote": null,
+      "row": 21,
+      "short": "v0.1.0"
+    }
+  ],
+  "rows": [
+    {
+      "authorEmail": "ada@example.invalid",
+      "authorName": "Ada Lovegood",
+      "authorTime": 1700151200,
+      "color": 1,
+      "edges": [[1, 1, 1]],
+      "kind": "stash",
+      "lane": 1,
+      "parents": [2],
+      "sha": "020d7ef35dfe26dff35e6b66856f921eb8b8a8ca",
+      "summary": "On main: WIP on theme switcher"
+    },
+    {
+      "authorEmail": "emil@example.invalid",
+      "authorName": "Emil Strand",
+      "authorTime": 1700144000,
+      "color": 2,
+      "edges": [
+        [1, 0, 1],
+        [2, 2, 2]
+      ],
+      "kind": "commit",
+      "lane": 2,
+      "parents": [3],
+      "sha": "79a73d21cf803a105a3bcfabdce98cdedbbb2c9c",
+      "summary": "Spike: offline queue"
+    },
+    {
+      "authorEmail": "ada@example.invalid",
+      "authorName": "Ada Lovegood",
+      "authorTime": 1700136800,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [2, 0, 2]
+      ],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [3],
+      "sha": "755c6a82de5f90b77d618134821189f6f8d5bcce",
+      "summary": "Undo task deletion"
+    },
+    {
+      "authorEmail": "cyrus@example.invalid",
+      "authorName": "Cyrus Vale",
+      "authorTime": 1700133200,
+      "color": 0,
+      "edges": [[0, 0, 0]],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [4],
+      "sha": "d2868d5b005e06a05a48aa82f740090c19c6a784",
+      "summary": "Polish empty state illustration"
+    },
+    {
+      "authorEmail": "brook@example.invalid",
+      "authorName": "Brook Ito",
+      "authorTime": 1700126000,
+      "color": 0,
+      "edges": [[0, 0, 0]],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [5],
+      "sha": "130c264ecd0ebcd1f7cb7231644ae4d7aee2dc30",
+      "summary": "Migrate storage schema to v2"
+    },
+    {
+      "authorEmail": "dana@example.invalid",
+      "authorName": "Dana Okafor",
+      "authorTime": 1700122400,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [0, 1, 3]
+      ],
+      "kind": "merge",
+      "lane": 0,
+      "parents": [7, 9],
+      "sha": "ef3c046b3ad0d423b0f8f2f27feed98d9876ab8b",
+      "summary": "Merge branch 'feature/sync'"
+    },
+    {
+      "authorEmail": "ada@example.invalid",
+      "authorName": "Ada Lovegood",
+      "authorTime": 1700115200,
+      "color": 4,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 3],
+        [2, 0, 4]
+      ],
+      "kind": "commit",
+      "lane": 2,
+      "parents": [7],
+      "sha": "ff912856ad317fae3a06264b23691ccf25d2b93b",
+      "summary": "Bump version to 0.3.0-rc.1"
+    },
+    {
+      "authorEmail": "emil@example.invalid",
+      "authorName": "Emil Strand",
+      "authorTime": 1700108000,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 3]
+      ],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [8],
+      "sha": "9cad498558af7ef03eed18fb8342d66a17fbc76d",
+      "summary": "Document keyboard shortcuts"
+    },
+    {
+      "authorEmail": "ada@example.invalid",
+      "authorName": "Ada Lovegood",
+      "authorTime": 1700104400,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 3]
+      ],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [14],
+      "sha": "5e5979bbb057d26a358ead683e96f470c711c542",
+      "summary": "Keyboard shortcuts for quick add"
+    },
+    {
+      "authorEmail": "dana@example.invalid",
+      "authorName": "Dana Okafor",
+      "authorTime": 1700093600,
+      "color": 3,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 3]
+      ],
+      "kind": "commit",
+      "lane": 1,
+      "parents": [10],
+      "sha": "2b4e192ffe3b282373b4eb8065a717166db462ef",
+      "summary": "Retry failed uploads"
+    },
+    {
+      "authorEmail": "dana@example.invalid",
+      "authorName": "Dana Okafor",
+      "authorTime": 1700090000,
+      "color": 3,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 3]
+      ],
+      "kind": "commit",
+      "lane": 1,
+      "parents": [14],
+      "sha": "c5a2cdeb4a6c4612cf39b0e4bbf6343acd8b6696",
+      "summary": "Sync engine skeleton"
+    },
+    {
+      "authorEmail": "brook@example.invalid",
+      "authorName": "Brook Ito",
+      "authorTime": 1700082800,
+      "color": 5,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 3],
+        [2, 2, 5]
+      ],
+      "kind": "commit",
+      "lane": 2,
+      "parents": [12],
+      "sha": "65f19b775f6465f0824e22e8b9cea93971ff6eee",
+      "summary": "Color picker for labels"
+    },
+    {
+      "authorEmail": "brook@example.invalid",
+      "authorName": "Brook Ito",
+      "authorTime": 1700075600,
+      "color": 5,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 3],
+        [2, 2, 5]
+      ],
+      "kind": "commit",
+      "lane": 2,
+      "parents": [13],
+      "sha": "5873655caebeeb51554353af4c5dc6a0fa0d061b",
+      "summary": "Filter tasks by label"
+    },
+    {
+      "authorEmail": "brook@example.invalid",
+      "authorName": "Brook Ito",
+      "authorTime": 1700072000,
+      "color": 5,
+      "edges": [
+        [0, 0, 0],
+        [1, 0, 3],
+        [2, 0, 5]
+      ],
+      "kind": "commit",
+      "lane": 2,
+      "parents": [14],
+      "sha": "b3b25b929bd0c31abe266464cbaeb4107994afad",
+      "summary": "Introduce labels"
+    },
+    {
+      "authorEmail": "emil@example.invalid",
+      "authorName": "Emil Strand",
+      "authorTime": 1700057600,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [0, 1, 6]
+      ],
+      "kind": "merge",
+      "lane": 0,
+      "parents": [15, 17],
+      "sha": "e0b74c302a156d6948448a6628ef273491d605b9",
+      "summary": "Merge branch 'fix/empty-title'"
+    },
+    {
+      "authorEmail": "cyrus@example.invalid",
+      "authorName": "Cyrus Vale",
+      "authorTime": 1700054000,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 6]
+      ],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [16],
+      "sha": "de3aafb1ad894c15b8f4e31e55b593128e6f03e0",
+      "summary": "Sort tasks by due date"
+    },
+    {
+      "authorEmail": "cyrus@example.invalid",
+      "authorName": "Cyrus Vale",
+      "authorTime": 1700050400,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [1, 1, 6],
+        [0, 2, 7]
+      ],
+      "kind": "merge",
+      "lane": 0,
+      "parents": [18, 19],
+      "sha": "3309c445391054285a483c5053714d14ca6f8722",
+      "summary": "Merge branch 'feature/due-dates'"
+    },
+    {
+      "authorEmail": "emil@example.invalid",
+      "authorName": "Emil Strand",
+      "authorTime": 1700043200,
+      "color": 6,
+      "edges": [
+        [0, 0, 0],
+        [1, 0, 6],
+        [2, 2, 7]
+      ],
+      "kind": "commit",
+      "lane": 1,
+      "parents": [18],
+      "sha": "a716033a4b0bf8eb4de901c63741c5191616b963",
+      "summary": "Reject tasks with an empty title"
+    },
+    {
+      "authorEmail": "dana@example.invalid",
+      "authorName": "Dana Okafor",
+      "authorTime": 1700036000,
+      "color": 0,
+      "edges": [
+        [0, 0, 0],
+        [2, 2, 7]
+      ],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [21],
+      "sha": "f4c87ab3e0fe564ae48919d37fb1bc55d663efce",
+      "summary": "Fix sidebar overflow on small screens"
+    },
+    {
+      "authorEmail": "cyrus@example.invalid",
+      "authorName": "Cyrus Vale",
+      "authorTime": 1700028800,
+      "color": 7,
+      "edges": [
+        [0, 0, 0],
+        [2, 2, 7]
+      ],
+      "kind": "commit",
+      "lane": 2,
+      "parents": [20],
+      "sha": "000650506a2637105cbafa26b9d820bbd9e0c3a5",
+      "summary": "Show overdue badge"
+    },
+    {
+      "authorEmail": "cyrus@example.invalid",
+      "authorName": "Cyrus Vale",
+      "authorTime": 1700025200,
+      "color": 7,
+      "edges": [
+        [0, 0, 0],
+        [2, 0, 7]
+      ],
+      "kind": "commit",
+      "lane": 2,
+      "parents": [21],
+      "sha": "de7b466a2a243fc5d33c360bf2a74551ce6cf7d2",
+      "summary": "Add due date field"
+    },
+    {
+      "authorEmail": "brook@example.invalid",
+      "authorName": "Brook Ito",
+      "authorTime": 1700014400,
+      "color": 0,
+      "edges": [[0, 0, 0]],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [22],
+      "sha": "72d2f346683df16f80c9971293f890bb50bf467e",
+      "summary": "Persist tasks in local storage"
+    },
+    {
+      "authorEmail": "brook@example.invalid",
+      "authorName": "Brook Ito",
+      "authorTime": 1700010800,
+      "color": 0,
+      "edges": [[0, 0, 0]],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [23],
+      "sha": "cfcfe8ceebc141af3d945f32ab9e4f0c41e59ed2",
+      "summary": "Add task model"
+    },
+    {
+      "authorEmail": "ada@example.invalid",
+      "authorName": "Ada Lovegood",
+      "authorTime": 1700007200,
+      "color": 0,
+      "edges": [[0, 0, 0]],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [24],
+      "sha": "cdf429936f4bf0c222be75f2d41ceaaafc895686",
+      "summary": "Scaffold application shell"
+    },
+    {
+      "authorEmail": "ada@example.invalid",
+      "authorName": "Ada Lovegood",
+      "authorTime": 1700003600,
+      "color": 0,
+      "edges": [],
+      "kind": "commit",
+      "lane": 0,
+      "parents": [],
+      "sha": "724e20c4f2d443e7ad280a0c105a79e2c957f361",
+      "summary": "Initial commit"
+    }
+  ]
+}

@@ -24,6 +24,15 @@ interface UiState {
   theme: Theme;
   zoom: number;
   op: RunningOp | null;
+  graphDensity: "comfortable" | "compact";
+  dimMerges: boolean;
+  leftPanel: { open: boolean; width: number };
+  rightPanel: { open: boolean; width: number };
+  setGraphDensity: (d: "comfortable" | "compact") => void;
+  setDimMerges: (v: boolean) => void;
+  toggleLeftPanel: () => void;
+  toggleRightPanel: () => void;
+  setPanelWidth: (side: "left" | "right", width: number) => void;
   newTab: () => void;
   closeTab: (id: string) => void;
   activateTab: (id: string) => void;
@@ -55,6 +64,22 @@ export const useUi = create<UiState>()(
       theme: "dark",
       zoom: 1,
       op: null,
+      graphDensity: "comfortable",
+      dimMerges: false,
+      leftPanel: { open: true, width: 250 },
+      rightPanel: { open: true, width: 380 },
+      setGraphDensity: (graphDensity) => set({ graphDensity }),
+      setDimMerges: (dimMerges) => set({ dimMerges }),
+      toggleLeftPanel: () =>
+        set((s) => ({ leftPanel: { ...s.leftPanel, open: !s.leftPanel.open } })),
+      toggleRightPanel: () =>
+        set((s) => ({ rightPanel: { ...s.rightPanel, open: !s.rightPanel.open } })),
+      setPanelWidth: (side, width) =>
+        set((s) =>
+          side === "left"
+            ? { leftPanel: { ...s.leftPanel, width } }
+            : { rightPanel: { ...s.rightPanel, width } },
+        ),
       newTab: () => {
         const tab: Tab = { id: newId(), kind: "welcome" };
         set((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }));
@@ -114,7 +139,14 @@ export const useUi = create<UiState>()(
       name: "arbor-ui",
       storage: createJSONStorage(() => localStorage),
       // Tabs are restored from SQLite in phase 1; only appearance is kept here for now.
-      partialize: (s) => ({ theme: s.theme, zoom: s.zoom }),
+      partialize: (s) => ({
+        theme: s.theme,
+        zoom: s.zoom,
+        graphDensity: s.graphDensity,
+        dimMerges: s.dimMerges,
+        leftPanel: s.leftPanel,
+        rightPanel: s.rightPanel,
+      }),
     },
   ),
 );

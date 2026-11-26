@@ -1,8 +1,9 @@
 use std::collections::HashMap;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use arbor_core::git_exec::{CancelToken, Git};
+use arbor_core::graph::Graph;
 use arbor_core::store::Store;
 
 pub struct AppState {
@@ -10,6 +11,10 @@ pub struct AppState {
     pub store: Mutex<Store>,
     /// Running cancellable operations, keyed by the frontend-provided op id.
     pub ops: Mutex<HashMap<String, CancelToken>>,
+    /// Last laid-out graph per repository path; rows are served from it by range.
+    pub graphs: Mutex<HashMap<PathBuf, Arc<Graph>>>,
+    /// One write operation at a time per repository.
+    write_locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
 }
 
 impl AppState {
@@ -19,6 +24,18 @@ impl AppState {
             git: Git::default(),
             store: Mutex::new(store),
             ops: Mutex::new(HashMap::new()),
+            graphs: Mutex::new(HashMap::new()),
+            write_locks: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// Lock serializing write operations on `repo`.
+    pub fn write_lock(&self, repo: &Path) -> Arc<Mutex<()>> {
+        self.write_locks
+            .lock()
+            .expect("write locks poisoned")
+            .entry(repo.to_path_buf())
+            .or_default()
+            .clone()
     }
 }

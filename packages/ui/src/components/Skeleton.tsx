@@ -1,4 +1,6 @@
-export function Skeleton({ className = "" }: { className?: string }) {
+import type { CSSProperties } from "react";
+
+export function Skeleton({ className = "", style }: { className?: string; style?: CSSProperties }) {
   return (
     <div
       aria-hidden
@@ -9,6 +11,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
         backgroundColor: "var(--bg-2)",
         backgroundSize: "200px 100%",
         animation: "arbor-shimmer 1.4s ease-in-out infinite",
+        ...style,
       }}
     />
   );

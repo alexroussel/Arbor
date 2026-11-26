@@ -21,6 +21,16 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::clone_repository,
             commands::cancel_operation,
             commands::pick_folder,
+            commands::load_graph,
+            commands::graph_rows,
+            commands::working_status,
+            commands::stage_paths,
+            commands::stage_all,
+            commands::unstage_paths,
+            commands::unstage_all,
+            commands::discard_paths,
+            commands::create_commit,
+            commands::commit_details,
         ])
         .events(collect_events![OpEvent])
 }

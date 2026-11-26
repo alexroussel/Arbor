@@ -1,5 +1,7 @@
 {
-  "app": { "tagline": "Un client Git visuel" },
+  "app": {
+    "tagline": "Un client Git visuel"
+  },
   "tabs": {
     "newTab": "Nouvel onglet",
     "close": "Fermer l'onglet",
@@ -75,7 +77,11 @@
   "status": {
     "zoom": "Zoom",
     "theme": "Thème",
-    "themes": { "dark": "Sombre", "light": "Clair", "high-contrast": "Contraste élevé" },
+    "themes": {
+      "dark": "Sombre",
+      "light": "Clair",
+      "high-contrast": "Contraste élevé"
+    },
     "mock": "Backend simulé",
     "cancel": "Annuler"
   },
@@ -107,5 +113,98 @@
     "focusSearch": "Rechercher un dépôt",
     "openRepo": "Ouvrir un dépôt",
     "cycleTheme": "Changer de thème"
+  },
+  "graph": {
+    "label": "Graphe des commits",
+    "empty": "Aucun commit pour l'instant. Indexez des fichiers et faites le premier commit.",
+    "wip": "Travail en cours",
+    "wipFiles_one": "{{count}} fichier",
+    "wipFiles_other": "{{count}} fichiers",
+    "checkedOut": "Branche active",
+    "local": "Branche locale",
+    "columns": {
+      "refs": "Branche / Tag",
+      "graph": "Graphe",
+      "message": "Message de commit",
+      "author": "Auteur",
+      "date": "Date",
+      "sha": "SHA"
+    }
+  },
+  "panel": {
+    "label": "Branches et tags",
+    "filter": "Filtrer (origin/ pour un remote)",
+    "local": "Locales",
+    "remote": "Distantes",
+    "tags": "Tags",
+    "stashes": "Remises",
+    "empty": "Aucun",
+    "noMatch": "Aucun résultat"
+  },
+  "toolbar": {
+    "panel": "Panneau",
+    "repository": "Dépôt",
+    "branch": "Branche",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "pull": "Pull",
+    "push": "Push",
+    "branchAction": "Branche",
+    "stash": "Remiser",
+    "pop": "Restaurer",
+    "head": "HEAD",
+    "refresh": "Actualiser",
+    "details": "Détails"
+  },
+  "staging": {
+    "changes_one": "{{count}} fichier modifié",
+    "changes_other": "{{count}} fichiers modifiés",
+    "onBranch": "sur {{branch}}",
+    "unstaged": "Fichiers non indexés",
+    "staged": "Fichiers indexés",
+    "stageAll": "Tout indexer",
+    "unstageAll": "Tout désindexer",
+    "stageFile": "Indexer le fichier (S)",
+    "unstageFile": "Désindexer le fichier (U)",
+    "discardFile": "Abandonner les modifications (point de restauration gardé 7 jours)",
+    "discarded": "Modifications abandonnées. Un point de restauration a été créé.",
+    "noUnstaged": "Aucune modification non indexée",
+    "noStaged": "Rien d'indexé pour l'instant"
+  },
+  "commit": {
+    "message": "Message de commit",
+    "summary": "Résumé",
+    "description": "Description",
+    "tooLong_one": "{{count}} caractère au-delà de 72",
+    "tooLong_other": "{{count}} caractères au-delà de 72",
+    "amend": "Modifier le commit précédent",
+    "skipHooks": "Ignorer les hooks",
+    "sign": "Signer",
+    "submit": "Commiter sur {{branch}}",
+    "amendSubmit": "Modifier le commit précédent",
+    "done": "Commit {{sha}} créé",
+    "commit": "Commit",
+    "copySha": "Copier le SHA",
+    "copied": "Copié dans le presse-papiers",
+    "close": "Fermer",
+    "authored": "écrit le {{date}}",
+    "committed": "commité par {{name}} le {{date}}",
+    "parents_one": "Parent",
+    "parents_other": "Parents",
+    "files": "Fichiers modifiés",
+    "binary": "binaire",
+    "noFiles": "Aucun fichier modifié",
+    "range_one": "{{count}} commit sélectionné",
+    "range_other": "{{count}} commits sélectionnés"
+  },
+  "fileStatus": {
+    "added": "Ajouté",
+    "modified": "Modifié",
+    "deleted": "Supprimé",
+    "renamed": "Renommé",
+    "copied": "Copié",
+    "typeChanged": "Type modifié",
+    "untracked": "Non suivi",
+    "conflicted": "En conflit"
   }
 }

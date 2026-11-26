@@ -1,0 +1,237 @@
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Archive,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Cloud,
+  Folder,
+  GitBranch,
+  Laptop,
+  Search,
+  Tag,
+} from "lucide-react";
+import type { GraphRef } from "../../ipc";
+import { fuzzyMatch } from "../../lib/fuzzy";
+
+type SectionId = "local" | "remote" | "tags" | "stashes";
+
+interface TreeNode {
+  name: string;
+  path: string;
+  children: Map<string, TreeNode>;
+  ref?: GraphRef;
+}
+
+function buildTree(refs: GraphRef[], label: (r: GraphRef) => string): TreeNode {
+  const root: TreeNode = { name: "", path: "", children: new Map() };
+  for (const r of refs) {
+    const parts = label(r).split("/");
+    let node = root;
+    parts.forEach((part, i) => {
+      const path = parts.slice(0, i + 1).join("/");
+      let child = node.children.get(part);
+      if (!child) {
+        child = { name: part, path, children: new Map() };
+        node.children.set(part, child);
+      }
+      node = child;
+    });
+    node.ref = r;
+  }
+  return root;
+}
+
+/** `origin/` or `origin:` restricts the filter to one remote. */
+export function parseRefFilter(query: string): { remote: string | null; text: string } {
+  const m = /^([\w.-]+)[/:](.*)$/.exec(query.trim());
+  if (m?.[1] && m[2] !== undefined) return { remote: m[1], text: m[2] };
+  return { remote: null, text: query.trim() };
+}
+
+interface Props {
+  refs: GraphRef[];
+  onPick: (ref: GraphRef) => void;
+  selectedRow: number | null;
+}
+
+export function LeftPanel({ refs, onPick, selectedRow }: Props) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  const filtered = useMemo(() => {
+    const { remote, text } = parseRefFilter(query);
+    return refs.filter((r) => {
+      if (remote && r.kind === "remote" && r.remote !== remote) return false;
+      if (remote && r.kind !== "remote" && refs.some((x) => x.remote === remote)) return false;
+      if (!text) return true;
+      return (
+        fuzzyMatch(
+          text,
+          r.kind === "remote" && remote ? r.short.slice(remote.length + 1) : r.short,
+        ) !== null
+      );
+    });
+  }, [refs, query]);
+
+  const sections: { id: SectionId; title: string; refs: GraphRef[] }[] = [
+    { id: "local", title: t("panel.local"), refs: filtered.filter((r) => r.kind === "local") },
+    { id: "remote", title: t("panel.remote"), refs: filtered.filter((r) => r.kind === "remote") },
+    { id: "tags", title: t("panel.tags"), refs: filtered.filter((r) => r.kind === "tag") },
+    { id: "stashes", title: t("panel.stashes"), refs: filtered.filter((r) => r.kind === "stash") },
+  ];
+
+  const toggle = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const renderTree = (node: TreeNode, depth: number, section: SectionId): React.ReactNode =>
+    [...node.children.values()]
+      .sort(
+        (a, b) =>
+          Number(b.children.size > 0) - Number(a.children.size > 0) || a.name.localeCompare(b.name),
+      )
+      .map((child) => {
+        const key = `${section}:${child.path}`;
+        if (child.children.size > 0 && !child.ref) {
+          const open = !collapsed.has(key) || query !== "";
+          return (
+            <div key={key}>
+              <button
+                className="flex h-6 w-full items-center gap-1 rounded-[4px] pr-2 text-left text-fg-1 hover:bg-bg-3"
+                style={{ paddingLeft: 8 + depth * 14 }}
+                onClick={() => toggle(key)}
+                aria-expanded={open}
+              >
+                {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                <Folder size={13} className="text-fg-2" />
+                <span className="truncate">{child.name}</span>
+              </button>
+              {open && renderTree(child, depth + 1, section)}
+            </div>
+          );
+        }
+        const r = child.ref;
+        if (!r) return null;
+        const Icon =
+          r.kind === "tag"
+            ? Tag
+            : r.kind === "stash"
+              ? Archive
+              : r.kind === "remote"
+                ? Cloud
+                : r.isHead
+                  ? Check
+                  : GitBranch;
+        return (
+          <button
+            key={key}
+            className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-2 text-left hover:bg-bg-3 ${
+              selectedRow === r.row
+                ? "bg-bg-4 text-fg-0"
+                : r.isHead
+                  ? "text-fg-0 font-medium"
+                  : "text-fg-1"
+            }`}
+            style={{ paddingLeft: 21 + depth * 14 }}
+            onClick={() => onPick(r)}
+            title={r.message ?? r.name}
+          >
+            <Icon size={13} className={r.isHead ? "text-accent" : "text-fg-2"} />
+            <span className="truncate">
+              {r.kind === "stash" ? (r.message ?? child.name) : child.name}
+            </span>
+          </button>
+        );
+      });
+
+  return (
+    <aside className="flex h-full flex-col bg-bg-1" aria-label={t("panel.label")}>
+      <div className="p-2">
+        <label className="flex h-7 items-center gap-1.5 rounded-ui bg-bg-2 px-2 text-fg-2 focus-within:ring-1 focus-within:ring-focus">
+          <Search size={13} />
+          <input
+            id="left-panel-filter"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("panel.filter")}
+            className="min-w-0 flex-1 bg-transparent text-fg-0 outline-none placeholder:text-fg-3"
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+          />
+        </label>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
+        {sections.map((s) => {
+          const open = !collapsed.has(s.id);
+          const remotes = s.id === "remote" ? [...new Set(s.refs.map((r) => r.remote ?? ""))] : [];
+          return (
+            <section key={s.id} className="mb-1">
+              <button
+                className="flex h-7 w-full items-center gap-1 rounded-[4px] px-1.5 text-[0.846rem] font-semibold uppercase tracking-wide text-fg-2 hover:text-fg-0"
+                onClick={() => toggle(s.id)}
+                aria-expanded={open}
+              >
+                {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                {s.id === "local" ? (
+                  <Laptop size={12} />
+                ) : s.id === "remote" ? (
+                  <Cloud size={12} />
+                ) : null}
+                <span className="flex-1 text-left">{s.title}</span>
+                <span className="rounded-full bg-bg-3 px-1.5 font-medium tabular-nums">
+                  {s.refs.length}
+                </span>
+              </button>
+              {open &&
+                (s.id === "remote"
+                  ? remotes.map((remote) => {
+                      const key = `remote-root:${remote}`;
+                      const ropen = !collapsed.has(key) || query !== "";
+                      return (
+                        <div key={key}>
+                          <button
+                            className="flex h-6 w-full items-center gap-1 rounded-[4px] px-2 text-left text-fg-1 hover:bg-bg-3"
+                            onClick={() => toggle(key)}
+                            aria-expanded={ropen}
+                          >
+                            {ropen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                            <Cloud size={13} className="text-fg-2" />
+                            {remote}
+                          </button>
+                          {ropen &&
+                            renderTree(
+                              buildTree(
+                                s.refs.filter((r) => r.remote === remote),
+                                (r) => r.short.slice(remote.length + 1),
+                              ),
+                              1,
+                              s.id,
+                            )}
+                        </div>
+                      );
+                    })
+                  : renderTree(
+                      buildTree(s.refs, (r) =>
+                        r.kind === "stash" ? r.short.replace("/", "∕") : r.short,
+                      ),
+                      0,
+                      s.id,
+                    ))}
+              {open && s.refs.length === 0 && (
+                <p className="px-6 py-1 text-fg-3">
+                  {query ? t("panel.noMatch") : t("panel.empty")}
+                </p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </aside>
+  );
+}

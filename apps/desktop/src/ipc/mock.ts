@@ -5,6 +5,13 @@
  */
 import type { Backend, Commands, OpEventListener, RecentRepo, RepoInfo, Result } from "./types";
 import recentFixture from "./fixtures/recent-repos.json";
+import graphFixture from "./fixtures/graph-demo.json";
+import type { CommitFile, FileChange, GraphRef, GraphRow, WorkingStatus } from "./bindings";
+
+// Demo history generated from the `demo` fixture repo by `examples/dump_graph.rs`.
+// Timestamps are shifted so the newest commit is a few minutes old.
+const demoRows = graphFixture.rows as GraphRow[];
+const demoRefs = graphFixture.refs as GraphRef[];
 
 const ok = <T>(data: T): Result<T, never> => ({ status: "ok", data });
 const err = (code: string, message: string) =>
@@ -46,6 +53,50 @@ export function createMockBackend(options: { latencyMs?: number; gitMissing?: bo
     headBranch: "main",
     isBare: false,
   });
+
+  // Working tree of the demo repository.
+  const wt: { staged: FileChange[]; unstaged: FileChange[] } = {
+    staged: [{ path: "src/theme.ts", oldPath: null, status: "added" }],
+    unstaged: [
+      { path: "src/tasks.ts", oldPath: null, status: "modified" },
+      { path: "src/app.ts", oldPath: null, status: "modified" },
+      { path: "docs/old-usage.md", oldPath: null, status: "deleted" },
+      { path: "notes.txt", oldPath: null, status: "untracked" },
+    ],
+  };
+  const move = (from: FileChange[], to: FileChange[], paths: string[] | null) => {
+    const moving = from.filter((f) => paths === null || paths.includes(f.path));
+    const rest = from.filter((f) => !moving.includes(f));
+    for (const f of moving) {
+      const status = f.status === "untracked" ? "added" : f.status;
+      const target = to.find((x) => x.path === f.path);
+      if (!target)
+        to.push({ ...f, status: to === wt.unstaged && status === "added" ? "untracked" : status });
+    }
+    return rest;
+  };
+  const status = (): WorkingStatus => ({
+    head: demoRows[graphFixture.headRow ?? 0]?.sha ?? null,
+    branch: graphFixture.headBranch,
+    upstream: "origin/main",
+    ahead: 2,
+    behind: 0,
+    staged: [...wt.staged],
+    unstaged: [...wt.unstaged],
+    conflicted: [],
+  });
+  const filesFor = (sha: string): CommitFile[] => {
+    const n = (parseInt(sha.slice(0, 4), 16) % 4) + 1;
+    const names = ["src/app.ts", "src/tasks.ts", "src/storage.ts", "README.md", "docs/usage.md"];
+    return Array.from({ length: n }, (_, i) => ({
+      path: names[(parseInt(sha.slice(4 + i, 6 + i), 16) + i) % names.length] ?? "file.txt",
+      oldPath: null,
+      status: i === 0 ? "modified" : i === 3 ? "added" : "modified",
+      additions: (parseInt(sha.slice(8 + i, 10 + i), 16) % 40) + 1,
+      deletions: parseInt(sha.slice(12 + i, 14 + i), 16) % 12,
+      binary: false,
+    }));
+  };
 
   const commands: Commands = {
     async gitInfo() {
@@ -112,6 +163,85 @@ export function createMockBackend(options: { latencyMs?: number; gitMissing?: bo
     async cancelOperation(opId) {
       cancelled.add(opId);
       return true;
+    },
+    async loadGraph() {
+      await delay(latency);
+      return ok({
+        total: demoRows.length,
+        maxLanes: graphFixture.maxLanes,
+        headRow: graphFixture.headRow,
+        headBranch: graphFixture.headBranch,
+        refs: demoRefs,
+        elapsedMs: 4,
+      });
+    },
+    async graphRows(_path, start, count) {
+      await delay(latency / 4);
+      const newest = demoRows[0]?.authorTime ?? 0;
+      const shift = Math.floor(now / 1000) - 7 * 60 - newest;
+      return ok(
+        demoRows
+          .slice(start, start + count)
+          .map((r) => ({ ...r, authorTime: r.authorTime + shift })),
+      );
+    },
+    async workingStatus() {
+      await delay(latency / 4);
+      return ok(status());
+    },
+    async stagePaths(_path, paths) {
+      wt.unstaged = move(wt.unstaged, wt.staged, paths);
+      return ok(null);
+    },
+    async stageAll() {
+      wt.unstaged = move(wt.unstaged, wt.staged, null);
+      return ok(null);
+    },
+    async unstagePaths(_path, paths) {
+      wt.staged = move(wt.staged, wt.unstaged, paths);
+      return ok(null);
+    },
+    async unstageAll() {
+      wt.staged = move(wt.staged, wt.unstaged, null);
+      return ok(null);
+    },
+    async discardPaths(_path, paths) {
+      wt.unstaged = wt.unstaged.filter((f) => !paths.includes(f.path));
+      return ok([`refs/arbor/backup/discard-${Math.floor(Date.now() / 1000)}`]);
+    },
+    async createCommit(_path, request) {
+      await delay(latency);
+      if (!request.summary.trim()) return err("invalid_input", "commit summary is empty");
+      if (wt.staged.length === 0 && !request.amend)
+        return err("git_failed", "nothing added to commit");
+      wt.staged = [];
+      return ok("f".repeat(40));
+    },
+    async commitDetails(_path, sha) {
+      await delay(latency / 2);
+      const row = demoRows.find((r) => r.sha === sha);
+      if (!row) return err("invalid_input", `unknown revision ${sha}`);
+      const shift = Math.floor(now / 1000) - 7 * 60 - (demoRows[0]?.authorTime ?? 0);
+      return ok({
+        sha,
+        parents: row.parents.map((p) => demoRows[p]?.sha ?? ""),
+        authorName: row.authorName,
+        authorEmail: row.authorEmail,
+        authorTime: row.authorTime + shift,
+        committerName: row.authorName,
+        committerEmail: row.authorEmail,
+        committerTime: row.authorTime + shift,
+        message:
+          row.kind === "merge"
+            ? row.summary
+            : `${row.summary}
+
+This change keeps the **task list** responsive and adds tests.
+
+- Covers the empty state
+- Updates \`docs/usage.md\``,
+        files: row.kind === "merge" ? [] : filesFor(sha),
+      });
     },
     async pickFolder() {
       await delay(latency / 2);

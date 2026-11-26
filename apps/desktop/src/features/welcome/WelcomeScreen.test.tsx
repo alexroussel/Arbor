@@ -47,7 +47,7 @@ describe("welcome screen", () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(await screen.findByText("lumen-api"));
-    expect(await screen.findByText("lumen-api is open")).toBeInTheDocument();
+    expect(await screen.findByTestId("repo-view")).toBeInTheDocument();
     expect(useUi.getState().tabs[0]).toMatchObject({ kind: "repo" });
   });
 

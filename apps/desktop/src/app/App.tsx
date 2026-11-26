@@ -9,7 +9,7 @@ import { Toaster } from "../components/Toaster";
 import { useGlobalCommands } from "./useGlobalCommands";
 import { getBackend } from "../ipc";
 import { WelcomeScreen } from "../features/welcome/WelcomeScreen";
-import { RepoPlaceholder } from "../features/repo/RepoPlaceholder";
+import { RepoView } from "../features/repo/RepoView";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 
 export function useGitInfo() {
@@ -83,7 +83,7 @@ export function App() {
           {git.data && !git.data.supported ? (
             <GitMissingScreen info={git.data} onRetry={() => void git.refetch()} />
           ) : activeTab?.kind === "repo" ? (
-            <RepoPlaceholder key={activeTab.id} repo={activeTab.repo} />
+            <RepoView key={activeTab.id} repo={activeTab.repo} />
           ) : (
             <WelcomeScreen key={activeTab?.id} gitVersion={git.data?.version ?? null} />
           )}
