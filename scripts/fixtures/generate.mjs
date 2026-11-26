@@ -80,6 +80,74 @@ function repo(dir) {
 }
 
 const fixtures = {
+  /** Realistic small project used by the mock backend and README media. */
+  demo(dir) {
+    const origin = `${dir}-origin`;
+    rmSync(origin, { recursive: true, force: true });
+    git(outRoot, ["init", "-q", "--bare", "-b", "main", origin]);
+    const r = repo(dir);
+    r.run("remote", "add", "origin", origin);
+    const file = (path, lines) => r.write(path, lines.join("\n") + "\n");
+    let n = 0;
+    const work = (path, message, who) => {
+      n++;
+      file(path, [`// ${message}`, `export const revision = ${n};`]);
+      r.commit(message, who);
+    };
+    file("README.md", ["# Orchard", "", "A tiny task tracker."]);
+    file("package.json", ['{ "name": "orchard", "version": "0.1.0" }']);
+    r.commit("Initial commit", 0);
+    work("src/app.ts", "Scaffold application shell", 0);
+    work("src/tasks.ts", "Add task model", 1);
+    work("src/storage.ts", "Persist tasks in local storage", 1);
+    r.run("tag", "-a", "v0.1.0", "-m", "First preview");
+
+    r.run("switch", "-q", "-c", "feature/due-dates");
+    work("src/due.ts", "Add due date field", 2);
+    work("src/due.ts", "Show overdue badge", 2);
+    r.run("switch", "-q", "main");
+    work("src/app.ts", "Fix sidebar overflow on small screens", 3);
+    r.run("switch", "-q", "-c", "fix/empty-title");
+    work("src/tasks.ts", "Reject tasks with an empty title", 4);
+    r.run("switch", "-q", "main");
+    r.merge("feature/due-dates", "Merge branch 'feature/due-dates'", 2);
+    work("src/due.ts", "Sort tasks by due date", 2);
+    r.merge("fix/empty-title", "Merge branch 'fix/empty-title'", 4);
+    r.run("tag", "-a", "v0.2.0", "-m", "Due dates");
+    r.run("push", "-q", "origin", "main", "--tags");
+
+    r.run("switch", "-q", "-c", "feature/tags");
+    work("src/labels.ts", "Introduce labels", 1);
+    work("src/labels.ts", "Filter tasks by label", 1);
+    r.run("push", "-q", "-u", "origin", "feature/tags");
+    work("src/labels.ts", "Color picker for labels", 1);
+
+    r.run("switch", "-q", "-c", "feature/sync", "main");
+    work("src/sync.ts", "Sync engine skeleton", 3);
+    work("src/sync.ts", "Retry failed uploads", 3);
+    r.run("push", "-q", "-u", "origin", "feature/sync");
+
+    r.run("switch", "-q", "main");
+    work("src/app.ts", "Keyboard shortcuts for quick add", 0);
+    work("docs/usage.md", "Document keyboard shortcuts", 4);
+    r.run("switch", "-q", "-c", "release/0.3", "main");
+    work("package.json", "Bump version to 0.3.0-rc.1", 0);
+    r.run("switch", "-q", "main");
+    r.merge("feature/sync", "Merge branch 'feature/sync'", 3);
+    work("src/storage.ts", "Migrate storage schema to v2", 1);
+    r.run("push", "-q", "origin", "main", "release/0.3");
+    work("src/app.ts", "Polish empty state illustration", 2);
+    work("src/tasks.ts", "Undo task deletion", 0);
+
+    r.run("switch", "-q", "-c", "experiment/offline", "HEAD~1");
+    work("src/offline.ts", "Spike: offline queue", 4);
+    r.run("switch", "-q", "main");
+
+    file("src/app.ts", ["// work in progress", "export const revision = 99;"]);
+    r.run("stash", "push", "-q", "-m", "WIP on theme switcher");
+    file("src/tasks.ts", ["// editing tasks", "export const revision = 100;"]);
+    file("notes.txt", ["untracked notes"]);
+  },
   linear(dir) {
     const r = repo(dir);
     for (let i = 0; i < 30; i++) {
@@ -324,14 +392,14 @@ for (const name of names) {
       continue;
     }
     rmSync(dir, { recursive: true, force: true });
-    for (const extra of ["-lib", "-a", "-b"]) rmSync(dir + extra, { recursive: true, force: true });
+    for (const extra of ["-lib", "-a", "-b", "-origin"]) rmSync(dir + extra, { recursive: true, force: true });
   }
   const started = Date.now();
   const tmp = `${dir}.tmp`;
   rmSync(tmp, { recursive: true, force: true });
   console.log(`generating ${name}…`);
   // Worktrees and submodules reference sibling folders by absolute path, so build in place.
-  const inPlace = name === "worktrees" || name === "submodules";
+  const inPlace = ["worktrees", "submodules", "demo"].includes(name);
   await fixtures[name](inPlace ? dir : tmp);
   if (!inPlace) renameSync(tmp, dir);
   console.log(`  done in ${((Date.now() - started) / 1000).toFixed(1)} s → ${dir}`);

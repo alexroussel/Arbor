@@ -31,6 +31,7 @@ impl Fixture {
         f.git(&["config", "user.email", "fixture@example.invalid"]);
         f.git(&["config", "commit.gpgsign", "false"]);
         f.git(&["config", "tag.gpgsign", "false"]);
+        f.git(&["config", "core.autocrlf", "false"]);
         f
     }
 

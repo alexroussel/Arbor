@@ -3,10 +3,12 @@
 //! This crate never depends on Tauri. Reads go through `gix`; every write or network
 //! operation goes through [`git_exec`], which drives the system `git` binary.
 
+pub mod commit;
 pub mod error;
 pub mod git_exec;
 pub mod graph;
 pub mod repo;
+pub mod status;
 pub mod store;
 
 pub use error::{Error, Result};

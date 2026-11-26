@@ -22,5 +22,6 @@ specta = ["dep:specta"]
 
 [dev-dependencies]
 dunce = "1.0.5"
+serde_json.workspace = true
 tempfile.workspace = true
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

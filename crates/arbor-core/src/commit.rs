@@ -1,0 +1,165 @@
+//! Commit details: metadata and changed files with line stats.
+
+use std::collections::HashMap;
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::git_exec::Git;
+use crate::status::FileStatus;
+use crate::{Error, Result};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct CommitFile {
+    pub path: String,
+    pub old_path: Option<String>,
+    pub status: FileStatus,
+    pub additions: u32,
+    pub deletions: u32,
+    pub binary: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct CommitDetails {
+    pub sha: String,
+    pub parents: Vec<String>,
+    pub author_name: String,
+    pub author_email: String,
+    pub author_time: i64,
+    pub committer_name: String,
+    pub committer_email: String,
+    pub committer_time: i64,
+    /// Full message, trailing whitespace trimmed.
+    pub message: String,
+    /// Changes against the first parent (or the empty tree for a root commit).
+    pub files: Vec<CommitFile>,
+}
+
+fn validate_rev(rev: &str) -> Result<()> {
+    if rev.is_empty() || rev.starts_with('-') || rev.contains(char::is_whitespace) {
+        return Err(Error::InvalidInput(format!("invalid revision: {rev}")));
+    }
+    Ok(())
+}
+
+pub fn details(git: &Git, repo: &Path, sha: &str) -> Result<CommitDetails> {
+    validate_rev(sha)?;
+    let fmt = "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B";
+    let out = git
+        .command(["show", "-s", fmt, sha, "--"])
+        .cwd(repo)
+        .run()?
+        .stdout;
+    let f: Vec<&str> = out.splitn(9, '\0').collect();
+    if f.len() < 9 {
+        return Err(Error::InvalidInput(format!("unexpected output for {sha}")));
+    }
+    let parents: Vec<String> = f[1].split_whitespace().map(str::to_string).collect();
+    let files = changed_files(git, repo, parents.first().map(String::as_str), f[0])?;
+    Ok(CommitDetails {
+        sha: f[0].to_string(),
+        parents,
+        author_name: f[2].to_string(),
+        author_email: f[3].to_string(),
+        author_time: f[4].trim().parse().unwrap_or(0),
+        committer_name: f[5].to_string(),
+        committer_email: f[6].to_string(),
+        committer_time: f[7].trim().parse().unwrap_or(0),
+        message: f[8].trim_end().to_string(),
+        files,
+    })
+}
+
+/// Files changed between `from` (or the empty tree) and `to`.
+pub fn changed_files(
+    git: &Git,
+    repo: &Path,
+    from: Option<&str>,
+    to: &str,
+) -> Result<Vec<CommitFile>> {
+    validate_rev(to)?;
+    let mut range: Vec<&str> = Vec::new();
+    match from {
+        Some(f) => {
+            validate_rev(f)?;
+            range.push(f);
+            range.push(to);
+        }
+        None => {
+            range.push("--root");
+            range.push(to);
+        }
+    }
+    let run = |mode: &str| -> Result<String> {
+        let mut args = vec!["diff-tree", "-r", "-z", "-M", "--no-commit-id", mode];
+        args.extend(range.iter().copied());
+        Ok(git.command(args).cwd(repo).run()?.stdout)
+    };
+
+    // --name-status -z: "M\0path\0" or "R100\0old\0new\0"
+    let names = run("--name-status")?;
+    let mut files: Vec<CommitFile> = Vec::new();
+    let mut it = names.split('\0').filter(|s| !s.is_empty());
+    while let Some(code) = it.next() {
+        let c = code.as_bytes()[0];
+        let (old_path, path) = if c == b'R' || c == b'C' {
+            let old = it.next().unwrap_or_default();
+            (
+                Some(old.to_string()),
+                it.next().unwrap_or_default().to_string(),
+            )
+        } else {
+            (None, it.next().unwrap_or_default().to_string())
+        };
+        let status = match c {
+            b'A' => FileStatus::Added,
+            b'D' => FileStatus::Deleted,
+            b'R' => FileStatus::Renamed,
+            b'C' => FileStatus::Copied,
+            b'T' => FileStatus::TypeChanged,
+            b'U' => FileStatus::Conflicted,
+            _ => FileStatus::Modified,
+        };
+        files.push(CommitFile {
+            path,
+            old_path,
+            status,
+            additions: 0,
+            deletions: 0,
+            binary: false,
+        });
+    }
+
+    // --numstat -z: "a\td\tpath\0" or "a\td\t\0old\0new\0"; binary files show "-\t-".
+    let stats = run("--numstat")?;
+    let mut by_path: HashMap<String, (u32, u32, bool)> = HashMap::new();
+    let mut it = stats.split('\0');
+    while let Some(entry) = it.next() {
+        if entry.is_empty() {
+            continue;
+        }
+        let mut parts = entry.splitn(3, '\t');
+        let (a, d, p) = (parts.next(), parts.next(), parts.next().unwrap_or(""));
+        let path = if p.is_empty() {
+            let _old = it.next();
+            it.next().unwrap_or_default().to_string()
+        } else {
+            p.to_string()
+        };
+        let binary = a == Some("-");
+        let parse = |s: Option<&str>| s.and_then(|s| s.parse().ok()).unwrap_or(0);
+        by_path.insert(path, (parse(a), parse(d), binary));
+    }
+    for f in &mut files {
+        if let Some(&(a, d, b)) = by_path.get(&f.path) {
+            f.additions = a;
+            f.deletions = d;
+            f.binary = b;
+        }
+    }
+    Ok(files)
+}

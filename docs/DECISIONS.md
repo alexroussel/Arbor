@@ -58,3 +58,34 @@ Short ADRs. Format: context → decision → consequences.
   `<6.1`.
 - **Decision**: pin `typescript@~6.0`; revisit when `typescript-eslint` supports 7.
 - **Consequences**: identical type-checking semantics; slower `tsc` than TS 7.
+
+## ADR-008 — Status and diffs read through the git CLI
+
+- **Context**: the rule is "reads through gix". gix is fast for history and refs, but its
+  status and tree-diff APIs do not yet match git on rename detection, submodules, sparse
+  checkouts and `.gitattributes` filters, and their API is still moving.
+- **Decision**: history, refs and the commit graph use gix. Working-tree status
+  (`status --porcelain=v2 -z`) and diffs (`diff-tree`, `diff`) go through `git_exec`,
+  which is the reference implementation.
+- **Consequences**: identical results to the command line; one process spawn per status
+  or diff (a few ms). Revisit once gix status covers renames.
+
+## ADR-009 — IPC types derived in `arbor-core` behind a `specta` feature
+
+- **Context**: graph, status and commit types are large; mirroring each one in the Tauri
+  crate doubles the code and risks drift.
+- **Decision**: `arbor-core` derives `specta::Type` under an optional `specta` feature,
+  enabled only by `arbor-tauri`. The core crate still has no Tauri dependency.
+- **Consequences**: core structs are the IPC contract; renaming a field is a breaking
+  change caught by the bindings diff in CI.
+
+## ADR-010 — Discard keeps restore points outside the stash list
+
+- **Context**: discarding must be recoverable for 7 days, without cluttering the user's
+  stashes.
+- **Decision**: discard runs `git stash push` (with `--keep-index` for tracked files and
+  `--include-untracked` for untracked ones, in two steps because git rejects the
+  combination with an untracked pathspec), moves the result to
+  `refs/arbor/backup/discard[-untracked]-<unix time>`, then drops it from the stash list.
+  Restore points older than 7 days are pruned when a repository is opened.
+- **Consequences**: backups are ordinary refs (kept by `gc`) and invisible in the graph.
