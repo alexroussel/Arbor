@@ -1,0 +1,256 @@
+//! Undo / redo of every journaled operation.
+
+mod common;
+
+use arbor_core::branch::{self, CheckoutKind};
+use arbor_core::diff::{self, LineRef, PartialOp};
+use arbor_core::journal::{self, Entry, Head, Journal};
+use arbor_core::status::{self, CommitRequest};
+use common::{git, Fixture};
+
+fn repo() -> Fixture {
+    let f = Fixture::new();
+    f.commit("a.txt", "a\n", "A");
+    f
+}
+
+fn commit(f: &Fixture, summary: &str, amend: bool) -> Entry {
+    let g = git();
+    let before = journal::head_sha(&g, f.path());
+    let after = status::commit(
+        &g,
+        f.path(),
+        &CommitRequest {
+            summary: summary.into(),
+            amend,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    Entry::Commit {
+        summary: summary.into(),
+        amend,
+        before,
+        after,
+    }
+}
+
+#[test]
+fn undo_and_redo_a_commit_keeps_changes_staged() {
+    let f = repo();
+    let g = git();
+    let base = f.head();
+    f.write("a.txt", "changed\n");
+    status::stage_all(&g, f.path()).unwrap();
+    let mut j = Journal::default();
+    j.record(commit(&f, "Change a", false));
+    let new = f.head();
+    assert_eq!(j.state().undo.unwrap().kind, "commit");
+
+    let undone = j.undo(&g, f.path()).unwrap();
+    assert_eq!(undone.detail, "Change a");
+    assert_eq!(f.head(), base);
+    let st = status::status(&g, f.path()).unwrap();
+    assert_eq!(st.staged.len(), 1, "committed changes are staged again");
+    assert_eq!(j.state().redo.unwrap().kind, "commit");
+
+    j.redo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), new);
+    assert!(j.state().redo.is_none());
+}
+
+#[test]
+fn undo_an_amend_restores_the_previous_commit() {
+    let f = repo();
+    let g = git();
+    let original = f.head();
+    let mut j = Journal::default();
+    j.record(commit(&f, "A, reworded", true));
+    assert_ne!(f.head(), original);
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), original);
+    assert_eq!(f.git(&["log", "-1", "--format=%s"]).trim(), "A");
+}
+
+#[test]
+fn undo_the_first_commit_returns_to_an_unborn_branch() {
+    let f = Fixture::new();
+    let g = git();
+    f.write("first.txt", "1\n");
+    status::stage_all(&g, f.path()).unwrap();
+    let mut j = Journal::default();
+    j.record(commit(&f, "First", false));
+    j.undo(&g, f.path()).unwrap();
+    assert!(journal::head_sha(&g, f.path()).is_none());
+    assert_eq!(status::status(&g, f.path()).unwrap().staged.len(), 1);
+    j.redo(&g, f.path()).unwrap();
+    assert!(journal::head_sha(&g, f.path()).is_some());
+}
+
+#[test]
+fn undo_refuses_when_the_repository_moved_on() {
+    let f = repo();
+    let g = git();
+    f.write("a.txt", "x\n");
+    status::stage_all(&g, f.path()).unwrap();
+    let mut j = Journal::default();
+    j.record(commit(&f, "Mine", false));
+    f.commit("b.txt", "b\n", "Made outside Arbor");
+    let head = f.head();
+    let err = j.undo(&g, f.path()).unwrap_err();
+    assert_eq!(err.code(), "invalid_input");
+    assert_eq!(f.head(), head, "nothing touched");
+    assert!(j.state().undo.is_some(), "entry kept");
+}
+
+#[test]
+fn undo_checkout_and_branch_operations() {
+    let f = repo();
+    let g = git();
+    let mut j = Journal::default();
+    let sha = f.head();
+
+    branch::create_branch(&g, f.path(), "topic", None, false).unwrap();
+    j.record(Entry::BranchCreated {
+        name: "topic".into(),
+        sha: sha.clone(),
+    });
+    let from = journal::current_head(&g, f.path()).unwrap();
+    branch::checkout(&g, f.path(), "topic", CheckoutKind::Local, false).unwrap();
+    j.record(Entry::Checkout {
+        from,
+        to: Head::Branch("topic".into()),
+    });
+
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.git(&["branch", "--show-current"]).trim(), "main");
+    j.undo(&g, f.path()).unwrap();
+    assert!(f.git(&["branch", "--list", "topic"]).trim().is_empty());
+    j.redo(&g, f.path()).unwrap();
+    j.redo(&g, f.path()).unwrap();
+    assert_eq!(f.git(&["branch", "--show-current"]).trim(), "topic");
+
+    branch::checkout(&g, f.path(), "main", CheckoutKind::Local, false).unwrap();
+    branch::rename_branch(&g, f.path(), "topic", "renamed").unwrap();
+    j.record(Entry::BranchRenamed {
+        from: "topic".into(),
+        to: "renamed".into(),
+    });
+    j.undo(&g, f.path()).unwrap();
+    assert!(!f.git(&["branch", "--list", "topic"]).trim().is_empty());
+
+    branch::delete_branch(&g, f.path(), "topic", true).unwrap();
+    j.record(Entry::BranchDeleted {
+        name: "topic".into(),
+        sha: sha.clone(),
+    });
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.git(&["rev-parse", "topic"]).trim(), sha);
+}
+
+#[test]
+fn undo_tags_and_stashes() {
+    let f = repo();
+    let g = git();
+    let sha = f.head();
+    let mut j = Journal::default();
+    branch::create_tag(&g, f.path(), "v1", "HEAD", None).unwrap();
+    j.record(Entry::TagCreated {
+        name: "v1".into(),
+        sha: sha.clone(),
+    });
+    j.undo(&g, f.path()).unwrap();
+    assert!(f.git(&["tag"]).trim().is_empty());
+    j.redo(&g, f.path()).unwrap();
+    assert_eq!(f.git(&["tag"]).trim(), "v1");
+
+    f.write("a.txt", "wip\n");
+    branch::stash_push(&g, f.path(), Some("wip"), true).unwrap();
+    let stash = journal::ref_sha(&g, f.path(), "refs/stash").unwrap();
+    j.record(Entry::StashCreated { sha: stash.clone() });
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.read("a.txt"), "wip\n", "stash popped back");
+
+    branch::stash_push(&g, f.path(), Some("again"), true).unwrap();
+    let stash = journal::ref_sha(&g, f.path(), "refs/stash").unwrap();
+    let message = f.git(&["log", "-1", "--format=%gs", "-g", "refs/stash"]);
+    branch::stash_drop(&g, f.path(), 0).unwrap();
+    j.record(Entry::StashDropped {
+        sha: stash.clone(),
+        message: message.trim().into(),
+    });
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(journal::ref_sha(&g, f.path(), "refs/stash").unwrap(), stash);
+    j.redo(&g, f.path()).unwrap();
+    assert!(journal::ref_sha(&g, f.path(), "refs/stash").is_none());
+}
+
+#[test]
+fn undo_discards_restores_work() {
+    let f = repo();
+    let g = git();
+    let mut j = Journal::default();
+    f.write("a.txt", "precious\n");
+    f.write("new.txt", "untracked\n");
+    let paths = vec!["a.txt".to_string(), "new.txt".to_string()];
+    let backups = status::discard(&g, f.path(), &paths).unwrap();
+    j.record(Entry::Discarded { paths, backups });
+    assert_eq!(f.read("a.txt"), "a\n");
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.read("a.txt"), "precious\n");
+    assert_eq!(f.read("new.txt"), "untracked\n");
+    assert!(j.state().redo.is_none(), "discard is not redoable");
+
+    f.commit("a.txt", "one\ntwo\n", "Two lines");
+    f.write("a.txt", "ONE\ntwo\n");
+    let picked = [
+        LineRef { old: true, line: 1 },
+        LineRef {
+            old: false,
+            line: 1,
+        },
+    ];
+    let backup = diff::apply_lines(&g, f.path(), "a.txt", &picked, PartialOp::Discard)
+        .unwrap()
+        .expect("restore point");
+    j.record(Entry::LinesDiscarded {
+        path: "a.txt".into(),
+        backup,
+    });
+    assert_eq!(f.read("a.txt"), "one\ntwo\n");
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.read("a.txt"), "ONE\ntwo\n");
+}
+
+#[test]
+fn undo_a_branch_move() {
+    let f = repo();
+    let g = git();
+    let before = f.head();
+    let after = f.commit("b.txt", "b\n", "B");
+    let mut j = Journal::default();
+    j.record(Entry::BranchMoved {
+        label: "pull".into(),
+        branch: "main".into(),
+        before: before.clone(),
+        after: after.clone(),
+    });
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), before);
+    assert!(!f.path().join("b.txt").exists());
+    j.redo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), after);
+}
+
+#[test]
+fn recording_clears_redo_and_caps_history() {
+    let mut j = Journal::default();
+    for i in 0..(journal::MAX_ENTRIES + 5) {
+        j.record(Entry::BranchCreated {
+            name: format!("b{i}"),
+            sha: "0".repeat(40),
+        });
+    }
+    let last = j.state().undo.unwrap();
+    assert_eq!(last.detail, format!("b{}", journal::MAX_ENTRIES + 4));
+}

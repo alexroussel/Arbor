@@ -364,14 +364,15 @@ fn now_secs() -> u64 {
 }
 
 /// Stages, unstages or discards the selected lines of one file.
-/// Discard saves the previous file content under `refs/arbor/backup/discard-lines-<time>`.
+/// Discard saves the previous file content under `refs/arbor/backup/discard-lines-<time>`
+/// and returns that ref.
 pub fn apply_lines(
     git: &Git,
     repo: &Path,
     path: &str,
     selected: &[LineRef],
     op: PartialOp,
-) -> Result<()> {
+) -> Result<Option<String>> {
     validate_path(path)?;
     let target = match op {
         PartialOp::Stage | PartialOp::Discard => DiffTarget::Unstaged,
@@ -393,6 +394,7 @@ pub fn apply_lines(
     let patch = build_partial_patch(path, true, &diff.hunks, selected, op)
         .ok_or_else(|| Error::InvalidInput("no changed line selected".into()))?;
 
+    let mut backup = None;
     if op == PartialOp::Discard {
         let blob = git
             .command(["hash-object", "-w", "--", path])
@@ -403,6 +405,7 @@ pub fn apply_lines(
         git.command(["update-ref", &name, blob.trim()])
             .cwd(repo)
             .run()?;
+        backup = Some(name);
     }
 
     let git_dir = git
@@ -424,7 +427,7 @@ pub fn apply_lines(
     let result = git.command(args).cwd(repo).run();
     let _ = std::fs::remove_file(&patch_file);
     result?;
-    Ok(())
+    Ok(backup)
 }
 
 /// Overwrites a working-tree file from the built-in editor. `path` must stay inside `repo`.

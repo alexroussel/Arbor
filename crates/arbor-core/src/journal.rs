@@ -1,0 +1,390 @@
+//! Undo / redo journal.
+//!
+//! Every undoable operation records an [`Entry`] holding exactly what is needed to invert
+//! it (ref values before and after, restore points). Undo and redo first check that the
+//! repository is still in the state the entry expects, so a change made outside Arbor is
+//! never silently overwritten.
+
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::git_exec::Git;
+use crate::{Error, Result};
+
+/// Where HEAD points.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Head {
+    Branch(String),
+    Detached(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Entry {
+    /// A new commit (or an amend) on `branch`: HEAD moved from `before` to `after`.
+    Commit {
+        summary: String,
+        amend: bool,
+        before: Option<String>,
+        after: String,
+    },
+    /// The current branch moved from `before` to `after` (pull, fast-forward…).
+    BranchMoved {
+        label: String,
+        branch: String,
+        before: String,
+        after: String,
+    },
+    Checkout {
+        from: Head,
+        to: Head,
+    },
+    BranchCreated {
+        name: String,
+        sha: String,
+    },
+    BranchDeleted {
+        name: String,
+        sha: String,
+    },
+    BranchRenamed {
+        from: String,
+        to: String,
+    },
+    TagCreated {
+        name: String,
+        sha: String,
+    },
+    TagDeleted {
+        name: String,
+        sha: String,
+    },
+    /// Working-tree changes discarded into restore points (`refs/arbor/backup/discard-*`).
+    Discarded {
+        paths: Vec<String>,
+        backups: Vec<String>,
+    },
+    /// Some lines of `path` discarded; `backup` holds the previous file content (a blob).
+    LinesDiscarded {
+        path: String,
+        backup: String,
+    },
+    StashCreated {
+        sha: String,
+    },
+    StashDropped {
+        sha: String,
+        message: String,
+    },
+}
+
+/// What the UI shows for an entry: a stable kind (translated by the frontend) and a detail.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct EntrySummary {
+    pub kind: String,
+    pub detail: String,
+}
+
+impl Entry {
+    pub fn summary(&self) -> EntrySummary {
+        let (kind, detail) = match self {
+            Entry::Commit { summary, amend, .. } => {
+                (if *amend { "amend" } else { "commit" }, summary.clone())
+            }
+            Entry::BranchMoved { label, branch, .. } => {
+                ("branchMoved", format!("{label} {branch}"))
+            }
+            Entry::Checkout { to, .. } => (
+                "checkout",
+                match to {
+                    Head::Branch(b) => b.clone(),
+                    Head::Detached(s) => s.chars().take(7).collect(),
+                },
+            ),
+            Entry::BranchCreated { name, .. } => ("branchCreated", name.clone()),
+            Entry::BranchDeleted { name, .. } => ("branchDeleted", name.clone()),
+            Entry::BranchRenamed { from, to } => ("branchRenamed", format!("{from} → {to}")),
+            Entry::TagCreated { name, .. } => ("tagCreated", name.clone()),
+            Entry::TagDeleted { name, .. } => ("tagDeleted", name.clone()),
+            Entry::Discarded { paths, .. } => ("discard", paths.join(", ")),
+            Entry::LinesDiscarded { path, .. } => ("discardLines", path.clone()),
+            Entry::StashCreated { .. } => ("stashCreated", String::new()),
+            Entry::StashDropped { message, .. } => ("stashDropped", message.clone()),
+        };
+        EntrySummary {
+            kind: kind.into(),
+            detail,
+        }
+    }
+
+    /// Discards cannot be redone (the restore point is consumed by the undo).
+    pub fn redoable(&self) -> bool {
+        !matches!(
+            self,
+            Entry::Discarded { .. } | Entry::LinesDiscarded { .. } | Entry::StashCreated { .. }
+        )
+    }
+}
+
+fn run(git: &Git, repo: &Path, args: &[&str]) -> Result<String> {
+    Ok(git.command(args).cwd(repo).run()?.stdout.trim().to_string())
+}
+
+fn try_run(git: &Git, repo: &Path, args: &[&str]) -> Option<String> {
+    git.command(args)
+        .cwd(repo)
+        .run()
+        .ok()
+        .map(|o| o.stdout.trim().to_string())
+}
+
+/// Current HEAD sha (`None` on an unborn branch).
+pub fn head_sha(git: &Git, repo: &Path) -> Option<String> {
+    try_run(git, repo, &["rev-parse", "-q", "--verify", "HEAD"])
+}
+
+pub fn current_head(git: &Git, repo: &Path) -> Result<Head> {
+    match try_run(git, repo, &["symbolic-ref", "-q", "--short", "HEAD"]) {
+        Some(b) if !b.is_empty() => Ok(Head::Branch(b)),
+        _ => Ok(Head::Detached(run(git, repo, &["rev-parse", "HEAD"])?)),
+    }
+}
+
+pub fn ref_sha(git: &Git, repo: &Path, full_name: &str) -> Option<String> {
+    try_run(git, repo, &["rev-parse", "-q", "--verify", full_name])
+}
+
+fn changed() -> Error {
+    Error::InvalidInput("the repository changed since this operation; nothing was undone".into())
+}
+
+fn expect(actual: Option<String>, expected: &str) -> Result<()> {
+    if actual.as_deref() == Some(expected) {
+        Ok(())
+    } else {
+        Err(changed())
+    }
+}
+
+fn switch(git: &Git, repo: &Path, head: &Head) -> Result<()> {
+    match head {
+        Head::Branch(b) => run(git, repo, &["switch", "-q", b])?,
+        Head::Detached(s) => run(git, repo, &["switch", "-q", "--detach", s])?,
+    };
+    Ok(())
+}
+
+/// Reverts `entry`.
+pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
+    match entry {
+        Entry::Commit { before, after, .. } => {
+            expect(head_sha(git, repo), after)?;
+            match before {
+                // Keep the committed changes staged, like `git reset --soft HEAD~1`.
+                Some(b) => run(git, repo, &["reset", "-q", "--soft", b])?,
+                None => {
+                    let branch = run(git, repo, &["symbolic-ref", "HEAD"])?;
+                    run(git, repo, &["update-ref", "-d", &branch])?
+                }
+            };
+        }
+        Entry::BranchMoved {
+            branch,
+            before,
+            after,
+            ..
+        } => {
+            expect(head_sha(git, repo), after)?;
+            if current_head(git, repo)? != Head::Branch(branch.clone()) {
+                return Err(changed());
+            }
+            // --keep refuses to clobber local changes touching the same files.
+            run(git, repo, &["reset", "-q", "--keep", before])?;
+        }
+        Entry::Checkout { from, to } => {
+            if current_head(git, repo)? != *to {
+                return Err(changed());
+            }
+            switch(git, repo, from)?;
+        }
+        Entry::BranchCreated { name, sha } => {
+            expect(ref_sha(git, repo, &format!("refs/heads/{name}")), sha)?;
+            run(git, repo, &["branch", "-D", name])?;
+        }
+        Entry::BranchDeleted { name, sha } => {
+            run(git, repo, &["branch", name, sha])?;
+        }
+        Entry::BranchRenamed { from, to } => {
+            run(git, repo, &["branch", "-m", to, from])?;
+        }
+        Entry::TagCreated { name, sha } => {
+            expect(ref_sha(git, repo, &format!("refs/tags/{name}")), sha)?;
+            run(git, repo, &["tag", "-d", name])?;
+        }
+        Entry::TagDeleted { name, sha } => {
+            run(
+                git,
+                repo,
+                &["update-ref", &format!("refs/tags/{name}"), sha],
+            )?;
+        }
+        Entry::Discarded { backups, .. } => {
+            for b in backups {
+                // Restore points are stash commits: apply them back onto the working tree.
+                run(git, repo, &["stash", "apply", "-q", b])?;
+            }
+        }
+        Entry::LinesDiscarded { path, backup } => {
+            let content = git
+                .command(["cat-file", "blob", backup])
+                .cwd(repo)
+                .run()?
+                .stdout;
+            std::fs::write(repo.join(path), content)?;
+        }
+        Entry::StashCreated { sha } => {
+            expect(ref_sha(git, repo, "refs/stash"), sha)?;
+            run(git, repo, &["stash", "pop", "-q"])?;
+        }
+        Entry::StashDropped { sha, message } => {
+            run(git, repo, &["stash", "store", "-m", message, sha])?;
+        }
+    }
+    Ok(())
+}
+
+/// Re-applies `entry` after an undo.
+pub fn redo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
+    match entry {
+        Entry::Commit { before, after, .. } => {
+            if head_sha(git, repo) != *before {
+                return Err(changed());
+            }
+            match before {
+                Some(_) => run(git, repo, &["reset", "-q", "--soft", after])?,
+                None => {
+                    let branch = run(git, repo, &["symbolic-ref", "HEAD"])?;
+                    run(git, repo, &["update-ref", &branch, after])?
+                }
+            };
+        }
+        Entry::BranchMoved {
+            branch,
+            before,
+            after,
+            ..
+        } => {
+            expect(head_sha(git, repo), before)?;
+            if current_head(git, repo)? != Head::Branch(branch.clone()) {
+                return Err(changed());
+            }
+            run(git, repo, &["reset", "-q", "--keep", after])?;
+        }
+        Entry::Checkout { from, to } => {
+            if current_head(git, repo)? != *from {
+                return Err(changed());
+            }
+            switch(git, repo, to)?;
+        }
+        Entry::BranchCreated { name, sha } => {
+            run(git, repo, &["branch", name, sha])?;
+        }
+        Entry::BranchDeleted { name, sha } => {
+            expect(ref_sha(git, repo, &format!("refs/heads/{name}")), sha)?;
+            run(git, repo, &["branch", "-D", name])?;
+        }
+        Entry::BranchRenamed { from, to } => {
+            run(git, repo, &["branch", "-m", from, to])?;
+        }
+        Entry::TagCreated { name, sha } => {
+            run(
+                git,
+                repo,
+                &["update-ref", &format!("refs/tags/{name}"), sha],
+            )?;
+        }
+        Entry::TagDeleted { name, sha } => {
+            expect(ref_sha(git, repo, &format!("refs/tags/{name}")), sha)?;
+            run(git, repo, &["tag", "-d", name])?;
+        }
+        Entry::StashDropped { sha, .. } => {
+            expect(ref_sha(git, repo, "refs/stash"), sha)?;
+            run(git, repo, &["stash", "drop", "-q"])?;
+        }
+        Entry::Discarded { .. } | Entry::LinesDiscarded { .. } | Entry::StashCreated { .. } => {
+            return Err(Error::InvalidInput(
+                "this operation cannot be redone".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Undo and redo stacks of one repository.
+#[derive(Debug, Default)]
+pub struct Journal {
+    undo: Vec<Entry>,
+    redo: Vec<Entry>,
+}
+
+/// Oldest entries are forgotten beyond this.
+pub const MAX_ENTRIES: usize = 100;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct JournalState {
+    pub undo: Option<EntrySummary>,
+    pub redo: Option<EntrySummary>,
+}
+
+impl Journal {
+    /// Records a new operation; clears the redo stack.
+    pub fn record(&mut self, entry: Entry) {
+        self.undo.push(entry);
+        if self.undo.len() > MAX_ENTRIES {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+    }
+
+    pub fn state(&self) -> JournalState {
+        JournalState {
+            undo: self.undo.last().map(Entry::summary),
+            redo: self.redo.last().map(Entry::summary),
+        }
+    }
+
+    /// Undoes the last operation. On failure the entry stays on the stack.
+    pub fn undo(&mut self, git: &Git, repo: &Path) -> Result<EntrySummary> {
+        let entry = self
+            .undo
+            .last()
+            .cloned()
+            .ok_or_else(|| Error::InvalidInput("nothing to undo".into()))?;
+        undo(git, repo, &entry)?;
+        self.undo.pop();
+        let summary = entry.summary();
+        if entry.redoable() {
+            self.redo.push(entry);
+        } else {
+            self.redo.clear();
+        }
+        Ok(summary)
+    }
+
+    pub fn redo(&mut self, git: &Git, repo: &Path) -> Result<EntrySummary> {
+        let entry = self
+            .redo
+            .last()
+            .cloned()
+            .ok_or_else(|| Error::InvalidInput("nothing to redo".into()))?;
+        redo(git, repo, &entry)?;
+        self.redo.pop();
+        let summary = entry.summary();
+        self.undo.push(entry);
+        Ok(summary)
+    }
+}

@@ -9,6 +9,7 @@ pub mod diff;
 pub mod error;
 pub mod git_exec;
 pub mod graph;
+pub mod journal;
 pub mod remote;
 pub mod repo;
 pub mod status;
