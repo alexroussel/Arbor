@@ -104,6 +104,16 @@ fn notifies_edits_and_commits_but_not_ignored_files() {
         "ignored file notified"
     );
 
+    // Reads (inotify reports opens and closes) must not trigger a refresh loop.
+    let _ = std::fs::read(f.path().join("a.txt")).unwrap();
+    f.git(&["log", "--oneline"]);
+    f.git(&["rev-parse", "HEAD"]);
+    assert_eq!(
+        next(&rx, Duration::from_millis(1200)),
+        None,
+        "reads notified"
+    );
+
     f.write("a.txt", "changed\n");
     let edit = next(&rx, Duration::from_secs(5)).expect("no notification for an edit");
     assert!(edit.worktree);

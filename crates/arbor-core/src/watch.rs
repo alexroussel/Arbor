@@ -4,8 +4,9 @@
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
-use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
-use notify_debouncer_mini::{new_debouncer, DebounceEventResult, Debouncer};
+use std::sync::mpsc;
+
+use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 
 use crate::git_exec::Git;
@@ -119,12 +120,19 @@ pub fn without_ignored(git: &Git, workdir: &Path, paths: Vec<PathBuf>) -> Result
 
 /// Watches a repository until dropped.
 pub struct RepoWatcher {
-    _debouncer: Debouncer<RecommendedWatcher>,
+    // Dropping the watcher closes the channel, which ends the debounce thread.
+    _watcher: RecommendedWatcher,
+}
+
+fn io(e: notify::Error) -> Error {
+    Error::Io(std::io::Error::other(e))
 }
 
 impl RepoWatcher {
     /// Starts watching `repo`; `on_change` runs on a background thread after each quiet
-    /// period with something relevant (ignored files and `.git/objects` never count).
+    /// period ([`DEBOUNCE`]) with something relevant. Reads never count (on Linux, inotify
+    /// reports every open/close, including git's own), nor do `.git/objects`, lock files
+    /// or gitignored paths.
     pub fn start(
         git: Git,
         repo: &Path,
@@ -134,45 +142,58 @@ impl RepoWatcher {
         let git_dir = dunce::canonicalize(opened.git_dir())?;
         let workdir = opened.workdir().map(dunce::canonicalize).transpose()?;
 
-        let handler_git_dir = git_dir.clone();
-        let handler_workdir = workdir.clone();
-        let mut debouncer = new_debouncer(DEBOUNCE, move |res: DebounceEventResult| {
-            let Ok(events) = res else { return };
-            let paths: Vec<PathBuf> = events.into_iter().map(|e| e.path).collect();
-            let (mut change, worktree) =
-                classify(handler_workdir.as_deref(), &handler_git_dir, &paths);
-            if !worktree.is_empty() && !change.worktree {
-                if let Some(wd) = &handler_workdir {
-                    // On a failed check, refresh anyway rather than miss a change.
-                    change.worktree =
-                        without_ignored(&git, wd, worktree).map_or(true, |kept| !kept.is_empty());
+        let (tx, rx) = mpsc::channel::<Vec<PathBuf>>();
+        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+            if let Ok(event) = res {
+                if !matches!(event.kind, EventKind::Access(_)) && !event.paths.is_empty() {
+                    let _ = tx.send(event.paths);
                 }
             }
-            if !change.is_empty() {
-                on_change(change);
-            }
         })
-        .map_err(|e| Error::Io(std::io::Error::other(e)))?;
+        .map_err(io)?;
 
-        let watcher = debouncer.watcher();
+        let thread_git_dir = git_dir.clone();
+        let thread_workdir = workdir.clone();
+        std::thread::Builder::new()
+            .name("arbor-watch".into())
+            .spawn(move || {
+                // `recv` fails once the watcher (and its sender) is dropped.
+                while let Ok(first) = rx.recv() {
+                    let mut paths = first;
+                    while let Ok(more) = rx.recv_timeout(DEBOUNCE) {
+                        paths.extend(more);
+                    }
+                    paths.sort();
+                    paths.dedup();
+                    let (mut change, worktree) =
+                        classify(thread_workdir.as_deref(), &thread_git_dir, &paths);
+                    if !worktree.is_empty() && !change.worktree {
+                        if let Some(wd) = &thread_workdir {
+                            // On a failed check, refresh anyway rather than miss a change.
+                            change.worktree = without_ignored(&git, wd, worktree)
+                                .map_or(true, |kept| !kept.is_empty());
+                        }
+                    }
+                    if !change.is_empty() {
+                        on_change(change);
+                    }
+                }
+            })?;
+
         match &workdir {
             Some(wd) => {
-                watcher
-                    .watch(wd, RecursiveMode::Recursive)
-                    .map_err(|e| Error::Io(std::io::Error::other(e)))?;
+                watcher.watch(wd, RecursiveMode::Recursive).map_err(io)?;
                 // A git dir outside the working tree (linked worktree, `--separate-git-dir`).
                 if !git_dir.starts_with(wd) {
                     watcher
                         .watch(&git_dir, RecursiveMode::Recursive)
-                        .map_err(|e| Error::Io(std::io::Error::other(e)))?;
+                        .map_err(io)?;
                 }
             }
             None => watcher
                 .watch(&git_dir, RecursiveMode::Recursive)
-                .map_err(|e| Error::Io(std::io::Error::other(e)))?,
+                .map_err(io)?,
         }
-        Ok(Self {
-            _debouncer: debouncer,
-        })
+        Ok(Self { _watcher: watcher })
     }
 }
