@@ -15,6 +15,8 @@ import { CommandPalette } from "../components/CommandPalette";
 import { usePaletteSources } from "./usePaletteSources";
 import { useTabSession } from "./useTabSession";
 import { AuthHelpDialog } from "../features/repo/AuthHelp";
+import { PreferencesDialog } from "../features/preferences/PreferencesDialog";
+import { detectLanguage } from "../i18n";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 
 export function useGitInfo() {
@@ -37,6 +39,12 @@ export function App() {
   usePaletteSources();
 
   useTabSession();
+
+  const language = useUi((s) => s.language);
+  useEffect(() => {
+    const lng = language === "system" ? detectLanguage() : language;
+    if (i18n.language !== lng) void i18n.changeLanguage(lng);
+  }, [language, i18n]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -101,6 +109,7 @@ export function App() {
         <DialogHost />
         <CommandPalette />
         <AuthHelpDialog />
+        <PreferencesDialog />
       </div>
     </TooltipProvider>
   );

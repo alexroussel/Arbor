@@ -90,7 +90,11 @@
       "high-contrast": "Contraste élevé"
     },
     "mock": "Backend simulé",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "lastFetch": "Dernier fetch {{when}}",
+    "neverFetched": "Jamais fetché",
+    "autoFetchOn": "Fetch automatique toutes les {{count}} min",
+    "autoFetchOff": "Fetch automatique désactivé"
   },
   "time": {
     "justNow": "à l'instant",
@@ -126,7 +130,8 @@
     "toggleLeftPanel": "Afficher/masquer le panneau de gauche",
     "toggleRightPanel": "Afficher/masquer le panneau de commit",
     "goToHead": "Aller à HEAD",
-    "searchCommits": "Chercher des commits"
+    "searchCommits": "Chercher des commits",
+    "openPreferences": "Ouvrir les préférences"
   },
   "graph": {
     "label": "Graphe des commits",
@@ -257,7 +262,8 @@
   },
   "common": {
     "cancel": "Annuler",
-    "typeToConfirm": "Tapez « {{text}} » pour confirmer"
+    "typeToConfirm": "Tapez « {{text}} » pour confirmer",
+    "close": "Fermer"
   },
   "pull": {
     "options": "Options de pull",
@@ -280,7 +286,8 @@
     "rejectedTitle": "Push refusé",
     "rejectedBody": "Le remote a des commits que {{branch}} n'a pas. Faites un pull d'abord, ou un push forcé : Arbor utilise --force-with-lease, qui refuse d'écraser du travail que vous n'avez pas récupéré.",
     "forcePush": "Push forcé avec bail",
-    "notUndoable": "Impossible d'annuler depuis Arbor."
+    "notUndoable": "Impossible d'annuler depuis Arbor.",
+    "autoFetchFailed": "Échec du fetch automatique : {{message}}"
   },
   "refs": {
     "invalidName": "Nom invalide pour Git",
@@ -408,5 +415,52 @@
     "filter": "N'afficher que les résultats",
     "close": "Fermer la recherche (Échap)",
     "help": "Syntaxe de recherche"
+  },
+  "prefs": {
+    "search": "Rechercher une préférence",
+    "results": "Résultats pour « {{query}} »",
+    "noResults": "Aucune préférence ne correspond.",
+    "later": "Cette section arrive dans une prochaine version d'Arbor.",
+    "rebindLater": "La réaffectation des raccourcis arrive dans une prochaine version.",
+    "off": "Désactivé",
+    "everyMinutes_one": "Toutes les minutes",
+    "everyMinutes_other": "Toutes les {{count}} minutes",
+    "autoFetch": "Fetch automatique",
+    "autoFetchHint": "Récupère en arrière-plan tous les remotes du dépôt ouvert.",
+    "pullMode": "Pull par défaut",
+    "autoStash": "Remiser les modifications au checkout",
+    "autoStashHint": "Les modifications non commitées sont remisées, puis réappliquées sur la nouvelle branche.",
+    "compactGraph": "Lignes du graphe compactes",
+    "dimMerges": "Atténuer les commits de merge",
+    "diffMode": "Vue de diff par défaut",
+    "wrap": "Retour à la ligne",
+    "minimap": "Afficher la minimap",
+    "ignoreWhitespace": "Ignorer les espaces",
+    "gitVersion": "Exécutable git",
+    "forceLease": "Force push avec lease",
+    "forceLeaseHint": "Un force push n'écrase jamais des commits que vous n'avez pas récupérés.",
+    "always": "Toujours",
+    "language": "Langue de l'interface",
+    "languages": {
+      "system": "Langue du système"
+    },
+    "restorePoints": "Points de restauration",
+    "restorePointsHint": "Durée pendant laquelle les modifications abandonnées et les branches supprimées restent récupérables.",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "sections": {
+      "general": "Général",
+      "appearance": "Apparence",
+      "editor": "Éditeur",
+      "git": "Git",
+      "language": "Langue",
+      "shortcuts": "Raccourcis",
+      "advanced": "Avancé",
+      "profiles": "Profils",
+      "terminal": "Terminal",
+      "externalTools": "Outils externes",
+      "integrations": "Intégrations",
+      "ai": "IA"
+    }
   }
 }

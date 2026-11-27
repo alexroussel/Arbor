@@ -81,6 +81,7 @@ export function createMockBackend(
   const listeners = new Set<OpEventListener>();
   const cancelled = new Set<string>();
   const now = Date.now();
+  let lastFetchSec: number | null = Math.floor(now / 1000) - 17 * 60;
   let recent: RecentRepo[] = recentFixture.map(({ lastOpenedAgoMin, ...r }) => ({
     ...r,
     lastOpened: now - lastOpenedAgoMin * 60_000,
@@ -473,11 +474,16 @@ This change keeps the **task list** responsive and adds tests.
     async saveWorktreeFile() {
       return ok(null);
     },
+    async lastFetch() {
+      return ok(lastFetchSec);
+    },
     async fetchRemote(opId, _path, remote) {
-      return simulateOp(opId, `fetch ${remote ?? "--all"}`, [
+      const r = await simulateOp(opId, `fetch ${remote ?? "--all"}`, [
         "Receiving objects",
         "Resolving deltas",
       ]);
+      if (r.status === "ok") lastFetchSec = Math.floor(Date.now() / 1000);
+      return r;
     },
     async pull(opId) {
       return simulateOp(opId, "pull", ["Receiving objects", "Updating files"]);

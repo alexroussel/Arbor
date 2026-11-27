@@ -41,6 +41,7 @@ import { useRepoOps } from "./useRepoOps";
 import { CommitMenu, RefMenu, type MenuContext } from "./menus";
 import { PullButton } from "./PullButton";
 import { useUndo } from "./useUndo";
+import { useAutoFetch } from "./useAutoFetch";
 import { useRepoCommands } from "./useRepoCommands";
 import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
 
@@ -125,6 +126,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const toggleRight = useUi((s) => s.toggleRightPanel);
   const ops = useRepoOps(repo.path);
   const history = useUndo(repo.path, true);
+  useAutoFetch(repo.path);
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
   const hasUpstream = Boolean(status.data?.upstream);

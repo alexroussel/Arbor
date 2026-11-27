@@ -1,7 +1,19 @@
 import { useTranslation } from "react-i18next";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronUp, FlaskConical, GitBranch, Moon, Sun, Contrast, X } from "lucide-react";
-import { THEMES, ZOOM_STEPS, useUi, type Theme } from "./store";
+import {
+  Check,
+  ChevronUp,
+  CloudDownload,
+  FlaskConical,
+  GitBranch,
+  Moon,
+  Sun,
+  Contrast,
+  X,
+} from "lucide-react";
+import { THEMES, ZOOM_STEPS, selectActiveTab, useUi, type Theme } from "./store";
+import { useLastFetch } from "../features/repo/useAutoFetch";
+import { relativeTime, useNow } from "../lib/time";
 import { getBackend } from "../ipc";
 import { useEffect, useState } from "react";
 import { Tip } from "../components/Tip";
@@ -20,6 +32,11 @@ export function StatusBar({ gitVersion }: { gitVersion: string | null }) {
     void getBackend().then((b) => setIsMock(b.isMock));
   }, []);
   const ThemeIcon = themeIcon[theme];
+  const activeTab = useUi(selectActiveTab);
+  const repoPath = activeTab?.kind === "repo" ? activeTab.repo.path : null;
+  const lastFetch = useLastFetch(repoPath);
+  const autoFetch = useUi((s) => s.autoFetchMinutes);
+  const now = useNow(30_000);
 
   const itemClass =
     "flex cursor-default items-center gap-2 rounded-[4px] px-2 py-1 outline-none data-[highlighted]:bg-bg-4";
@@ -35,6 +52,25 @@ export function StatusBar({ gitVersion }: { gitVersion: string | null }) {
         <span className="flex items-center gap-1.5 rounded-[4px] bg-accent-soft px-1.5 text-accent">
           <FlaskConical size={12} /> {t("status.mock")}
         </span>
+      )}
+
+      {repoPath && lastFetch.isSuccess && (
+        <Tip
+          side="top"
+          label={
+            autoFetch ? t("status.autoFetchOn", { count: autoFetch }) : t("status.autoFetchOff")
+          }
+        >
+          <button
+            onClick={() => useUi.getState().openPrefs("general")}
+            className="flex items-center gap-1.5 rounded-[4px] px-1.5 py-0.5 hover:bg-bg-3 hover:text-fg-0"
+          >
+            <CloudDownload size={12} />
+            {lastFetch.data === null
+              ? t("status.neverFetched")
+              : t("status.lastFetch", { when: relativeTime(t, lastFetch.data, now) })}
+          </button>
+        </Tip>
       )}
 
       <div className="flex min-w-0 flex-1 justify-center">

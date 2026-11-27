@@ -36,6 +36,13 @@ export function useGlobalCommands() {
         }),
       ),
       registerCommand({
+        id: "prefs.open",
+        titleKey: "commands.openPreferences",
+        keys: ["$mod+Comma"],
+        allowInInput: true,
+        run: () => (ui().prefs ? ui().closePrefs() : ui().openPrefs()),
+      }),
+      registerCommand({
         id: "view.zoomIn",
         titleKey: "commands.zoomIn",
         keys: ["$mod+Equal", "$mod+Shift+Equal", "$mod+NumpadAdd"],

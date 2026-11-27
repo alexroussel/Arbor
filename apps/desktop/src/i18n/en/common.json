@@ -90,7 +90,11 @@
       "high-contrast": "High contrast"
     },
     "mock": "Mock backend",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "lastFetch": "Fetched {{when}}",
+    "neverFetched": "Never fetched",
+    "autoFetchOn": "Auto-fetch every {{count}} min",
+    "autoFetchOff": "Auto-fetch is off"
   },
   "time": {
     "justNow": "just now",
@@ -126,7 +130,8 @@
     "toggleLeftPanel": "Toggle left panel",
     "toggleRightPanel": "Toggle commit panel",
     "goToHead": "Go to HEAD",
-    "searchCommits": "Search commits"
+    "searchCommits": "Search commits",
+    "openPreferences": "Open preferences"
   },
   "graph": {
     "label": "Commit graph",
@@ -257,7 +262,8 @@
   },
   "common": {
     "cancel": "Cancel",
-    "typeToConfirm": "Type “{{text}}” to confirm"
+    "typeToConfirm": "Type “{{text}}” to confirm",
+    "close": "Close"
   },
   "pull": {
     "options": "Pull options",
@@ -280,7 +286,8 @@
     "rejectedTitle": "Push rejected",
     "rejectedBody": "The remote has commits that {{branch}} does not have. Pull first, or force push: Arbor uses --force-with-lease, which refuses to overwrite work you have not fetched.",
     "forcePush": "Force push with lease",
-    "notUndoable": "This cannot be undone from Arbor."
+    "notUndoable": "This cannot be undone from Arbor.",
+    "autoFetchFailed": "Auto-fetch failed: {{message}}"
   },
   "refs": {
     "invalidName": "Not a valid name for Git",
@@ -408,5 +415,52 @@
     "filter": "Show only matches",
     "close": "Close search (Esc)",
     "help": "Search syntax"
+  },
+  "prefs": {
+    "search": "Search preferences",
+    "results": "Results for “{{query}}”",
+    "noResults": "No matching preference.",
+    "later": "This section arrives in a later version of Arbor.",
+    "rebindLater": "Shortcuts can be rebound in an upcoming version.",
+    "off": "Off",
+    "everyMinutes_one": "Every minute",
+    "everyMinutes_other": "Every {{count}} minutes",
+    "autoFetch": "Auto-fetch",
+    "autoFetchHint": "Fetch every remote of the open repository in the background.",
+    "pullMode": "Default pull",
+    "autoStash": "Stash changes automatically on checkout",
+    "autoStashHint": "Uncommitted changes are stashed, then re-applied on the new branch.",
+    "compactGraph": "Compact graph rows",
+    "dimMerges": "Dim merge commits",
+    "diffMode": "Default diff view",
+    "wrap": "Wrap long lines",
+    "minimap": "Show minimap",
+    "ignoreWhitespace": "Ignore whitespace changes",
+    "gitVersion": "Git executable",
+    "forceLease": "Force push with lease",
+    "forceLeaseHint": "Force pushes never overwrite commits you have not fetched.",
+    "always": "Always",
+    "language": "Interface language",
+    "languages": {
+      "system": "System default"
+    },
+    "restorePoints": "Restore points",
+    "restorePointsHint": "Discarded changes and deleted branches can be recovered for this long.",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "sections": {
+      "general": "General",
+      "appearance": "Appearance",
+      "editor": "Editor",
+      "git": "Git",
+      "language": "Language",
+      "shortcuts": "Shortcuts",
+      "advanced": "Advanced",
+      "profiles": "Profiles",
+      "terminal": "Terminal",
+      "externalTools": "External tools",
+      "integrations": "Integrations",
+      "ai": "AI"
+    }
   }
 }

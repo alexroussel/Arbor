@@ -6,6 +6,12 @@ import fr from "./fr/common.json";
 export const SUPPORTED_LANGUAGES = ["en", "fr"] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
+/** Each language in its own name (endonym), never translated. */
+export const LANGUAGE_NAMES: Record<Language, string> = {
+  en: "English",
+  fr: "Français", // lang-check: ignore
+};
+
 export function detectLanguage(): Language {
   const params = new URLSearchParams(globalThis.location?.search ?? "");
   const forced = params.get("lang");

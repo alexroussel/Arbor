@@ -24,6 +24,7 @@ export function useRepoOps(path: string) {
       qc.invalidateQueries({ queryKey: ["graph", path] }),
       qc.invalidateQueries({ queryKey: ["diff", path] }),
       qc.invalidateQueries({ queryKey: ["journal", path] }),
+      qc.invalidateQueries({ queryKey: ["last-fetch", path] }),
     ]);
   };
 

@@ -14,6 +14,7 @@ const KEY_LABELS: Record<string, string> = {
   Minus: "−",
   Digit0: "0",
   Slash: "/",
+  Comma: ",",
   Enter: "Enter",
   Escape: "Esc",
   ArrowUp: "↑",

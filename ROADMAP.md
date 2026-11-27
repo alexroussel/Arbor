@@ -103,7 +103,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Pull menu (fetch all, ff if possible, ff only, rebase) — choice becomes default
 - [x] Push (offer upstream creation; force only with lease, double confirmation)
 - [~] Inline branch creation in the graph; Stash / Pop buttons > Note: branch creation uses a dialog (at HEAD or the selected commit), not inline yet.
-- [ ] Auto-fetch (off, 1, 5, 10, 30 min) + "last fetch X min ago"
+- [x] Auto-fetch (off, 1, 5, 10, 30 min) + "last fetch X min ago" > Note: off by default (ADR-013).
 - [x] Remote branch checkout creates tracking branch; auto-stash on checkout
 - [~] Stash: create (message, include untracked), apply, pop, drop, diff, rename > Note: diff and rename pending.
 - [x] Tags: create, push, delete local/remote
@@ -126,8 +126,10 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 ### 1.9 Status bar and preferences
 
 - [ ] Status bar: Launchpad summary slot, running op with progress + cancel, zoom selector
-- [ ] Preferences: General, Profiles, Appearance, Editor, Git, Terminal, External tools,
-      Integrations, AI, Shortcuts, Language, Advanced; search
+- [~] Preferences: General, Profiles, Appearance, Editor, Git, Terminal, External tools,
+  Integrations, AI, Shortcuts, Language, Advanced; search > Note: screen, search and the
+  General, Appearance, Editor, Git, Language, Shortcuts (read-only) and Advanced sections
+  done; Profiles, Terminal, External tools, Integrations and AI arrive with their features.
 
 **AC Phase 1**
 

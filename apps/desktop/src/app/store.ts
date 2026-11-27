@@ -8,6 +8,26 @@ export const THEMES: Theme[] = ["dark", "light", "high-contrast"];
 
 export type DiffMode = "hunk" | "inline" | "split";
 
+/** Minutes between background fetches; 0 turns auto-fetch off. */
+export const AUTO_FETCH_STEPS = [0, 1, 5, 10, 30] as const;
+export type AutoFetchMinutes = (typeof AUTO_FETCH_STEPS)[number];
+
+export type LanguagePref = "system" | "en" | "fr";
+
+export type PrefsSection =
+  | "general"
+  | "appearance"
+  | "editor"
+  | "git"
+  | "language"
+  | "shortcuts"
+  | "advanced"
+  | "profiles"
+  | "terminal"
+  | "externalTools"
+  | "integrations"
+  | "ai";
+
 export interface DiffPrefs {
   diffMode: DiffMode;
   diffWrap: boolean;
@@ -38,6 +58,14 @@ interface UiState extends DiffPrefs {
   autoStash: boolean;
   setPullMode: (mode: PullMode) => void;
   setAutoStash: (v: boolean) => void;
+  autoFetchMinutes: AutoFetchMinutes;
+  setAutoFetchMinutes: (m: AutoFetchMinutes) => void;
+  language: LanguagePref;
+  setLanguage: (l: LanguagePref) => void;
+  /** Open preferences section, or null when the screen is closed. */
+  prefs: PrefsSection | null;
+  openPrefs: (section?: PrefsSection) => void;
+  closePrefs: () => void;
   setDiffPref: (prefs: Partial<DiffPrefs>) => void;
   tabs: Tab[];
   activeTabId: string;
@@ -95,6 +123,13 @@ export const useUi = create<UiState>()(
       autoStash: true,
       setPullMode: (pullMode) => set({ pullMode }),
       setAutoStash: (autoStash) => set({ autoStash }),
+      autoFetchMinutes: 0,
+      setAutoFetchMinutes: (autoFetchMinutes) => set({ autoFetchMinutes }),
+      language: "system",
+      setLanguage: (language) => set({ language }),
+      prefs: null,
+      openPrefs: (section = "general") => set({ prefs: section }),
+      closePrefs: () => set({ prefs: null }),
       diffMode: "hunk",
       diffWrap: false,
       diffMinimap: false,
@@ -206,6 +241,8 @@ export const useUi = create<UiState>()(
         graphDensity: s.graphDensity,
         pullMode: s.pullMode,
         autoStash: s.autoStash,
+        autoFetchMinutes: s.autoFetchMinutes,
+        language: s.language,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,
         diffMinimap: s.diffMinimap,

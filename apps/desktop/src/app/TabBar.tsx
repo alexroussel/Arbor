@@ -250,8 +250,9 @@ export function TabBar() {
             <UserRound size={14} />
           </button>
         </Tip>
-        <Tip label={`${t("tabs.preferences")} · ${t("tabs.comingSoon")}`}>
+        <Tip label={`${t("tabs.preferences")}  ${formatKeys("$mod+Comma")}`}>
           <button
+            onClick={() => useUi.getState().openPrefs()}
             className="flex h-7 w-7 items-center justify-center rounded-ui text-fg-2 hover:bg-bg-3 hover:text-fg-0"
             aria-label={t("tabs.preferences")}
           >

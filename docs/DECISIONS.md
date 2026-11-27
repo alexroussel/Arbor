@@ -114,3 +114,14 @@ Short ADRs. Format: context → decision → consequences.
 - **Consequences**: one extra file in `.git/objects/info/`, the same one git itself maintains
   and keeps up to date on `gc`/`fetch` when configured. Writing it takes ~0.4 s for 100k
   commits and never blocks the UI. Later loads are about 3× faster.
+
+## ADR-013 — Auto-fetch is off by default
+
+- **Context**: frequent background fetches keep the graph current, but the project rule is
+  "no network request without an explicit user action".
+- **Decision**: auto-fetch (1, 5, 10 or 30 minutes) is opt-in from Preferences › General.
+  It only runs for the repository shown in the active tab, skips a tick while another
+  operation runs, and reports a failure once until a fetch succeeds again. The "last fetch"
+  time comes from the mtime of `FETCH_HEAD`, so fetches made outside Arbor count too.
+- **Consequences**: a fresh install never touches the network on its own; the status bar
+  shows how stale the remote view is and links to the setting.
