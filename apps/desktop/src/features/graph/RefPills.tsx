@@ -2,6 +2,7 @@ import { Archive, Check, Cloud, Laptop, Tag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { GraphRef } from "../../ipc";
 import { Tip } from "../../components/Tip";
+import { TrackingBadge } from "./TrackingBadge";
 
 /** One pill: a local branch and its same-named remote branches are merged into one label. */
 export interface RefGroup {
@@ -95,6 +96,7 @@ export function RefPills({
       {g.kind === "stash" && <Archive size={11} />}
       <span className="truncate">{g.label}</span>
       {g.local && g.kind === "branch" && <Laptop size={11} aria-label={t("graph.local")} />}
+      {g.local && g.kind === "branch" && <TrackingBadge branch={g.label} />}
       {g.remotes.length > 0 && <Cloud size={11} aria-label={g.remotes.join(", ")} />}
     </span>
   );

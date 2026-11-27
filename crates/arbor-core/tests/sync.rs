@@ -394,3 +394,26 @@ fn last_fetch_reads_fetch_head() {
     let at = remote::last_fetch(&git(), w.local.path()).unwrap().unwrap();
     assert!((now - at).abs() < 120, "fetched at {at}, now {now}");
 }
+
+#[test]
+fn tracking_counts_ahead_and_behind() {
+    let w = world();
+    let g = git();
+    assert_eq!(branch::parse_track("ahead 2, behind 1"), (2, 1, false));
+    assert_eq!(branch::parse_track("gone"), (0, 0, true));
+    assert_eq!(branch::parse_track(""), (0, 0, false));
+
+    // `other` gets one commit ahead and, after `local` pushes two, two behind.
+    w.other.commit("o.txt", "o\n", "O");
+    w.local.commit("b.txt", "b\n", "B");
+    w.local.commit("c.txt", "c\n", "C");
+    w.local.git(&["push", "-q"]);
+    w.other.git(&["fetch", "-q"]);
+    w.other.git(&["branch", "-q", "lonely"]);
+
+    let t = branch::tracking(&g, w.other.path()).unwrap();
+    assert_eq!(t.len(), 1, "branches without upstream are skipped: {t:?}");
+    assert_eq!(t[0].branch, "main");
+    assert_eq!(t[0].upstream, "origin/main");
+    assert_eq!((t[0].ahead, t[0].behind, t[0].gone), (1, 2, false));
+}

@@ -16,6 +16,7 @@ import {
 import type { GraphRef, RemoteInfo } from "../../ipc";
 import { fuzzyMatch } from "../../lib/fuzzy";
 import { useUi } from "../../app/store";
+import { TrackingBadge } from "../graph/TrackingBadge";
 
 export type SectionId = "local" | "remote" | "tags" | "stashes";
 
@@ -168,9 +169,10 @@ export function LeftPanel({
             title={r.message ?? r.name}
           >
             <Icon size={13} className={r.isHead ? "text-accent" : "text-fg-2"} />
-            <span className="truncate">
+            <span className="flex-1 truncate">
               {r.kind === "stash" ? (r.message ?? child.name) : child.name}
             </span>
+            {r.kind === "local" && <TrackingBadge branch={r.short} />}
           </button>
         );
         return wrapRef ? <Fragment key={key}>{wrapRef(r, element)}</Fragment> : element;

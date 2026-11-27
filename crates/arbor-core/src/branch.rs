@@ -20,6 +20,71 @@ fn run(git: &Git, repo: &Path, args: &[&str]) -> Result<String> {
     Ok(git.command(args).cwd(repo).run()?.stdout)
 }
 
+/// How a local branch compares with its upstream.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct BranchTracking {
+    /// Short branch name, e.g. `feature/sync`.
+    pub branch: String,
+    /// Short upstream name, e.g. `origin/feature/sync`.
+    pub upstream: String,
+    /// Commits on the branch that the upstream does not have.
+    pub ahead: u32,
+    /// Commits on the upstream that the branch does not have.
+    pub behind: u32,
+    /// The upstream branch was deleted on the remote.
+    pub gone: bool,
+}
+
+/// Parses git's `%(upstream:track,nobracket)`: `ahead 2, behind 1`, `gone` or empty.
+pub fn parse_track(track: &str) -> (u32, u32, bool) {
+    let mut ahead = 0;
+    let mut behind = 0;
+    for part in track.split(',').map(str::trim) {
+        if let Some(n) = part.strip_prefix("ahead ") {
+            ahead = n.parse().unwrap_or(0);
+        } else if let Some(n) = part.strip_prefix("behind ") {
+            behind = n.parse().unwrap_or(0);
+        } else if part == "gone" {
+            return (0, 0, true);
+        }
+    }
+    (ahead, behind, false)
+}
+
+/// Ahead/behind counts of every local branch that has an upstream.
+pub fn tracking(git: &Git, repo: &Path) -> Result<Vec<BranchTracking>> {
+    let out = run(
+        git,
+        repo,
+        &[
+            "for-each-ref",
+            "--format=%(refname:short)%00%(upstream:short)%00%(upstream:track,nobracket)",
+            "refs/heads",
+        ],
+    )?;
+    Ok(out
+        .lines()
+        .filter_map(|line| {
+            let mut f = line.split('\0');
+            let branch = f.next()?.to_string();
+            let upstream = f.next()?.to_string();
+            if upstream.is_empty() {
+                return None;
+            }
+            let (ahead, behind, gone) = parse_track(f.next().unwrap_or(""));
+            Some(BranchTracking {
+                branch,
+                upstream,
+                ahead,
+                behind,
+                gone,
+            })
+        })
+        .collect())
+}
+
 /// Creates `name` at `start` (HEAD when `None`), optionally switching to it.
 pub fn create_branch(
     git: &Git,
