@@ -346,3 +346,21 @@ fn fetch_can_be_cancelled() {
     let err = remote::fetch(&git(), w.local.path(), None, false, &cancel, |_| {}).unwrap_err();
     assert_eq!(err.code(), "cancelled");
 }
+
+#[test]
+fn last_fetch_reads_fetch_head() {
+    let w = world();
+    // `local` only pushed: no FETCH_HEAD yet. `other` fetched while being set up.
+    assert_eq!(remote::last_fetch(&git(), w.local.path()).unwrap(), None);
+    assert!(remote::last_fetch(&git(), w.other.path())
+        .unwrap()
+        .is_some());
+
+    remote::fetch(&git(), w.local.path(), None, false, &no_cancel(), |_| {}).unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let at = remote::last_fetch(&git(), w.local.path()).unwrap().unwrap();
+    assert!((now - at).abs() < 120, "fetched at {at}, now {now}");
+}

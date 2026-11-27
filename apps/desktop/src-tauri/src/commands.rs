@@ -645,6 +645,14 @@ pub async fn fetch_remote(
     .await
 }
 
+/// When the repository was last fetched (Unix seconds), `None` if never.
+#[tauri::command]
+#[specta::specta]
+pub async fn last_fetch(state: State<'_, AppState>, path: String) -> IpcResult<Option<i64>> {
+    let git = state.git.clone();
+    blocking(move || remote::last_fetch(&git, &PathBuf::from(path))).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn push(

@@ -85,6 +85,25 @@ pub fn fetch(
     Ok(())
 }
 
+/// When the repository was last fetched, in Unix seconds (modification time of
+/// `FETCH_HEAD`), or `None` if it never was.
+pub fn last_fetch(git: &Git, repo: &Path) -> Result<Option<i64>> {
+    let out = git
+        .command(["rev-parse", "--absolute-git-dir"])
+        .cwd(repo)
+        .run()?;
+    let fetch_head = Path::new(out.stdout.trim()).join("FETCH_HEAD");
+    let Ok(meta) = std::fs::metadata(&fetch_head) else {
+        return Ok(None);
+    };
+    let secs = meta
+        .modified()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    Ok(Some(secs))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]

@@ -192,6 +192,17 @@ async fetchRemote(opId: string, path: string, remote: string | null, prune: bool
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * When the repository was last fetched (Unix seconds), `None` if never.
+ */
+async lastFetch(path: string) : Promise<Result<number | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("last_fetch", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async pull(opId: string, path: string, mode: PullMode) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("pull", { opId, path, mode }) };
