@@ -237,6 +237,41 @@ pub fn stash_drop(git: &Git, repo: &Path, index: u32) -> Result<String> {
     Ok(backup)
 }
 
+/// Renames a stash entry. Git has no rename: the same commit is stored again with the new
+/// message (it becomes `stash@{0}`) and the old entry is dropped. A restore point keeps
+/// the commit referenced throughout.
+pub fn stash_rename(git: &Git, repo: &Path, index: u32, message: &str) -> Result<()> {
+    let message = message.trim();
+    if message.is_empty() {
+        return Err(Error::InvalidInput("empty stash message".into()));
+    }
+    let sha = run(git, repo, &["rev-parse", "--verify", &stash_ref(index)])?;
+    let sha = sha.trim();
+    // Keep git's "On <branch>: " prefix so the entry still says where it came from.
+    let old = run(git, repo, &["log", "-1", "--format=%s", sha])?;
+    let branch = old
+        .trim()
+        .strip_prefix("WIP on ")
+        .or_else(|| old.trim().strip_prefix("On "))
+        .and_then(|rest| rest.split_once(": "))
+        .map(|(b, _)| b.to_string());
+    let full = match branch {
+        Some(b) => format!("On {b}: {message}"),
+        None => message.to_string(),
+    };
+    let backup = format!("{}stash-rename-{}", status::BACKUP_PREFIX, now_secs());
+    run(git, repo, &["update-ref", &backup, sha])?;
+    if index == 0 {
+        // `stash store` of the commit already on top would be a no-op: drop it first.
+        run(git, repo, &["stash", "drop", "-q", &stash_ref(0)])?;
+        run(git, repo, &["stash", "store", "-m", &full, sha])?;
+    } else {
+        run(git, repo, &["stash", "store", "-m", &full, sha])?;
+        run(git, repo, &["stash", "drop", "-q", &stash_ref(index + 1)])?;
+    }
+    Ok(())
+}
+
 // --- tags ------------------------------------------------------------------------------------
 
 pub fn create_tag(

@@ -332,9 +332,12 @@
     "popped": "Remise restaurée",
     "applied": "Remise appliquée",
     "drop": "Supprimer la remise",
-    "dropTitle": "Supprimer stash@{{{index}}} ?",
+    "dropTitle": "Supprimer {{name}} ?",
     "dropBody": "Un point de restauration est gardé 7 jours.",
-    "dropped": "Remise supprimée"
+    "dropped": "Remise supprimée",
+    "rename": "Renommer la remise…",
+    "renameTitle": "Renommer {{name}}",
+    "renamed": "Remise renommée"
   },
   "menu": {
     "checkout": "Basculer sur {{name}}",

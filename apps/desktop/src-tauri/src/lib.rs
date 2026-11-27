@@ -50,6 +50,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::stash_push,
             commands::stash_apply,
             commands::stash_drop,
+            commands::stash_rename,
             commands::create_tag,
             commands::delete_tag,
             commands::list_remotes,

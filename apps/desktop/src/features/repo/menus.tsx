@@ -142,6 +142,9 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
       <Item icon={<Archive size={13} />} onSelect={() => void ops.applyStash(index, false)}>
         {t("stash.apply")}
       </Item>
+      <Item icon={<Pencil size={13} />} onSelect={() => void ops.renameStash(index, r.message)}>
+        {t("stash.rename")}
+      </Item>
       <Item icon={<Trash2 size={13} />} danger onSelect={() => void ops.dropStash(index)}>
         {t("stash.drop")}
       </Item>

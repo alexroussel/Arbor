@@ -332,9 +332,12 @@
     "popped": "Stash popped",
     "applied": "Stash applied",
     "drop": "Delete stash",
-    "dropTitle": "Delete stash@{{{index}}}?",
+    "dropTitle": "Delete {{name}}?",
     "dropBody": "A restore point is kept for 7 days.",
-    "dropped": "Stash deleted"
+    "dropped": "Stash deleted",
+    "rename": "Rename stash…",
+    "renameTitle": "Rename {{name}}",
+    "renamed": "Stash renamed"
   },
   "menu": {
     "checkout": "Check out {{name}}",

@@ -320,6 +320,17 @@ async stashDrop(path: string, index: number) : Promise<Result<string, IpcError>>
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Renames a stash entry (it moves to `stash@{0}`).
+ */
+async stashRename(path: string, index: number, message: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stash_rename", { path, index, message }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async createTag(path: string, name: string, target: string, message: string | null) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_tag", { path, name, target, message }) };

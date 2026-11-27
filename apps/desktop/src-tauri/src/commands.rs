@@ -1097,6 +1097,21 @@ pub async fn stash_push(
     .await
 }
 
+/// Renames a stash entry (it moves to `stash@{0}`).
+#[tauri::command]
+#[specta::specta]
+pub async fn stash_rename(
+    state: State<'_, AppState>,
+    path: String,
+    index: u32,
+    message: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        branch::stash_rename(git, repo, index, &message)
+    })
+    .await
+}
+
 /// Drops a stash; returns the restore point ref.
 #[tauri::command]
 #[specta::specta]

@@ -152,6 +152,36 @@ fn stash_push_apply_pop_and_drop() {
         "pop removes it"
     );
     branch::stash_push(&g, f.path(), Some("second"), true).unwrap();
+
+    // Untracked files saved in the stash show up in its details and diffs.
+    let sha = f.git(&["rev-parse", "stash@{0}"]).trim().to_string();
+    let details = arbor_core::commit::details(&g, f.path(), &sha).unwrap();
+    let mut paths: Vec<&str> = details.files.iter().map(|x| x.path.as_str()).collect();
+    paths.sort();
+    assert_eq!(paths, ["a.txt", "new.txt"]);
+    let diff = arbor_core::diff::file_diff(
+        &g,
+        f.path(),
+        &arbor_core::diff::DiffTarget::Commit { sha: sha.clone() },
+        "new.txt",
+        None,
+    )
+    .unwrap();
+    assert_eq!(diff.new_text, "untracked\n");
+    assert_eq!(diff.hunks.len(), 1);
+
+    // Rename keeps the commit and git's branch prefix.
+    f.write("a.txt", "two\n");
+    branch::stash_push(&g, f.path(), Some("third"), false).unwrap();
+    branch::stash_rename(&g, f.path(), 1, "renamed").unwrap();
+    let list = f.git(&["stash", "list", "--format=%H %gs"]);
+    let lines: Vec<&str> = list.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0], format!("{sha} On main: renamed"));
+    assert!(lines[1].ends_with("On main: third"));
+    assert!(branch::stash_rename(&g, f.path(), 0, "  ").is_err());
+    f.git(&["stash", "drop", "-q", "stash@{1}"]);
+
     let backup = branch::stash_drop(&g, f.path(), 0).unwrap();
     assert!(f.git(&["stash", "list"]).trim().is_empty());
     assert!(f.git(&["show", &format!("{backup}:a.txt")]).contains("one"));

@@ -89,6 +89,7 @@ export function createMockBackend(
       pushUrl: "https://example.com/demo/orchard.git",
     },
   ];
+  const stashMessages = new Map<string, string>();
   let lastFetchSec: number | null = Math.floor(now / 1000) - 17 * 60;
   let recent: RecentRepo[] = recentFixture.map(({ lastOpenedAgoMin, ...r }) => ({
     ...r,
@@ -281,7 +282,11 @@ export function createMockBackend(
         maxLanes: graphFixture.maxLanes,
         headRow: graphFixture.headRow,
         headBranch: graphFixture.headBranch,
-        refs: demoRefs,
+        refs: demoRefs.map((r) =>
+          r.kind === "stash" && stashMessages.has(r.short)
+            ? { ...r, message: stashMessages.get(r.short) ?? r.message }
+            : r,
+        ),
         elapsedMs: 4,
       });
     },
@@ -540,6 +545,13 @@ This change keeps the **task list** responsive and adds tests.
       return ok(null);
     },
     stashApply: quick,
+    async stashRename(_path, index, message) {
+      await delay(latency / 2);
+      const old = demoRefs.find((r) => r.short === `stash@{${index}}`)?.message ?? "";
+      const branch = /^(?:WIP on|On) ([^:]+): /.exec(old)?.[1];
+      stashMessages.set(`stash@{${index}}`, branch ? `On ${branch}: ${message}` : message);
+      return ok(null);
+    },
     async stashDrop() {
       await delay(latency / 2);
       return ok("refs/arbor/backup/stash");

@@ -454,14 +454,26 @@ impl Graph {
                 ),
                 Err(_) => (String::new(), String::new(), node.time),
             };
-            let summary = commit
-                .message_raw_sloppy()
-                .to_string()
-                .lines()
-                .find(|l| !l.trim().is_empty())
-                .unwrap_or("")
-                .trim()
-                .to_string();
+            // A stash shows its stash-list message (which a rename changes), not the
+            // message of the commit git created for it.
+            let stash_message = (node.kind == NodeKind::Stash)
+                .then(|| {
+                    self.refs
+                        .iter()
+                        .find(|r| r.kind == RefKind::Stash && r.row as usize == row)
+                        .and_then(|r| r.message.clone())
+                })
+                .flatten();
+            let summary = stash_message.unwrap_or_else(|| {
+                commit
+                    .message_raw_sloppy()
+                    .to_string()
+                    .lines()
+                    .find(|l| !l.trim().is_empty())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string()
+            });
             out.push(GraphRow {
                 sha: node.id.to_string(),
                 lane: node.lane,

@@ -5,7 +5,7 @@ mod common;
 use std::collections::HashMap;
 
 use arbor_core::graph::{Graph, LayoutOptions, NodeKind, RefKind};
-use common::Fixture;
+use common::{git, Fixture};
 
 /// main: A - B ------- M - D
 ///            \       /
@@ -107,6 +107,14 @@ fn stashes_appear_as_nodes_on_their_base() {
     let label = g.refs.iter().find(|r| r.kind == RefKind::Stash).unwrap();
     assert_eq!(label.short, "stash@{0}");
     assert!(label.message.as_deref().unwrap().contains("half done"));
+
+    // The row shows the stash-list message, so a rename shows up in the graph too.
+    let sha = f.git(&["rev-parse", "stash@{0}"]).trim().to_string();
+    arbor_core::branch::stash_rename(&git(), f.path(), 0, "renamed").unwrap();
+    let g = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    let rows = g.rows(0, 10).unwrap();
+    let stash = rows.iter().find(|r| r.sha == sha).unwrap();
+    assert_eq!(stash.summary, "On main: renamed");
 }
 
 #[test]

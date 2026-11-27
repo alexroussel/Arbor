@@ -354,9 +354,25 @@ export function useRepoOps(path: string) {
       );
     },
 
+    async renameStash(index: number, current: string | null) {
+      const r = await promptDialog({
+        title: t("stash.renameTitle", { name: `stash@{${index}}` }),
+        label: t("stash.message"),
+        // Edit the message itself, without git's "On <branch>: " prefix.
+        initial: (current ?? "").replace(/^(?:WIP on|On) [^:]+: /, ""),
+        confirm: t("refs.rename"),
+        validate: () => null,
+      });
+      if (!r) return;
+      await act(
+        async () => unwrap(await (await commands()).stashRename(path, index, r.value)),
+        t("stash.renamed"),
+      );
+    },
+
     async dropStash(index: number) {
       const ok = await confirmDialog({
-        title: t("stash.dropTitle", { index }),
+        title: t("stash.dropTitle", { name: `stash@{${index}}` }),
         body: t("stash.dropBody"),
         confirm: t("stash.drop"),
         danger: true,

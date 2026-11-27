@@ -105,7 +105,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [~] Inline branch creation in the graph; Stash / Pop buttons > Note: branch creation uses a dialog (at HEAD or the selected commit), not inline yet.
 - [x] Auto-fetch (off, 1, 5, 10, 30 min) + "last fetch X min ago" > Note: off by default (ADR-013).
 - [x] Remote branch checkout creates tracking branch; auto-stash on checkout
-- [~] Stash: create (message, include untracked), apply, pop, drop, diff, rename > Note: diff and rename pending.
+- [x] Stash: create (message, include untracked), apply, pop, drop, diff, rename > Note: selecting a stash lists its changes, untracked files included.
 - [x] Tags: create, push, delete local/remote
 - [x] Remotes: add, rename, edit URL, remove, fetch one > Note: from the Remote section of the left panel (+ button and context menu).
 - [x] Auth via credential helpers / SSH agent; clear auth error screen with "Configure"
