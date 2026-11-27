@@ -41,6 +41,7 @@ import { CommitMenu, RefMenu, RemoteMenu, type MenuContext } from "./menus";
 import { PullButton } from "./PullButton";
 import { useUndo } from "./useUndo";
 import { useAutoFetch } from "./useAutoFetch";
+import { useRepoWatcher } from "./useRepoWatcher";
 import { useRepoCommands } from "./useRepoCommands";
 import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
 import { useShortcut } from "../../app/useShortcut";
@@ -127,6 +128,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const ops = useRepoOps(repo.path);
   const history = useUndo(repo.path, true);
   useAutoFetch(repo.path);
+  useRepoWatcher(repo.path);
   const remotes = useRemotes(repo.path);
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;

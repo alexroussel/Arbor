@@ -22,6 +22,8 @@ pub struct AppState {
     pub commit_graph_tried: Mutex<HashSet<PathBuf>>,
     /// Paths passed on the command line, consumed by the frontend at startup.
     pub startup_paths: Mutex<Vec<PathBuf>>,
+    /// File watchers of open repositories, with how many views use each.
+    pub watchers: Mutex<HashMap<PathBuf, (usize, arbor_core::watch::RepoWatcher)>>,
     /// One write operation at a time per repository.
     write_locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
 }
@@ -35,6 +37,7 @@ impl AppState {
             ops: Mutex::new(HashMap::new()),
             graphs: Mutex::new(HashMap::new()),
             write_locks: Mutex::new(HashMap::new()),
+            watchers: Mutex::new(HashMap::new()),
             journals: Arc::new(Mutex::new(HashMap::new())),
             commit_graph_tried: Mutex::new(HashSet::new()),
             startup_paths: Mutex::new(

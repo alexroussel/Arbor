@@ -15,6 +15,9 @@ async function createTauriBackend(): Promise<Backend> {
     async onOpEvent(listener) {
       return events.opEvent.listen((e) => listener(e.payload));
     },
+    async onRepoChanged(listener) {
+      return events.repoChanged.listen((e) => listener(e.payload));
+    },
   };
 }
 

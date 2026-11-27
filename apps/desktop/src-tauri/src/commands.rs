@@ -125,6 +125,49 @@ pub struct OpEvent {
     pub event: OpEventKind,
 }
 
+/// Emitted as `repo-changed` when files of a watched repository change on disk.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoChanged {
+    pub path: String,
+    pub change: arbor_core::watch::RepoChange,
+}
+
+/// Starts (or shares) the file watcher of a repository. Synchronous on purpose: calls
+/// run in order, so a quick watch / unwatch / watch from the UI keeps the count right.
+#[tauri::command]
+#[specta::specta]
+pub fn watch_repository(app: AppHandle, state: State<'_, AppState>, path: String) -> IpcResult<()> {
+    let key = PathBuf::from(&path);
+    let mut watchers = state.watchers.lock().expect("watchers poisoned");
+    if let Some((count, _)) = watchers.get_mut(&key) {
+        *count += 1;
+        return Ok(());
+    }
+    let watcher = arbor_core::watch::RepoWatcher::start(state.git.clone(), &key, move |change| {
+        let _ = RepoChanged {
+            path: path.clone(),
+            change,
+        }
+        .emit(&app);
+    })?;
+    watchers.insert(key, (1, watcher));
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn unwatch_repository(state: State<'_, AppState>, path: String) {
+    let key = PathBuf::from(path);
+    let mut watchers = state.watchers.lock().expect("watchers poisoned");
+    if let Some((count, _)) = watchers.get_mut(&key) {
+        *count -= 1;
+        if *count == 0 {
+            watchers.remove(&key);
+        }
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn git_info(state: State<'_, AppState>) -> GitInfo {

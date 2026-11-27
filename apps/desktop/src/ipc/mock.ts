@@ -482,6 +482,10 @@ This change keeps the **task list** responsive and adds tests.
     async saveWorktreeFile() {
       return ok(null);
     },
+    async watchRepository() {
+      return ok(null);
+    },
+    async unwatchRepository() {},
     async lastFetch() {
       return ok(lastFetchSec);
     },
@@ -669,6 +673,10 @@ This change keeps the **task list** responsive and adds tests.
     async onOpEvent(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    // The mock has no files to watch.
+    async onRepoChanged() {
+      return () => {};
     },
   };
   return backend;

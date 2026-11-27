@@ -203,6 +203,21 @@ async lastFetch(path: string) : Promise<Result<number | null, IpcError>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Starts (or shares) the file watcher of a repository. Synchronous on purpose: calls
+ * run in order, so a quick watch / unwatch / watch from the UI keeps the count right.
+ */
+async watchRepository(path: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("watch_repository", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async unwatchRepository(path: string) : Promise<void> {
+    await TAURI_INVOKE("unwatch_repository", { path });
+},
 async pull(opId: string, path: string, mode: PullMode) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("pull", { opId, path, mode }) };
@@ -444,9 +459,11 @@ async reopenRepositories(paths: string[]) : Promise<Result<(RepoInfo | null)[], 
 
 
 export const events = __makeEvents__<{
-opEvent: OpEvent
+opEvent: OpEvent,
+repoChanged: RepoChanged
 }>({
-opEvent: "op-event"
+opEvent: "op-event",
+repoChanged: "repo-changed"
 })
 
 /** user-defined constants **/
@@ -643,6 +660,22 @@ export type RecentRepo = { path: string; name: string;
 lastOpened: number; pinned: boolean; exists: boolean }
 export type RefKind = "local" | "remote" | "tag" | "stash"
 export type RemoteInfo = { name: string; fetchUrl: string; pushUrl: string }
+/**
+ * What changed in a repository since the last notification.
+ */
+export type RepoChange = { 
+/**
+ * Working tree files or the index: refresh the status.
+ */
+worktree: boolean; 
+/**
+ * Branches, tags, HEAD or fetched refs: refresh the graph.
+ */
+refs: boolean }
+/**
+ * Emitted as `repo-changed` when files of a watched repository change on disk.
+ */
+export type RepoChanged = { path: string; change: RepoChange }
 export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean }
 export type WorkingStatus = { 
 /**

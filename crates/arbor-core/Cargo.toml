@@ -10,6 +10,7 @@ rust-version.workspace = true
 [dependencies]
 dunce = "1.0.5"
 gix = { version = "0.87.1", default-features = false, features = ["max-performance-safe", "revision", "sha1"] }
+notify-debouncer-mini = "0.7.0"
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 serde.workspace = true
 specta = { workspace = true, optional = true }

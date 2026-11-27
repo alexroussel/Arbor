@@ -15,6 +15,7 @@ pub mod repo;
 pub mod search;
 pub mod status;
 pub mod store;
+pub mod watch;
 
 pub use error::{Error, Result};
 
