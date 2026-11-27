@@ -491,6 +491,27 @@ This change keeps the **task list** responsive and adds tests.
       return ok(null);
     },
     async unwatchRepository() {},
+    async externalTools() {
+      return ok([
+        {
+          id: "vscode",
+          name: "Visual Studio Code",
+          kind: "editor" as const,
+          program: "/usr/local/bin/code",
+        },
+        { id: "zed", name: "Zed", kind: "editor" as const, program: "/usr/local/bin/zed" },
+        {
+          id: "windows-terminal",
+          name: "Windows Terminal",
+          kind: "terminal" as const,
+          program: "/usr/local/bin/wt",
+        },
+      ]);
+    },
+    async openInTool(path, tool, file) {
+      console.info(`open in ${tool}: ${path}${file ? ` (${file})` : ""}`);
+      return ok(null);
+    },
     async lastFetch() {
       return ok(lastFetchSec);
     },

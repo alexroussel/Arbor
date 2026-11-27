@@ -1,0 +1,65 @@
+import type { ReactNode } from "react";
+import * as Menu from "@radix-ui/react-context-menu";
+import { useTranslation } from "react-i18next";
+import { Code, Copy, FolderOpen } from "lucide-react";
+import { openInTool, useDefaultTool } from "../tools/useExternalTools";
+import { revealInFileManager } from "../../lib/openUrl";
+import { toast } from "../../components/Toaster";
+
+const itemClass =
+  "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 text-fg-0 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
+
+/** Context menu of a changed file: open in the editor, show in the file manager, copy. */
+export function FileMenu({
+  repo,
+  path,
+  exists = true,
+  children,
+}: {
+  repo: string;
+  path: string;
+  /** False for a deleted file: nothing to open or show. */
+  exists?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const editor = useDefaultTool("editor");
+  const sep = repo.includes("\\") ? "\\" : "/";
+  const absolute = `${repo}${sep}${path.split("/").join(sep)}`;
+  const copy = (text: string) =>
+    void navigator.clipboard?.writeText(text).then(() => toast.success(t("commit.copied")));
+  return (
+    <Menu.Root>
+      {/* A plain wrapper: the row component does not forward trigger props. */}
+      <Menu.Trigger asChild>
+        <div>{children}</div>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className="z-50 min-w-56 rounded-ui bg-bg-2 p-1 text-[0.923rem] shadow-ui ring-1 ring-[var(--border-strong)]">
+          <Menu.Item
+            className={itemClass}
+            disabled={!exists || !editor}
+            onSelect={() => editor && void openInTool(repo, editor, path)}
+          >
+            <Code size={13} />
+            {editor ? t("tools.openIn", { name: editor.name }) : t("tools.noEditor")}
+          </Menu.Item>
+          <Menu.Item
+            className={itemClass}
+            disabled={!exists}
+            onSelect={() => void revealInFileManager(absolute)}
+          >
+            <FolderOpen size={13} /> {t("tabs.reveal")}
+          </Menu.Item>
+          <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
+          <Menu.Item className={itemClass} onSelect={() => copy(path)}>
+            <Copy size={13} /> {t("tools.copyPath")}
+          </Menu.Item>
+          <Menu.Item className={itemClass} onSelect={() => copy(absolute)}>
+            <Copy size={13} /> {t("tools.copyFullPath")}
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}

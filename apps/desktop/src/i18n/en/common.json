@@ -400,7 +400,8 @@
       "files": "Changed files",
       "tabs": "Tabs",
       "repositories": "Repositories",
-      "preferences": "Preferences"
+      "preferences": "Preferences",
+      "openIn": "Open in"
     },
     "prefs": {
       "theme": "Theme: {{theme}}",
@@ -473,7 +474,10 @@
     "resetShortcut": "Restore the default shortcut of {{name}}",
     "conflict": "{{keys}} is already used by “{{name}}”.",
     "replace": "Replace",
-    "resetAll": "Restore all default shortcuts"
+    "resetAll": "Restore all default shortcuts",
+    "defaultEditor": "Editor",
+    "defaultTerminal": "Terminal",
+    "noneDetected": "None detected"
   },
   "remotes": {
     "fetch": "Fetch {{name}}",
@@ -493,5 +497,13 @@
     "removeBody": "Its remote-tracking branches are removed from this repository. Nothing changes on the server; adding the remote back and fetching restores them.",
     "remove": "Remove",
     "removed": "Removed {{name}}"
+  },
+  "tools": {
+    "openIn": "Open in {{name}}",
+    "openTerminalIn": "Open {{name}} here",
+    "noEditor": "No editor detected",
+    "copyPath": "Copy relative path",
+    "copyFullPath": "Copy full path",
+    "failed": "Could not start {{name}}: {{detail}}"
   }
 }

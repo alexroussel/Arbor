@@ -45,6 +45,7 @@ import { useRepoWatcher } from "./useRepoWatcher";
 import { useRepoCommands } from "./useRepoCommands";
 import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
 import { useShortcut } from "../../app/useShortcut";
+import { useOpenInPalette } from "../tools/useExternalTools";
 
 function ToolButton({
   icon,
@@ -129,6 +130,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const history = useUndo(repo.path, true);
   useAutoFetch(repo.path);
   useRepoWatcher(repo.path);
+  useOpenInPalette(repo.path);
   const remotes = useRemotes(repo.path);
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;

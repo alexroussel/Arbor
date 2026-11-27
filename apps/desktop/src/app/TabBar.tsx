@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ChevronDown,
+  Code,
   Copy,
   FolderGit2,
   FolderOpen,
@@ -9,6 +10,7 @@ import {
   Pencil,
   Plus,
   Settings,
+  SquareTerminal,
   UserRound,
   X,
 } from "lucide-react";
@@ -21,6 +23,7 @@ import { promptDialog } from "../components/Prompt";
 import { toast } from "../components/Toaster";
 import { revealInFileManager } from "../lib/openUrl";
 import { useShortcut } from "./useShortcut";
+import { openInTool, useDefaultTool } from "../features/tools/useExternalTools";
 
 function tabLabel(tab: Tab, t: (k: string) => string) {
   return tabTitle(tab) ?? t("tabs.newTab");
@@ -39,6 +42,8 @@ function TabMenu({ tab, children }: { tab: Tab; children: React.ReactNode }) {
   const { t } = useTranslation();
   const ui = useUi.getState();
   const repoPath = tab.kind === "repo" ? tab.repo.path : null;
+  const editor = useDefaultTool("editor");
+  const terminal = useDefaultTool("terminal");
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
@@ -61,6 +66,22 @@ function TabMenu({ tab, children }: { tab: Tab; children: React.ReactNode }) {
               >
                 <Pencil size={13} /> {t("tabs.rename")}
               </ContextMenu.Item>
+              {editor && (
+                <ContextMenu.Item
+                  className={itemClass}
+                  onSelect={() => repoPath && void openInTool(repoPath, editor)}
+                >
+                  <Code size={13} /> {t("tools.openIn", { name: editor.name })}
+                </ContextMenu.Item>
+              )}
+              {terminal && (
+                <ContextMenu.Item
+                  className={itemClass}
+                  onSelect={() => repoPath && void openInTool(repoPath, terminal)}
+                >
+                  <SquareTerminal size={13} /> {t("tools.openTerminalIn", { name: terminal.name })}
+                </ContextMenu.Item>
+              )}
               <ContextMenu.Item
                 className={itemClass}
                 onSelect={() => repoPath && void revealInFileManager(repoPath)}

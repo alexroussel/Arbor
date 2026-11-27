@@ -65,6 +65,10 @@ interface UiState extends DiffPrefs {
   /** Sets a command's keys, or restores its defaults with `null`. */
   setKeyOverride: (id: string, keys: string[] | null) => void;
   resetKeyOverrides: () => void;
+  /** Chosen external editor / terminal ids; null picks the first one detected. */
+  externalEditor: string | null;
+  externalTerminal: string | null;
+  setExternalTool: (kind: "editor" | "terminal", id: string | null) => void;
   language: LanguagePref;
   setLanguage: (l: LanguagePref) => void;
   /** Open preferences section, or null when the screen is closed. */
@@ -143,6 +147,10 @@ export const useUi = create<UiState>()(
           return { keyOverrides: { ...s.keyOverrides, [id]: keys } };
         }),
       resetKeyOverrides: () => set({ keyOverrides: {} }),
+      externalEditor: null,
+      externalTerminal: null,
+      setExternalTool: (kind, id) =>
+        set(kind === "editor" ? { externalEditor: id } : { externalTerminal: id }),
       language: "system",
       setLanguage: (language) => set({ language }),
       prefs: null,
@@ -262,6 +270,8 @@ export const useUi = create<UiState>()(
         autoFetchMinutes: s.autoFetchMinutes,
         language: s.language,
         keyOverrides: s.keyOverrides,
+        externalEditor: s.externalEditor,
+        externalTerminal: s.externalTerminal,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,
         diffMinimap: s.diffMinimap,

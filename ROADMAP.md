@@ -39,7 +39,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [ ] Clone (URL, folder, optional shallow depth, live progress)
 - [ ] Init (with `.gitignore` and license templates)
 - [x] Tabs: one tab = one repo; reorder by drag; dropdown of all open repos; hover = full path
-- [~] Tab context menu: rename (alias), close others, open in file manager / terminal / editor > Note: terminal and editor need external tool detection.
+- [x] Tab context menu: rename (alias), close others, open in file manager / terminal / editor
 - [ ] `Ctrl/Cmd + T` new tab, `Ctrl/Cmd + W` close, `Ctrl/Cmd + 1…9` go to tab
 - [x] Restore tabs on relaunch
 - [ ] Repository manager: sortable list (resizable columns), project folders, scan a parent folder
@@ -96,7 +96,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       prev/next change, search, ignore whitespace
 - [x] Stage / unstage / discard per hunk and per line
 - [~] Images: side-by-side, slider, difference; binaries: metadata > Note: binary metadata only.
-- [~] Edit in built-in editor (`Ctrl/Cmd + S`); open in external editor / diff tool > Note: built-in editing done; external tools pending.
+- [~] Edit in built-in editor (`Ctrl/Cmd + S`); open in external editor / diff tool > Note: external editor from the file context menu; external diff tools pending.
 
 ### 1.6 Sync and branches
 
@@ -119,8 +119,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.8 Command palette and shortcuts
 
-- [~] `Ctrl/Cmd + P` fuzzy palette: actions, branches, files, repos, tabs, preferences,
-  "Open in…" detected IDEs; frequency ranking > Note: all sources except "Open in…" IDEs, which need external tool detection.
+- [x] `Ctrl/Cmd + P` fuzzy palette: actions, branches, files, repos, tabs, preferences,
+      "Open in…" detected IDEs; frequency ranking
 - [x] Shortcuts screen (`Ctrl/Cmd + /`) with rebinding > Note: in Preferences › Shortcuts; conflicts offer to take the key over.
 
 ### 1.9 Status bar and preferences

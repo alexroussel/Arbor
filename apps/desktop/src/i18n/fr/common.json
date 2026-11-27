@@ -400,7 +400,8 @@
       "files": "Fichiers modifiés",
       "tabs": "Onglets",
       "repositories": "Dépôts",
-      "preferences": "Préférences"
+      "preferences": "Préférences",
+      "openIn": "Ouvrir dans"
     },
     "prefs": {
       "theme": "Thème : {{theme}}",
@@ -473,7 +474,10 @@
     "resetShortcut": "Rétablir le raccourci par défaut de {{name}}",
     "conflict": "{{keys}} est déjà utilisé par « {{name}} ».",
     "replace": "Remplacer",
-    "resetAll": "Rétablir tous les raccourcis par défaut"
+    "resetAll": "Rétablir tous les raccourcis par défaut",
+    "defaultEditor": "Éditeur",
+    "defaultTerminal": "Terminal",
+    "noneDetected": "Aucun détecté"
   },
   "remotes": {
     "fetch": "Fetch {{name}}",
@@ -493,5 +497,13 @@
     "removeBody": "Ses branches de suivi sont retirées de ce dépôt. Rien ne change sur le serveur : ajouter à nouveau le remote puis faire un fetch les restaure.",
     "remove": "Supprimer",
     "removed": "{{name}} supprimé"
+  },
+  "tools": {
+    "openIn": "Ouvrir dans {{name}}",
+    "openTerminalIn": "Ouvrir {{name}} ici",
+    "noEditor": "Aucun éditeur détecté",
+    "copyPath": "Copier le chemin relatif",
+    "copyFullPath": "Copier le chemin complet",
+    "failed": "Impossible de lancer {{name}} : {{detail}}"
   }
 }

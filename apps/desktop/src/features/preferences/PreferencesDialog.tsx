@@ -32,6 +32,7 @@ import { ShortcutEditor, capturingKeys } from "./ShortcutEditor";
 import { formatKeys } from "../../lib/keys";
 import type { PullMode } from "../../ipc";
 import { LANGUAGE_NAMES } from "../../i18n";
+import { pickTool, useExternalTools } from "../tools/useExternalTools";
 
 const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "general", icon: Settings2 },
@@ -43,7 +44,7 @@ const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "advanced", icon: Wrench },
   { id: "profiles", icon: UserRound, later: true },
   { id: "terminal", icon: SquareTerminal, later: true },
-  { id: "externalTools", icon: Wrench, later: true },
+  { id: "externalTools", icon: Wrench },
   { id: "integrations", icon: Plug, later: true },
   { id: "ai", icon: Bot, later: true },
 ];
@@ -121,6 +122,7 @@ function useRows(): Row[] {
   const { t } = useTranslation();
   const ui = useUi();
   const git = useGitInfo();
+  const tools = useExternalTools();
 
   const pullModes: PullMode[] = ["fastForward", "fastForwardOnly", "rebase", "fetchAll"];
   const diffModes: DiffMode[] = ["hunk", "inline", "split"];
@@ -275,6 +277,31 @@ function useRows(): Row[] {
         />
       ),
     },
+    ...(["editor", "terminal"] as const).map((kind) => {
+      const label = t(kind === "editor" ? "prefs.defaultEditor" : "prefs.defaultTerminal");
+      const found = (tools.data ?? []).filter((x) => x.kind === kind);
+      const current = pickTool(
+        tools.data,
+        kind,
+        kind === "editor" ? ui.externalEditor : ui.externalTerminal,
+      );
+      return {
+        id: `tool-${kind}`,
+        section: "externalTools" as const,
+        label,
+        hint: current?.program,
+        control: found.length ? (
+          <Select<string>
+            label={label}
+            value={current?.id ?? ""}
+            onChange={(id) => ui.setExternalTool(kind, id)}
+            options={found.map((x) => ({ value: x.id, label: x.name }))}
+          />
+        ) : (
+          <span className="text-fg-2">{tools.isPending ? "…" : t("prefs.noneDetected")}</span>
+        ),
+      };
+    }),
     {
       id: "restorePoints",
       section: "advanced",

@@ -22,6 +22,7 @@ import { useCommitDetails, useStaging } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useDrafts } from "./drafts";
 import type { DiffFile } from "../diff/DiffView";
+import { FileMenu } from "./FileMenu";
 
 const SUMMARY_SOFT_LIMIT = 72;
 
@@ -142,50 +143,56 @@ export function WipPanel({
   });
 
   const row = (f: FileChange, list: "staged" | "unstaged") => (
-    <FileRow
-      key={`${list}:${f.path}`}
-      path={f.path}
-      oldPath={f.oldPath}
-      status={f.status}
-      selected={
-        (focused?.list === list && focused.path === f.path) || openPath === `${list}:${f.path}`
-      }
-      onClick={() => {
-        setFocused({ list, path: f.path });
-        onOpenFile({ path: f.path, oldPath: f.oldPath, status: f.status, target: { kind: list } });
-      }}
-      actions={
-        list === "unstaged" ? (
-          <>
+    <FileMenu key={`${list}:${f.path}`} repo={path} path={f.path} exists={f.status !== "deleted"}>
+      <FileRow
+        path={f.path}
+        oldPath={f.oldPath}
+        status={f.status}
+        selected={
+          (focused?.list === list && focused.path === f.path) || openPath === `${list}:${f.path}`
+        }
+        onClick={() => {
+          setFocused({ list, path: f.path });
+          onOpenFile({
+            path: f.path,
+            oldPath: f.oldPath,
+            status: f.status,
+            target: { kind: list },
+          });
+        }}
+        actions={
+          list === "unstaged" ? (
+            <>
+              <IconButton
+                label={t("staging.discardFile")}
+                danger
+                onClick={() =>
+                  discard.mutate([f.path], {
+                    onSuccess: () => toast.success(t("staging.discarded")),
+                    onError: fail,
+                  })
+                }
+              >
+                <Trash2 size={13} />
+              </IconButton>
+              <IconButton
+                label={t("staging.stageFile")}
+                onClick={() => stage.mutate([f.path], { onError: fail })}
+              >
+                <ArrowDownToLine size={13} />
+              </IconButton>
+            </>
+          ) : (
             <IconButton
-              label={t("staging.discardFile")}
-              danger
-              onClick={() =>
-                discard.mutate([f.path], {
-                  onSuccess: () => toast.success(t("staging.discarded")),
-                  onError: fail,
-                })
-              }
+              label={t("staging.unstageFile")}
+              onClick={() => unstage.mutate([f.path], { onError: fail })}
             >
-              <Trash2 size={13} />
+              <ArrowUpFromLine size={13} />
             </IconButton>
-            <IconButton
-              label={t("staging.stageFile")}
-              onClick={() => stage.mutate([f.path], { onError: fail })}
-            >
-              <ArrowDownToLine size={13} />
-            </IconButton>
-          </>
-        ) : (
-          <IconButton
-            label={t("staging.unstageFile")}
-            onClick={() => unstage.mutate([f.path], { onError: fail })}
-          >
-            <ArrowUpFromLine size={13} />
-          </IconButton>
-        )
-      }
-    />
+          )
+        }
+      />
+    </FileMenu>
   );
 
   const over = draft.summary.length - SUMMARY_SOFT_LIMIT;
@@ -223,7 +230,9 @@ export function WipPanel({
           className="min-h-12 flex-1 overflow-y-auto px-1.5"
         >
           {status.conflicted.map((f) => (
-            <FileRow key={`c:${f.path}`} path={f.path} status="conflicted" />
+            <FileMenu key={`c:${f.path}`} repo={path} path={f.path}>
+              <FileRow path={f.path} status="conflicted" />
+            </FileMenu>
           ))}
           {status.unstaged.map((f) => row(f, "unstaged"))}
           {status.unstaged.length === 0 && status.conflicted.length === 0 && (
@@ -435,33 +444,34 @@ export function CommitInfoPanel({
           {isLoading &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
           {data?.files.map((f) => (
-            <FileRow
-              key={f.path}
-              path={f.path}
-              oldPath={f.oldPath}
-              status={f.status}
-              selected={openPath === `${row.sha}:${f.path}`}
-              onClick={() =>
-                onOpenFile({
-                  path: f.path,
-                  oldPath: f.oldPath,
-                  status: f.status,
-                  target: { kind: "commit", sha: row.sha },
-                })
-              }
-              trailing={
-                <span className="shrink-0 font-mono text-[0.846rem]">
-                  {f.binary ? (
-                    <span className="text-fg-2">{t("commit.binary")}</span>
-                  ) : (
-                    <>
-                      <span className="text-[var(--file-added)]">+{f.additions}</span>{" "}
-                      <span className="text-[var(--file-deleted)]">−{f.deletions}</span>
-                    </>
-                  )}
-                </span>
-              }
-            />
+            <FileMenu key={f.path} repo={path} path={f.path} exists={f.status !== "deleted"}>
+              <FileRow
+                path={f.path}
+                oldPath={f.oldPath}
+                status={f.status}
+                selected={openPath === `${row.sha}:${f.path}`}
+                onClick={() =>
+                  onOpenFile({
+                    path: f.path,
+                    oldPath: f.oldPath,
+                    status: f.status,
+                    target: { kind: "commit", sha: row.sha },
+                  })
+                }
+                trailing={
+                  <span className="shrink-0 font-mono text-[0.846rem]">
+                    {f.binary ? (
+                      <span className="text-fg-2">{t("commit.binary")}</span>
+                    ) : (
+                      <>
+                        <span className="text-[var(--file-added)]">+{f.additions}</span>{" "}
+                        <span className="text-[var(--file-deleted)]">−{f.deletions}</span>
+                      </>
+                    )}
+                  </span>
+                }
+              />
+            </FileMenu>
           ))}
           {data && data.files.length === 0 && (
             <p className="px-2 py-1.5 text-fg-3">{t("commit.noFiles")}</p>
