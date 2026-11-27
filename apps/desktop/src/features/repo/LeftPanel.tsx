@@ -9,10 +9,11 @@ import {
   Folder,
   GitBranch,
   Laptop,
+  Plus,
   Search,
   Tag,
 } from "lucide-react";
-import type { GraphRef } from "../../ipc";
+import type { GraphRef, RemoteInfo } from "../../ipc";
 import { fuzzyMatch } from "../../lib/fuzzy";
 
 type SectionId = "local" | "remote" | "tags" | "stashes";
@@ -55,10 +56,23 @@ interface Props {
   onPick: (ref: GraphRef) => void;
   onActivate?: (ref: GraphRef) => void;
   wrapRef?: (ref: GraphRef, element: React.ReactElement) => React.ReactNode;
+  /** Configured remotes, including those without any fetched branch yet. */
+  remotes?: RemoteInfo[];
+  wrapRemote?: (remote: RemoteInfo, element: React.ReactElement) => React.ReactNode;
+  onAddRemote?: () => void;
   selectedRow: number | null;
 }
 
-export function LeftPanel({ refs, onPick, onActivate, wrapRef, selectedRow }: Props) {
+export function LeftPanel({
+  refs,
+  onPick,
+  onActivate,
+  wrapRef,
+  remotes: configured = [],
+  wrapRemote,
+  onAddRemote,
+  selectedRow,
+}: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -173,41 +187,74 @@ export function LeftPanel({ refs, onPick, onActivate, wrapRef, selectedRow }: Pr
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
         {sections.map((s) => {
           const open = !collapsed.has(s.id);
-          const remotes = s.id === "remote" ? [...new Set(s.refs.map((r) => r.remote ?? ""))] : [];
+          const { remote: remoteFilter, text: remoteText } = parseRefFilter(query);
+          const remotes =
+            s.id === "remote"
+              ? [
+                  ...new Set([
+                    // Remotes without branches only show when the filter does not hide them.
+                    ...configured
+                      .map((r) => r.name)
+                      .filter((n) =>
+                        remoteFilter
+                          ? n === remoteFilter
+                          : !remoteText || fuzzyMatch(remoteText, n) !== null,
+                      ),
+                    ...s.refs.map((r) => r.remote ?? ""),
+                  ]),
+                ].sort((a, b) => a.localeCompare(b))
+              : [];
           return (
             <section key={s.id} className="mb-1">
-              <button
-                className="flex h-7 w-full items-center gap-1 rounded-[4px] px-1.5 text-[0.846rem] font-semibold uppercase tracking-wide text-fg-2 hover:text-fg-0"
-                onClick={() => toggle(s.id)}
-                aria-expanded={open}
-              >
-                {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                {s.id === "local" ? (
-                  <Laptop size={12} />
-                ) : s.id === "remote" ? (
-                  <Cloud size={12} />
-                ) : null}
-                <span className="flex-1 text-left">{s.title}</span>
-                <span className="rounded-full bg-bg-3 px-1.5 font-medium tabular-nums">
-                  {s.refs.length}
-                </span>
-              </button>
+              <div className="group/header flex items-center">
+                <button
+                  className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-[4px] px-1.5 text-[0.846rem] font-semibold uppercase tracking-wide text-fg-2 hover:text-fg-0"
+                  onClick={() => toggle(s.id)}
+                  aria-expanded={open}
+                >
+                  {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  {s.id === "local" ? (
+                    <Laptop size={12} />
+                  ) : s.id === "remote" ? (
+                    <Cloud size={12} />
+                  ) : null}
+                  <span className="flex-1 text-left">{s.title}</span>
+                  <span className="rounded-full bg-bg-3 px-1.5 font-medium tabular-nums">
+                    {s.refs.length}
+                  </span>
+                </button>
+                {s.id === "remote" && onAddRemote && (
+                  <button
+                    onClick={onAddRemote}
+                    aria-label={t("remotes.addTitle")}
+                    title={t("remotes.addTitle")}
+                    className="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-fg-2 hover:bg-bg-3 hover:text-fg-0"
+                  >
+                    <Plus size={13} />
+                  </button>
+                )}
+              </div>
               {open &&
                 (s.id === "remote"
                   ? remotes.map((remote) => {
                       const key = `remote-root:${remote}`;
                       const ropen = !collapsed.has(key) || query !== "";
+                      const info = configured.find((r) => r.name === remote);
+                      const header = (
+                        <button
+                          title={info?.fetchUrl}
+                          className="flex h-6 w-full items-center gap-1 rounded-[4px] px-2 text-left text-fg-1 hover:bg-bg-3"
+                          onClick={() => toggle(key)}
+                          aria-expanded={ropen}
+                        >
+                          {ropen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                          <Cloud size={13} className="text-fg-2" />
+                          {remote}
+                        </button>
+                      );
                       return (
                         <div key={key}>
-                          <button
-                            className="flex h-6 w-full items-center gap-1 rounded-[4px] px-2 text-left text-fg-1 hover:bg-bg-3"
-                            onClick={() => toggle(key)}
-                            aria-expanded={ropen}
-                          >
-                            {ropen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                            <Cloud size={13} className="text-fg-2" />
-                            {remote}
-                          </button>
+                          {info && wrapRemote ? wrapRemote(info, header) : header}
                           {ropen &&
                             renderTree(
                               buildTree(
@@ -227,7 +274,7 @@ export function LeftPanel({ refs, onPick, onActivate, wrapRef, selectedRow }: Pr
                       0,
                       s.id,
                     ))}
-              {open && s.refs.length === 0 && (
+              {open && s.refs.length === 0 && remotes.length === 0 && (
                 <p className="px-6 py-1 text-fg-3">
                   {query ? t("panel.noMatch") : t("panel.empty")}
                 </p>

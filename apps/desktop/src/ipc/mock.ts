@@ -8,6 +8,7 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import type {
   CommitFile,
+  RemoteInfo,
   EntrySummary,
   FileChange,
   GraphRef,
@@ -81,6 +82,13 @@ export function createMockBackend(
   const listeners = new Set<OpEventListener>();
   const cancelled = new Set<string>();
   const now = Date.now();
+  let remotes: RemoteInfo[] = [
+    {
+      name: "origin",
+      fetchUrl: "https://example.com/demo/orchard.git",
+      pushUrl: "https://example.com/demo/orchard.git",
+    },
+  ];
   let lastFetchSec: number | null = Math.floor(now / 1000) - 17 * 60;
   let recent: RecentRepo[] = recentFixture.map(({ lastOpenedAgoMin, ...r }) => ({
     ...r,
@@ -539,18 +547,30 @@ This change keeps the **task list** responsive and adds tests.
     },
     deleteTag: quick,
     async listRemotes() {
-      return ok([
-        {
-          name: "origin",
-          fetchUrl: "https://example.com/demo/orchard.git",
-          pushUrl: "https://example.com/demo/orchard.git",
-        },
-      ]);
+      return ok(remotes.map((r) => ({ ...r })));
     },
-    addRemote: quick,
-    renameRemote: quick,
-    setRemoteUrl: quick,
-    removeRemote: quick,
+    async addRemote(_path, name, url) {
+      await delay(latency / 2);
+      if (remotes.some((r) => r.name === name))
+        return err("git_failed", `git exited with status 3: error: remote ${name} already exists.`);
+      remotes.push({ name, fetchUrl: url, pushUrl: url });
+      return ok(null);
+    },
+    async renameRemote(_path, from, to) {
+      await delay(latency / 2);
+      remotes = remotes.map((r) => (r.name === from ? { ...r, name: to } : r));
+      return ok(null);
+    },
+    async setRemoteUrl(_path, name, url) {
+      await delay(latency / 2);
+      remotes = remotes.map((r) => (r.name === name ? { ...r, fetchUrl: url, pushUrl: url } : r));
+      return ok(null);
+    },
+    async removeRemote(_path, name) {
+      await delay(latency / 2);
+      remotes = remotes.filter((r) => r.name !== name);
+      return ok(null);
+    },
     async journalState() {
       return { undo: journal.undo.at(-1) ?? null, redo: journal.redo.at(-1) ?? null };
     },

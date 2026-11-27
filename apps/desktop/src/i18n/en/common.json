@@ -462,5 +462,24 @@
       "integrations": "Integrations",
       "ai": "AI"
     }
+  },
+  "remotes": {
+    "fetch": "Fetch {{name}}",
+    "fetched": "Fetched {{name}}",
+    "edit": "Edit name and URL…",
+    "copyUrl": "Copy URL",
+    "removeItem": "Remove {{name}}",
+    "addTitle": "Add remote",
+    "add": "Add",
+    "name": "Name",
+    "url": "URL",
+    "added": "Added {{name}}",
+    "editTitle": "Edit remote {{name}}",
+    "save": "Save",
+    "saved": "Saved {{name}}",
+    "removeTitle": "Remove remote {{name}}?",
+    "removeBody": "Its remote-tracking branches are removed from this repository. Nothing changes on the server; adding the remote back and fetching restores them.",
+    "remove": "Remove",
+    "removed": "Removed {{name}}"
   }
 }

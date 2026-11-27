@@ -462,5 +462,24 @@
       "integrations": "Intégrations",
       "ai": "IA"
     }
+  },
+  "remotes": {
+    "fetch": "Fetch {{name}}",
+    "fetched": "{{name}} récupéré",
+    "edit": "Modifier le nom et l'URL…",
+    "copyUrl": "Copier l'URL",
+    "removeItem": "Supprimer {{name}}",
+    "addTitle": "Ajouter un remote",
+    "add": "Ajouter",
+    "name": "Nom",
+    "url": "URL",
+    "added": "{{name}} ajouté",
+    "editTitle": "Modifier le remote {{name}}",
+    "save": "Enregistrer",
+    "saved": "{{name}} enregistré",
+    "removeTitle": "Supprimer le remote {{name}} ?",
+    "removeBody": "Ses branches de suivi sont retirées de ce dépôt. Rien ne change sur le serveur : ajouter à nouveau le remote puis faire un fetch les restaure.",
+    "remove": "Supprimer",
+    "removed": "{{name}} supprimé"
   }
 }

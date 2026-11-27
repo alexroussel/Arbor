@@ -107,7 +107,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Remote branch checkout creates tracking branch; auto-stash on checkout
 - [~] Stash: create (message, include untracked), apply, pop, drop, diff, rename > Note: diff and rename pending.
 - [x] Tags: create, push, delete local/remote
-- [~] Remotes: add, rename, edit URL, remove, fetch one > Note: backend and IPC done; UI pending.
+- [x] Remotes: add, rename, edit URL, remove, fetch one > Note: from the Remote section of the left panel (+ button and context menu).
 - [x] Auth via credential helpers / SSH agent; clear auth error screen with "Configure"
 
 ### 1.7 Undo / Redo

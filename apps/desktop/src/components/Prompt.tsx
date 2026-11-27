@@ -24,7 +24,15 @@ interface PromptOptions {
   confirm: string;
   validate?: (value: string) => string | null;
   /** Optional second, multi-line field (e.g. a tag message). */
-  secondary?: { label: string; placeholder?: string };
+  secondary?: {
+    label: string;
+    placeholder?: string;
+    initial?: string;
+    /** A one-line input instead of a text area. */
+    singleLine?: boolean;
+    /** The confirm button stays disabled while this field is empty. */
+    required?: boolean;
+  };
 }
 
 type Request = (ConfirmOptions | PromptOptions) & { resolve: (v: unknown) => void };
@@ -64,7 +72,9 @@ export function DialogHost() {
 function DialogBody({ request }: { request: Request }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(request.kind === "prompt" ? (request.initial ?? "") : "");
-  const [secondary, setSecondary] = useState("");
+  const [secondary, setSecondary] = useState(
+    request.kind === "prompt" ? (request.secondary?.initial ?? "") : "",
+  );
   const close = (result: unknown) => {
     useDialogs.getState().set(null);
     request.resolve(result);
@@ -72,11 +82,13 @@ function DialogBody({ request }: { request: Request }) {
   const error = request.kind === "prompt" && value ? (request.validate?.(value) ?? null) : null;
   const ready =
     request.kind === "prompt"
-      ? value.trim().length > 0 && !error
+      ? value.trim().length > 0 &&
+        !error &&
+        (!request.secondary?.required || secondary.trim().length > 0)
       : !request.typeToConfirm || value === request.typeToConfirm;
   const submit = () => {
     if (!ready) return;
-    close(request.kind === "prompt" ? { value: value.trim(), secondary } : true);
+    close(request.kind === "prompt" ? { value: value.trim(), secondary: secondary.trim() } : true);
   };
   return (
     <Dialog
@@ -118,12 +130,21 @@ function DialogBody({ request }: { request: Request }) {
             </Field>
             {request.secondary && (
               <Field label={request.secondary.label}>
-                <textarea
-                  className={`${inputClass} h-20 resize-none py-1.5`}
-                  value={secondary}
-                  placeholder={request.secondary.placeholder}
-                  onChange={(e) => setSecondary(e.target.value)}
-                />
+                {request.secondary.singleLine ? (
+                  <input
+                    className={inputClass}
+                    value={secondary}
+                    placeholder={request.secondary.placeholder}
+                    onChange={(e) => setSecondary(e.target.value)}
+                  />
+                ) : (
+                  <textarea
+                    className={`${inputClass} h-20 resize-none py-1.5`}
+                    value={secondary}
+                    placeholder={request.secondary.placeholder}
+                    onChange={(e) => setSecondary(e.target.value)}
+                  />
+                )}
               </Field>
             )}
           </>

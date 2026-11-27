@@ -35,10 +35,10 @@ function diffKey(f: DiffFile) {
 import { useGraphMeta, useGraphRows } from "../graph/useGraph";
 import { LeftPanel } from "./LeftPanel";
 import { CommitInfoPanel, RangePanel, WipPanel } from "./CommitPanel";
-import { useWorkingStatus } from "./useRepoData";
+import { useRemotes, useWorkingStatus } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useRepoOps } from "./useRepoOps";
-import { CommitMenu, RefMenu, type MenuContext } from "./menus";
+import { CommitMenu, RefMenu, RemoteMenu, type MenuContext } from "./menus";
 import { PullButton } from "./PullButton";
 import { useUndo } from "./useUndo";
 import { useAutoFetch } from "./useAutoFetch";
@@ -127,6 +127,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const ops = useRepoOps(repo.path);
   const history = useUndo(repo.path, true);
   useAutoFetch(repo.path);
+  const remotes = useRemotes(repo.path);
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
   const hasUpstream = Boolean(status.data?.upstream);
@@ -310,6 +311,13 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     <RefMenu r={r} ctx={menuCtx}>
                       {el}
                     </RefMenu>
+                  )}
+                  remotes={remotes.data}
+                  onAddRemote={() => void ops.addRemote()}
+                  wrapRemote={(r, el) => (
+                    <RemoteMenu remote={r} ctx={menuCtx}>
+                      {el}
+                    </RemoteMenu>
                   )}
                 />
               ) : (

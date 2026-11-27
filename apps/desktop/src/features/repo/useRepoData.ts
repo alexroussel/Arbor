@@ -2,6 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getBackend, unwrap, type CommitRequest, type Commands } from "../../ipc";
 
 export const statusKey = (path: string) => ["status", path] as const;
+export const remotesKey = (path: string) => ["remotes", path] as const;
+
+export function useRemotes(path: string) {
+  return useQuery({
+    queryKey: remotesKey(path),
+    queryFn: async () => unwrap(await (await getBackend()).commands.listRemotes(path)),
+  });
+}
 export const detailsKey = (path: string, sha: string) => ["commit", path, sha] as const;
 
 export function useWorkingStatus(path: string) {

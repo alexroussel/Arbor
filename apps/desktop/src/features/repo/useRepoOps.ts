@@ -5,7 +5,7 @@ import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
 import { confirmDialog, promptDialog } from "../../components/Prompt";
 import { useErrorMessage } from "../welcome/useRepoActions";
-import { statusKey } from "./useRepoData";
+import { remotesKey, statusKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
 
 let opCounter = 0;
@@ -25,6 +25,7 @@ export function useRepoOps(path: string) {
       qc.invalidateQueries({ queryKey: ["diff", path] }),
       qc.invalidateQueries({ queryKey: ["journal", path] }),
       qc.invalidateQueries({ queryKey: ["last-fetch", path] }),
+      qc.invalidateQueries({ queryKey: remotesKey(path) }),
     ]);
   };
 
@@ -66,6 +67,77 @@ export function useRepoOps(path: string) {
         async () =>
           unwrap(await (await commands()).fetchRemote(newOpId("fetch"), path, null, true)),
         t("sync.fetched"),
+      );
+    },
+
+    async fetchRemote(remote: string) {
+      await act(
+        async () =>
+          unwrap(await (await commands()).fetchRemote(newOpId("fetch"), path, remote, true)),
+        t("remotes.fetched", { name: remote }),
+      );
+    },
+
+    async addRemote() {
+      const r = await promptDialog({
+        title: t("remotes.addTitle"),
+        label: t("remotes.name"),
+        placeholder: "upstream",
+        confirm: t("remotes.add"),
+        validate: validateRef,
+        secondary: {
+          label: t("remotes.url"),
+          placeholder: "https://example.com/owner/repo.git",
+          singleLine: true,
+          required: true,
+        },
+      });
+      if (!r) return;
+      await act(
+        async () => unwrap(await (await commands()).addRemote(path, r.value, r.secondary)),
+        t("remotes.added", { name: r.value }),
+      );
+      // Fetching right away fills the new remote's branches in the graph.
+      await ops.fetchRemote(r.value);
+    },
+
+    async editRemote(remote: { name: string; fetchUrl: string }) {
+      const r = await promptDialog({
+        title: t("remotes.editTitle", { name: remote.name }),
+        label: t("remotes.name"),
+        initial: remote.name,
+        confirm: t("remotes.save"),
+        validate: validateRef,
+        secondary: {
+          label: t("remotes.url"),
+          initial: remote.fetchUrl,
+          singleLine: true,
+          required: true,
+        },
+      });
+      if (!r) return;
+      const c = await commands();
+      await act(
+        async () => {
+          if (r.secondary !== remote.fetchUrl)
+            unwrap(await c.setRemoteUrl(path, remote.name, r.secondary));
+          if (r.value !== remote.name) unwrap(await c.renameRemote(path, remote.name, r.value));
+        },
+        t("remotes.saved", { name: r.value }),
+      );
+    },
+
+    async removeRemote(name: string) {
+      const ok = await confirmDialog({
+        title: t("remotes.removeTitle", { name }),
+        body: t("remotes.removeBody"),
+        confirm: t("remotes.remove"),
+        danger: true,
+      });
+      if (!ok) return;
+      await act(
+        async () => unwrap(await (await commands()).removeRemote(path, name)),
+        t("remotes.removed", { name }),
       );
     },
 

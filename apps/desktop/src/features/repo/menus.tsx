@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
+  CloudDownload,
   Copy,
   GitBranch,
   GitBranchPlus,
@@ -14,7 +15,7 @@ import {
   Tag,
   Trash2,
 } from "lucide-react";
-import type { GraphRef, GraphRow } from "../../ipc";
+import type { GraphRef, GraphRow, RemoteInfo } from "../../ipc";
 import type { RepoOps } from "./useRepoOps";
 
 const itemClass =
@@ -273,6 +274,49 @@ export function RefMenu({
       <Menu.Portal>
         <Menu.Content className={contentClass}>
           <RefItems r={r} ctx={ctx} />
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** Context menu of a remote in the left panel. */
+export function RemoteMenu({
+  remote,
+  ctx,
+  children,
+}: {
+  remote: RemoteInfo;
+  ctx: MenuContext;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { ops } = ctx;
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{children}</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className={contentClass}>
+          <Item
+            icon={<CloudDownload size={13} />}
+            onSelect={() => void ops.fetchRemote(remote.name)}
+          >
+            {t("remotes.fetch", { name: remote.name })}
+          </Item>
+          <Item icon={<Pencil size={13} />} onSelect={() => void ops.editRemote(remote)}>
+            {t("remotes.edit")}
+          </Item>
+          <Item icon={<Copy size={13} />} onSelect={() => ops.copy(remote.fetchUrl)}>
+            {t("remotes.copyUrl")}
+          </Item>
+          <Separator />
+          <Item
+            icon={<Trash2 size={13} />}
+            danger
+            onSelect={() => void ops.removeRemote(remote.name)}
+          >
+            {t("remotes.removeItem", { name: remote.name })}
+          </Item>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
