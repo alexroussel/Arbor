@@ -43,6 +43,13 @@ export function useGlobalCommands() {
         run: () => (ui().prefs ? ui().closePrefs() : ui().openPrefs()),
       }),
       registerCommand({
+        id: "prefs.shortcuts",
+        titleKey: "commands.shortcuts",
+        keys: ["$mod+Slash"],
+        allowInInput: true,
+        run: () => (ui().prefs === "shortcuts" ? ui().closePrefs() : ui().openPrefs("shortcuts")),
+      }),
+      registerCommand({
         id: "view.zoomIn",
         titleKey: "commands.zoomIn",
         keys: ["$mod+Equal", "$mod+Shift+Equal", "$mod+NumpadAdd"],

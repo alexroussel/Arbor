@@ -3,6 +3,7 @@
  * command palette and menus in phase 1, so a command is declared exactly once.
  */
 import { tinykeys } from "tinykeys";
+import { normalizeBinding } from "./keys";
 
 export interface Command {
   id: string;
@@ -16,6 +17,12 @@ export interface Command {
   /** Keep out of the command palette (e.g. one of many numbered shortcuts). */
   hidden?: boolean;
   run: () => void;
+}
+
+/** A command as seen by the UI: `keys` includes the user's rebinding, if any. */
+export interface ResolvedCommand extends Command {
+  defaultKeys: string[];
+  customized: boolean;
 }
 
 /** An entry of the command palette contributed by a feature (branches, files, tabs…). */
@@ -55,8 +62,37 @@ export function registerCommand(command: Command): () => void {
   };
 }
 
-export function getCommands(): Command[] {
-  return [...registry.values()];
+/** User rebindings, by command id (an empty list removes the shortcut). */
+let overrides: Record<string, string[]> = {};
+
+export function setKeyOverrides(next: Record<string, string[]>) {
+  if (next === overrides) return;
+  overrides = next;
+  listeners.forEach((l) => l());
+}
+
+function resolve(cmd: Command): ResolvedCommand {
+  const custom = overrides[cmd.id];
+  return {
+    ...cmd,
+    keys: custom ?? cmd.keys,
+    defaultKeys: cmd.keys ?? [],
+    customized: custom !== undefined,
+  };
+}
+
+export function getCommands(): ResolvedCommand[] {
+  return [...registry.values()].map(resolve);
+}
+
+/** The command already using `binding` (other than `exceptId`), if any. */
+export function findKeyConflict(binding: string, exceptId?: string): ResolvedCommand | null {
+  const wanted = normalizeBinding(binding);
+  return (
+    getCommands().find(
+      (c) => c.id !== exceptId && (c.keys ?? []).some((k) => normalizeBinding(k) === wanted),
+    ) ?? null
+  );
 }
 
 export function runCommand(id: string): boolean {
@@ -86,7 +122,7 @@ export function bindCommandKeys(target: Window | HTMLElement = window): () => vo
   const bind = () => {
     unbind();
     const map: Record<string, (e: KeyboardEvent) => void> = {};
-    for (const cmd of registry.values()) {
+    for (const cmd of getCommands()) {
       for (const key of cmd.keys ?? []) {
         map[key] = (e) => {
           if (!cmd.allowInInput && isTextInput(e.target)) return;

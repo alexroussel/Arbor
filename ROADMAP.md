@@ -121,14 +121,14 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 - [~] `Ctrl/Cmd + P` fuzzy palette: actions, branches, files, repos, tabs, preferences,
   "Open in…" detected IDEs; frequency ranking > Note: all sources except "Open in…" IDEs, which need external tool detection.
-- [ ] Shortcuts screen (`Ctrl/Cmd + /`) with rebinding
+- [x] Shortcuts screen (`Ctrl/Cmd + /`) with rebinding > Note: in Preferences › Shortcuts; conflicts offer to take the key over. Tooltips still show default keys.
 
 ### 1.9 Status bar and preferences
 
 - [ ] Status bar: Launchpad summary slot, running op with progress + cancel, zoom selector
 - [~] Preferences: General, Profiles, Appearance, Editor, Git, Terminal, External tools,
   Integrations, AI, Shortcuts, Language, Advanced; search > Note: screen, search and the
-  General, Appearance, Editor, Git, Language, Shortcuts (read-only) and Advanced sections
+  General, Appearance, Editor, Git, Language, Shortcuts and Advanced sections
   done; Profiles, Terminal, External tools, Integrations and AI arrive with their features.
 
 **AC Phase 1**

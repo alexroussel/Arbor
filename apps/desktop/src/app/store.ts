@@ -60,6 +60,11 @@ interface UiState extends DiffPrefs {
   setAutoStash: (v: boolean) => void;
   autoFetchMinutes: AutoFetchMinutes;
   setAutoFetchMinutes: (m: AutoFetchMinutes) => void;
+  /** Rebound shortcuts by command id; absent means the default keys. */
+  keyOverrides: Record<string, string[]>;
+  /** Sets a command's keys, or restores its defaults with `null`. */
+  setKeyOverride: (id: string, keys: string[] | null) => void;
+  resetKeyOverrides: () => void;
   language: LanguagePref;
   setLanguage: (l: LanguagePref) => void;
   /** Open preferences section, or null when the screen is closed. */
@@ -125,6 +130,19 @@ export const useUi = create<UiState>()(
       setAutoStash: (autoStash) => set({ autoStash }),
       autoFetchMinutes: 0,
       setAutoFetchMinutes: (autoFetchMinutes) => set({ autoFetchMinutes }),
+      keyOverrides: {},
+      setKeyOverride: (id, keys) =>
+        set((s) => {
+          if (keys === null) {
+            return {
+              keyOverrides: Object.fromEntries(
+                Object.entries(s.keyOverrides).filter(([k]) => k !== id),
+              ),
+            };
+          }
+          return { keyOverrides: { ...s.keyOverrides, [id]: keys } };
+        }),
+      resetKeyOverrides: () => set({ keyOverrides: {} }),
       language: "system",
       setLanguage: (language) => set({ language }),
       prefs: null,
@@ -243,6 +261,7 @@ export const useUi = create<UiState>()(
         autoStash: s.autoStash,
         autoFetchMinutes: s.autoFetchMinutes,
         language: s.language,
+        keyOverrides: s.keyOverrides,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,
         diffMinimap: s.diffMinimap,

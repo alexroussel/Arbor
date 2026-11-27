@@ -131,7 +131,8 @@
     "toggleRightPanel": "Toggle commit panel",
     "goToHead": "Go to HEAD",
     "searchCommits": "Search commits",
-    "openPreferences": "Open preferences"
+    "openPreferences": "Open preferences",
+    "shortcuts": "Keyboard shortcuts"
   },
   "graph": {
     "label": "Commit graph",
@@ -421,7 +422,6 @@
     "results": "Results for “{{query}}”",
     "noResults": "No matching preference.",
     "later": "This section arrives in a later version of Arbor.",
-    "rebindLater": "Shortcuts can be rebound in an upcoming version.",
     "off": "Off",
     "everyMinutes_one": "Every minute",
     "everyMinutes_other": "Every {{count}} minutes",
@@ -461,7 +461,16 @@
       "externalTools": "External tools",
       "integrations": "Integrations",
       "ai": "AI"
-    }
+    },
+    "custom": "custom",
+    "pressKeys": "Press keys… (Esc to cancel)",
+    "noShortcut": "None",
+    "editShortcut": "Change the shortcut of {{name}}",
+    "removeShortcut": "Remove the shortcut of {{name}}",
+    "resetShortcut": "Restore the default shortcut of {{name}}",
+    "conflict": "{{keys}} is already used by “{{name}}”.",
+    "replace": "Replace",
+    "resetAll": "Restore all default shortcuts"
   },
   "remotes": {
     "fetch": "Fetch {{name}}",

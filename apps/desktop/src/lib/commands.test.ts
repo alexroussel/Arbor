@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bindCommandKeys, getCommands, registerCommand, runCommand } from "./commands";
+import {
+  bindCommandKeys,
+  findKeyConflict,
+  getCommands,
+  registerCommand,
+  runCommand,
+  setKeyOverrides,
+} from "./commands";
 
 const offs: (() => void)[] = [];
 afterEach(() => offs.splice(0).forEach((f) => f()));
@@ -50,5 +57,40 @@ describe("command registry", () => {
     press(input, { key: "l", code: "KeyL", ctrlKey: true });
     expect(runAnywhere).toHaveBeenCalledOnce();
     input.remove();
+  });
+});
+
+describe("key overrides", () => {
+  afterEach(() => setKeyOverrides({}));
+
+  it("rebinds a command and reports conflicts", () => {
+    const run = vi.fn();
+    offs.push(registerCommand({ id: "t.r", titleKey: "x", keys: ["Control+KeyK"], run }));
+    offs.push(registerCommand({ id: "t.s", titleKey: "y", keys: ["Control+KeyJ"], run: vi.fn() }));
+    offs.push(bindCommandKeys(window));
+
+    setKeyOverrides({ "t.r": ["Control+Alt+KeyM"] });
+    const cmd = getCommands().find((c) => c.id === "t.r");
+    expect(cmd?.keys).toEqual(["Control+Alt+KeyM"]);
+    expect(cmd?.defaultKeys).toEqual(["Control+KeyK"]);
+    expect(cmd?.customized).toBe(true);
+
+    press(document.body, { code: "KeyK", key: "k", ctrlKey: true });
+    expect(run).not.toHaveBeenCalled();
+    press(document.body, { code: "KeyM", key: "m", ctrlKey: true, altKey: true });
+    expect(run).toHaveBeenCalledOnce();
+
+    expect(findKeyConflict("Control+KeyJ")?.id).toBe("t.s");
+    expect(findKeyConflict("Alt+Control+KeyM")?.id).toBe("t.r");
+    expect(findKeyConflict("Control+Alt+KeyM", "t.r")).toBeNull();
+  });
+
+  it("an empty override removes the shortcut", () => {
+    const run = vi.fn();
+    offs.push(registerCommand({ id: "t.u", titleKey: "x", keys: ["Control+KeyU"], run }));
+    offs.push(bindCommandKeys(window));
+    setKeyOverrides({ "t.u": [] });
+    press(document.body, { code: "KeyU", key: "u", ctrlKey: true });
+    expect(run).not.toHaveBeenCalled();
   });
 });

@@ -17,6 +17,7 @@ import { useTabSession } from "./useTabSession";
 import { AuthHelpDialog } from "../features/repo/AuthHelp";
 import { PreferencesDialog } from "../features/preferences/PreferencesDialog";
 import { detectLanguage } from "../i18n";
+import { setKeyOverrides } from "../lib/commands";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 
 export function useGitInfo() {
@@ -39,6 +40,9 @@ export function App() {
   usePaletteSources();
 
   useTabSession();
+
+  const keyOverrides = useUi((s) => s.keyOverrides);
+  useEffect(() => setKeyOverrides(keyOverrides), [keyOverrides]);
 
   const language = useUi((s) => s.language);
   useEffect(() => {

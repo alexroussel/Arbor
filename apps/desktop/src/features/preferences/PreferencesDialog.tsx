@@ -16,7 +16,6 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { Kbd } from "@arbor/ui";
 import {
   AUTO_FETCH_STEPS,
   THEMES,
@@ -29,6 +28,7 @@ import {
 } from "../../app/store";
 import { useGitInfo } from "../../app/App";
 import { getCommands } from "../../lib/commands";
+import { ShortcutEditor, capturingKeys } from "./ShortcutEditor";
 import { formatKeys } from "../../lib/keys";
 import type { PullMode } from "../../ipc";
 import { LANGUAGE_NAMES } from "../../i18n";
@@ -285,36 +285,12 @@ function useRows(): Row[] {
   ];
 }
 
-function useShortcuts(query: string) {
+/** Number of visible commands whose title matches `query`. */
+function useShortcutMatches(query: string) {
   const { t } = useTranslation();
-  return getCommands()
-    .filter((c) => !c.hidden && c.keys?.length)
-    .map((c) => ({ id: c.id, title: t(c.titleKey), keys: c.keys ?? [] }))
-    .filter((c) => !query || c.title.toLowerCase().includes(query))
-    .sort((a, b) => a.title.localeCompare(b.title));
-}
-
-function ShortcutList({ items }: { items: ReturnType<typeof useShortcuts> }) {
-  const { t } = useTranslation();
-  if (items.length === 0) return null;
-  return (
-    <div>
-      {items.map((c) => (
-        <div key={c.id} className="flex h-9 items-center gap-3 border-b border-[var(--border)]">
-          <span className="flex-1 truncate">{c.title}</span>
-          <span className="flex gap-1">
-            {c.keys
-              .filter((k) => !k.includes("Numpad"))
-              .slice(0, 2)
-              .map((k) => (
-                <Kbd key={k}>{formatKeys(k)}</Kbd>
-              ))}
-          </span>
-        </div>
-      ))}
-      <p className="mt-3 text-[0.885rem] text-fg-2">{t("prefs.rebindLater")}</p>
-    </div>
-  );
+  return getCommands().filter(
+    (c) => !c.hidden && (!query || t(c.titleKey).toLowerCase().includes(query)),
+  ).length;
 }
 
 function RowView({ row }: { row: Row }) {
@@ -350,7 +326,7 @@ export function PreferencesDialog() {
     [rows, q, t],
   );
 
-  const shortcuts = useShortcuts(q);
+  const shortcutMatches = useShortcutMatches(q);
   const current = SECTIONS.find((s) => s.id === section);
 
   return (
@@ -359,6 +335,8 @@ export function PreferencesDialog() {
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[var(--overlay)] backdrop-blur-[2px]" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          // Escape cancels a shortcut being recorded rather than closing the screen.
+          onEscapeKeyDown={(e) => capturingKeys && e.preventDefault()}
           className="fixed top-1/2 left-1/2 z-50 flex h-[min(640px,calc(100vh-48px))] w-[min(900px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] bg-bg-2 shadow-ui outline-none"
         >
           <nav className="flex w-56 shrink-0 flex-col gap-0.5 bg-bg-1 p-2.5">
@@ -420,13 +398,13 @@ export function PreferencesDialog() {
                   {matches.map((r) => (
                     <RowView key={r.id} row={r} />
                   ))}
-                  <ShortcutList items={shortcuts} />
-                  {matches.length === 0 && shortcuts.length === 0 && (
+                  <ShortcutEditor query={q} />
+                  {matches.length === 0 && shortcutMatches === 0 && (
                     <p className="pt-4 text-fg-2">{t("prefs.noResults")}</p>
                   )}
                 </>
               ) : current?.id === "shortcuts" ? (
-                <ShortcutList items={shortcuts} />
+                <ShortcutEditor query="" />
               ) : current?.later ? (
                 <p className="pt-2 text-fg-2">{t("prefs.later")}</p>
               ) : (

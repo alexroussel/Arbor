@@ -131,7 +131,8 @@
     "toggleRightPanel": "Afficher/masquer le panneau de commit",
     "goToHead": "Aller à HEAD",
     "searchCommits": "Chercher des commits",
-    "openPreferences": "Ouvrir les préférences"
+    "openPreferences": "Ouvrir les préférences",
+    "shortcuts": "Raccourcis clavier"
   },
   "graph": {
     "label": "Graphe des commits",
@@ -421,7 +422,6 @@
     "results": "Résultats pour « {{query}} »",
     "noResults": "Aucune préférence ne correspond.",
     "later": "Cette section arrive dans une prochaine version d'Arbor.",
-    "rebindLater": "La réaffectation des raccourcis arrive dans une prochaine version.",
     "off": "Désactivé",
     "everyMinutes_one": "Toutes les minutes",
     "everyMinutes_other": "Toutes les {{count}} minutes",
@@ -461,7 +461,16 @@
       "externalTools": "Outils externes",
       "integrations": "Intégrations",
       "ai": "IA"
-    }
+    },
+    "custom": "personnalisé",
+    "pressKeys": "Appuyez sur les touches… (Échap pour annuler)",
+    "noShortcut": "Aucun",
+    "editShortcut": "Modifier le raccourci de {{name}}",
+    "removeShortcut": "Supprimer le raccourci de {{name}}",
+    "resetShortcut": "Rétablir le raccourci par défaut de {{name}}",
+    "conflict": "{{keys}} est déjà utilisé par « {{name}} ».",
+    "replace": "Remplacer",
+    "resetAll": "Rétablir tous les raccourcis par défaut"
   },
   "remotes": {
     "fetch": "Fetch {{name}}",
