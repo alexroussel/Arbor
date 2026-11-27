@@ -141,6 +141,21 @@ fn hidden_and_soloed_branches() {
     assert!(g.refs.iter().find(|r| r.short == "feature").unwrap().hidden);
     assert!(!g.refs.iter().find(|r| r.short == "side").unwrap().hidden);
     assert!(!g.refs.iter().find(|r| r.short == "v1").unwrap().hidden);
+
+    // Namespaces: every tag, and every stash, at once.
+    f.write("a.txt", "wip");
+    f.git(&["stash", "push", "-q"]);
+    let all = LayoutOptions {
+        hidden: vec!["refs/tags/".into(), "refs/stash".into()],
+        ..Default::default()
+    };
+    let g = Graph::load(f.path(), &all).unwrap();
+    assert!(g.refs.iter().find(|r| r.short == "v1").unwrap().hidden);
+    let stash = g.refs.iter().find(|r| r.kind == RefKind::Stash).unwrap();
+    assert!(stash.hidden);
+    let rows = g.rows(0, 100).unwrap();
+    assert!(rows.iter().all(|r| r.kind != NodeKind::Stash));
+    assert!(!g.refs.iter().find(|r| r.short == "side").unwrap().hidden);
 }
 
 #[test]

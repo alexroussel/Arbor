@@ -491,12 +491,15 @@ export function CommitInfoPanel({
 export function RangePanel({
   path,
   rows,
+  compare = false,
   onClear,
   onOpenFile,
   openPath,
 }: {
   path: string;
   rows: GraphRow[];
+  /** Two commits compared directly (Ctrl/Cmd+click) rather than combined. */
+  compare?: boolean;
   onClear: () => void;
   onOpenFile: (file: DiffFile) => void;
   openPath: string | null;
@@ -505,15 +508,26 @@ export function RangePanel({
   const newest = rows[0]?.sha ?? "";
   const oldest = rows[rows.length - 1]?.sha ?? "";
   const files = useQuery({
-    queryKey: ["graph", path, "range", oldest, newest],
+    queryKey: ["graph", path, compare ? "compare" : "range", oldest, newest],
     enabled: Boolean(oldest && newest),
-    queryFn: async () =>
-      unwrap(await (await getBackend()).commands.rangeFiles(path, oldest, newest)),
+    queryFn: async () => {
+      const { commands } = await getBackend();
+      return unwrap(
+        compare
+          ? await commands.compareFiles(path, oldest, newest)
+          : await commands.rangeFiles(path, oldest, newest),
+      );
+    },
   });
+  const kind = compare ? ("compare" as const) : ("range" as const);
   return (
     <div className="flex h-full flex-col" data-testid="range-panel">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
-        <span className="flex-1 font-medium">{t("commit.range", { count: rows.length })}</span>
+        <span className="flex-1 truncate font-medium">
+          {compare
+            ? t("commit.compare", { from: oldest.slice(0, 7), to: newest.slice(0, 7) })
+            : t("commit.range", { count: rows.length })}
+        </span>
         <IconButton label={t("commit.close")} onClick={onClear}>
           <X size={14} />
         </IconButton>
@@ -530,7 +544,10 @@ export function RangePanel({
             </div>
           ))}
         </div>
-        <SectionHeader title={t("commit.combinedFiles")} count={files.data?.length ?? 0} />
+        <SectionHeader
+          title={compare ? t("commit.comparedFiles") : t("commit.combinedFiles")}
+          count={files.data?.length ?? 0}
+        />
         <div className="px-1.5 pb-3">
           {files.isPending &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
@@ -540,13 +557,13 @@ export function RangePanel({
                 path={f.path}
                 oldPath={f.oldPath}
                 status={f.status}
-                selected={openPath === `${oldest}..${newest}:${f.path}`}
+                selected={openPath === `${kind}:${oldest}..${newest}:${f.path}`}
                 onClick={() =>
                   onOpenFile({
                     path: f.path,
                     oldPath: f.oldPath,
                     status: f.status,
-                    target: { kind: "range", from: oldest, to: newest },
+                    target: { kind, from: oldest, to: newest },
                   })
                 }
               />

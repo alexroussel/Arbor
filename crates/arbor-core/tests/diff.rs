@@ -247,3 +247,38 @@ fn range_combines_commits() {
 
     assert!(arbor_core::commit::range_files(&git(), f.path(), "--evil", "HEAD").is_err());
 }
+
+#[test]
+fn compares_two_commits_directly() {
+    let f = Fixture::new();
+    let first = f.commit("a.txt", "a1\n", "A");
+    f.commit("b.txt", "b1\n", "B");
+    let last = f.commit("a.txt", "a2\n", "C");
+
+    // Unlike a range, the older commit itself is the base: only what changed after it.
+    let files = arbor_core::commit::compare_files(&git(), f.path(), &first, &last).unwrap();
+    let mut paths: Vec<(&str, String)> = files
+        .iter()
+        .map(|x| (x.path.as_str(), format!("{:?}", x.status)))
+        .collect();
+    paths.sort();
+    assert_eq!(
+        paths,
+        [
+            ("a.txt", "Modified".to_string()),
+            ("b.txt", "Added".to_string())
+        ]
+    );
+    let d = diff::file_diff(
+        &git(),
+        f.path(),
+        &DiffTarget::Compare {
+            from: first,
+            to: last,
+        },
+        "a.txt",
+        None,
+    )
+    .unwrap();
+    assert_eq!((d.old_text.as_str(), d.new_text.as_str()), ("a1\n", "a2\n"));
+}

@@ -100,6 +100,8 @@ pub struct LayoutOptions {
     /// Full ref name whose first-parent chain gets lane 0 (defaults to HEAD).
     pub pinned: Option<String>,
     /// Full ref names left out of the graph (their history too, unless reachable otherwise).
+    /// An entry ending with `/` covers a namespace (`refs/remotes/`, `refs/tags/`), and
+    /// `refs/stash` hides every stash.
     pub hidden: Vec<String>,
     /// When not empty, only these branches (plus the checked-out one) are walked.
     pub solo: Vec<String>,
@@ -111,7 +113,12 @@ impl LayoutOptions {
         if head_branch == Some(name) {
             return true;
         }
-        if self.hidden.iter().any(|h| h == name) {
+        // An entry ending with `/` hides a whole namespace, e.g. `refs/tags/`.
+        if self
+            .hidden
+            .iter()
+            .any(|h| h == name || (h.ends_with('/') && name.starts_with(h.as_str())))
+        {
             return false;
         }
         if self.solo.is_empty() {
@@ -244,6 +251,7 @@ impl Graph {
         }
 
         // --- stashes (newest first) -------------------------------------------------------
+        let stashes_shown = opts.shows("refs/stash", None);
         let mut stashes: Vec<(ObjectId, String)> = Vec::new();
         if let Ok(Some(stash_ref)) = repo.try_find_reference("refs/stash") {
             let mut log = stash_ref.log_iter();
@@ -284,7 +292,7 @@ impl Graph {
             }
         }
         let known: HashSet<ObjectId> = raw.iter().map(|c| c.id).collect();
-        for (id, _) in &stashes {
+        for (id, _) in stashes.iter().filter(|_| stashes_shown) {
             if known.contains(id) {
                 continue;
             }
@@ -369,7 +377,7 @@ impl Graph {
                 Some(&row) if shown => row,
                 // Hidden branches stay listed (so the user can show them again); other
                 // refs whose commit is not drawn have nothing to point at.
-                _ if !shown && !name.starts_with("refs/tags/") => 0,
+                _ if !shown => 0,
                 _ => continue,
             };
             let (kind, short, remote) = if let Some(s) = name.strip_prefix("refs/heads/") {
@@ -393,7 +401,12 @@ impl Graph {
             });
         }
         for (n, (id, message)) in stashes.iter().enumerate() {
-            let Some(&row) = index.get(id) else { continue };
+            // Hidden stashes stay listed (row unused); visible ones need their node.
+            let row = match index.get(id) {
+                Some(&row) if stashes_shown => row,
+                _ if !stashes_shown => 0,
+                _ => continue,
+            };
             refs.push(GraphRef {
                 name: format!("refs/stash@{{{n}}}"),
                 short: format!("stash@{{{n}}}"),
@@ -402,7 +415,7 @@ impl Graph {
                 is_head: false,
                 remote: None,
                 message: Some(message.clone()),
-                hidden: false,
+                hidden: !stashes_shown,
             });
         }
         refs.sort_by(|a, b| {

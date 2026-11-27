@@ -260,7 +260,8 @@ export function createMockBackend(
       // The mock only flags refs; it does not re-walk the history like the backend.
       const isHidden = (r: GraphRef) =>
         !r.isHead &&
-        (hidden.includes(r.name) ||
+        (hidden.some((h) => h === r.name || (h.endsWith("/") && r.name.startsWith(h))) ||
+          (r.kind === "stash" && hidden.includes("refs/stash")) ||
           (solo.length > 0 &&
             (r.kind === "local" || r.kind === "remote") &&
             !solo.includes(r.name)));
@@ -362,6 +363,13 @@ export function createMockBackend(
         if (row.kind !== "merge") filesFor(row.sha).forEach((f) => byPath.set(f.path, f));
       }
       return ok([...byPath.values()]);
+    },
+    async compareFiles(path, from, to) {
+      // Close enough for the mock: what changed after `from`, up to `to`.
+      const all = await backend.commands.rangeFiles(path, from, to);
+      if (all.status !== "ok") return all;
+      const own = new Set(filesFor(from).map((f) => f.path));
+      return ok(all.data.filter((f) => !own.has(f.path) || f.status !== "added"));
     },
     async branchTracking() {
       return ok([

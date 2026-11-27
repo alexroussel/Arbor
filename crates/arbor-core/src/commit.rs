@@ -104,6 +104,12 @@ pub fn range_files(git: &Git, repo: &Path, from: &str, to: &str) -> Result<Vec<C
     changed_files(git, repo, Some(&base), to)
 }
 
+/// Files that differ between two commits, `from` → `to`.
+pub fn compare_files(git: &Git, repo: &Path, from: &str, to: &str) -> Result<Vec<CommitFile>> {
+    validate_rev(from)?;
+    changed_files(git, repo, Some(from), to)
+}
+
 /// The commit holding the untracked files of stash entry `sha` (its third parent), if
 /// `sha` is a stash entry created with untracked files.
 pub fn stash_untracked(git: &Git, repo: &Path, sha: &str) -> Option<String> {

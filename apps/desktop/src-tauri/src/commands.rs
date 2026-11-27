@@ -570,6 +570,19 @@ pub async fn range_files(
     blocking(move || commit_info::range_files(&git, &PathBuf::from(path), &from, &to)).await
 }
 
+/// Files that differ between two commits (`from` → `to`).
+#[tauri::command]
+#[specta::specta]
+pub async fn compare_files(
+    state: State<'_, AppState>,
+    path: String,
+    from: String,
+    to: String,
+) -> IpcResult<Vec<arbor_core::commit::CommitFile>> {
+    let git = state.git.clone();
+    blocking(move || commit_info::compare_files(&git, &PathBuf::from(path), &from, &to)).await
+}
+
 /// Ahead/behind counts of local branches against their upstream.
 #[tauri::command]
 #[specta::specta]

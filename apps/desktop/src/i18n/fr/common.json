@@ -176,7 +176,9 @@
     "soloActive_other": "Seules {{count}} branches affichées",
     "hiddenActive_one": "{{count}} branche masquée",
     "hiddenActive_other": "{{count}} branches masquées",
-    "showAll": "Tout afficher"
+    "showAll": "Tout afficher",
+    "hideInGraph": "Tout masquer dans le graphe",
+    "showInGraph": "Tout afficher dans le graphe"
   },
   "toolbar": {
     "panel": "Panneau",
@@ -235,7 +237,9 @@
     "noFiles": "Aucun fichier modifié",
     "range_one": "{{count}} commit sélectionné",
     "range_other": "{{count}} commits sélectionnés",
-    "combinedFiles": "Modifications combinées"
+    "combinedFiles": "Modifications combinées",
+    "compare": "Comparaison {{from}} → {{to}}",
+    "comparedFiles": "Différences"
   },
   "fileStatus": {
     "added": "Ajouté",

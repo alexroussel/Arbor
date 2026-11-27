@@ -32,6 +32,8 @@ pub enum DiffTarget {
     Commit { sha: String },
     /// Combined changes of a commit range: parent of `from` (or empty) → `to`.
     Range { from: String, to: String },
+    /// Two commits compared directly: `from` → `to`.
+    Compare { from: String, to: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -194,6 +196,16 @@ pub fn file_diff(
             let old = show(git, repo, &format!("{base}:{old_name}"));
             let new = show(git, repo, &format!("{to}:{path}"));
             (old, new, vec!["diff".into(), base, to.clone()])
+        }
+        DiffTarget::Compare { from, to } => {
+            for rev in [from, to] {
+                if rev.starts_with('-') || rev.contains(char::is_whitespace) {
+                    return Err(Error::InvalidInput(format!("invalid revision: {rev}")));
+                }
+            }
+            let old = show(git, repo, &format!("{from}:{old_name}"));
+            let new = show(git, repo, &format!("{to}:{path}"));
+            (old, new, vec!["diff".into(), from.clone(), to.clone()])
         }
     };
     let binary =

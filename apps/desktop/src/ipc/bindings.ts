@@ -169,6 +169,17 @@ async rangeFiles(path: string, from: string, to: string) : Promise<Result<Commit
 }
 },
 /**
+ * Files that differ between two commits (`from` → `to`).
+ */
+async compareFiles(path: string, from: string, to: string) : Promise<Result<CommitFile[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("compare_files", { path, from, to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Ahead/behind counts of local branches against their upstream.
  */
 async branchTracking(path: string) : Promise<Result<BranchTracking[], IpcError>> {
@@ -617,7 +628,11 @@ export type DiffTarget =
 /**
  * Combined changes of a commit range: parent of `from` (or empty) → `to`.
  */
-{ kind: "range"; from: string; to: string }
+{ kind: "range"; from: string; to: string } | 
+/**
+ * Two commits compared directly: `from` → `to`.
+ */
+{ kind: "compare"; from: string; to: string }
 /**
  * A line segment in the band between a row and the next one: `(from_lane, to_lane, color)`.
  */

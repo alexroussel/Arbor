@@ -9,6 +9,7 @@ import {
   Folder,
   GitBranch,
   Laptop,
+  Eye,
   EyeOff,
   Focus,
   Plus,
@@ -71,6 +72,8 @@ interface Props {
   onAdd?: Partial<Record<SectionId, () => void>>;
   /** Branches left out of the graph (hidden or not soloed), with a way to show them all. */
   viewFilter?: { hidden: number; solo: number; onReset: () => void } | null;
+  /** Eye toggle on a section header: show or hide all its refs in the graph. */
+  sectionVisibility?: Partial<Record<SectionId, { shown: boolean; toggle: () => void }>>;
   selectedRow: number | null;
 }
 
@@ -84,6 +87,7 @@ export function LeftPanel({
   wrapRemote,
   onAdd = {},
   viewFilter,
+  sectionVisibility,
   selectedRow,
 }: Props) {
   const { t } = useTranslation();
@@ -257,6 +261,22 @@ export function LeftPanel({
                     {s.refs.length}
                   </span>
                 </button>
+                {sectionVisibility?.[s.id] && (
+                  <button
+                    onClick={sectionVisibility[s.id]?.toggle}
+                    aria-label={t(
+                      sectionVisibility[s.id]?.shown ? "panel.hideInGraph" : "panel.showInGraph",
+                    )}
+                    title={t(
+                      sectionVisibility[s.id]?.shown ? "panel.hideInGraph" : "panel.showInGraph",
+                    )}
+                    className={`ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] hover:bg-bg-3 hover:text-fg-0 ${
+                      sectionVisibility[s.id]?.shown ? "text-fg-3" : "text-accent"
+                    }`}
+                  >
+                    {sectionVisibility[s.id]?.shown ? <Eye size={13} /> : <EyeOff size={13} />}
+                  </button>
+                )}
                 {onAdd[s.id] && (
                   <button
                     onClick={onAdd[s.id]}

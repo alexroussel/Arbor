@@ -30,7 +30,12 @@ const DiffView = lazy(() => import("../diff/DiffView"));
 
 function diffKey(f: DiffFile) {
   const t = f.target;
-  const at = t.kind === "commit" ? t.sha : t.kind === "range" ? `${t.from}..${t.to}` : t.kind;
+  const at =
+    t.kind === "commit"
+      ? t.sha
+      : t.kind === "range" || t.kind === "compare"
+        ? `${t.kind}:${t.from}..${t.to}`
+        : t.kind;
   return `${at}:${f.path}`;
 }
 import { useGraphMeta, useGraphRows } from "../graph/useGraph";
@@ -124,6 +129,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const errorMessage = useErrorMessage();
   const layout = useUi((s) => s.graphLayouts[repo.path] ?? DEFAULT_LAYOUT);
   const meta = useGraphMeta(repo.path, layout);
+  const isNamespace = (h: string) => h.endsWith("/") || h === "refs/stash";
+  const hiddenBranches = layout.hidden.filter((h) => !isNamespace(h));
   const rows = useGraphRows(repo.path, meta.data);
   const status = useWorkingStatus(repo.path);
   const left = useUi((s) => s.leftPanel);
@@ -161,6 +168,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
 
   // -1 is the WIP row; null means "WIP if dirty, else HEAD".
   const [selection, setSelection] = useState<number[] | null>(null);
+  // Ctrl/Cmd+click builds a set to compare; Shift+click a range to combine.
+  const [comparing, setComparing] = useState(false);
   const [anchor, setAnchor] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
@@ -177,6 +186,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
       if (mode === "range" && anchor !== null && row >= 0 && anchor >= 0) {
         const [a, b] = anchor < row ? [anchor, row] : [row, anchor];
         setSelection(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+        setComparing(false);
         return;
       }
       if (mode === "toggle" && row >= 0) {
@@ -185,10 +195,12 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           return cur.includes(row) ? cur.filter((r) => r !== row) : [...cur, row];
         });
         setAnchor(row);
+        setComparing(true);
         return;
       }
       setSelection([row]);
       setAnchor(row);
+      setComparing(false);
     },
     [anchor],
   );
@@ -221,8 +233,14 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
 
   const single = effective.length === 1 ? effective[0] : undefined;
   const singleRow = single !== undefined && single >= 0 ? rows.getRow(single) : undefined;
+  // Newest first (lower row index), whatever the order the commits were picked in.
   const rangeRows =
-    effective.length > 1 ? effective.map((i) => rows.getRow(i)).filter((r) => r !== undefined) : [];
+    effective.length > 1
+      ? [...effective]
+          .sort((a, b) => a - b)
+          .map((i) => rows.getRow(i))
+          .filter((r) => r !== undefined)
+      : [];
 
   const headRow = meta.data?.headRow ?? null;
   const keysLeft = useShortcut("repo.toggleLeftPanel");
@@ -323,13 +341,40 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                 {meta.data ? (
                   <LeftPanel
                     repoPath={repo.path}
+                    sectionVisibility={Object.fromEntries(
+                      (
+                        [
+                          ["remote", "refs/remotes/"],
+                          ["tags", "refs/tags/"],
+                          ["stashes", "refs/stash"],
+                        ] as const
+                      ).map(([id, ns]) => {
+                        const shown = !layout.hidden.includes(ns);
+                        return [
+                          id,
+                          {
+                            shown,
+                            toggle: () =>
+                              useUi.getState().setGraphLayout(repo.path, {
+                                hidden: shown
+                                  ? [...layout.hidden, ns]
+                                  : layout.hidden.filter((h) => h !== ns),
+                              }),
+                          },
+                        ];
+                      }),
+                    )}
                     viewFilter={
-                      layout.hidden.length || layout.solo.length
+                      hiddenBranches.length || layout.solo.length
                         ? {
-                            hidden: layout.hidden.length,
+                            hidden: hiddenBranches.length,
                             solo: layout.solo.length,
+                            // Section toggles (whole namespaces) keep their own state.
                             onReset: () =>
-                              useUi.getState().setGraphLayout(repo.path, { hidden: [], solo: [] }),
+                              useUi.getState().setGraphLayout(repo.path, {
+                                hidden: layout.hidden.filter(isNamespace),
+                                solo: [],
+                              }),
                           }
                         : null
                     }
@@ -462,6 +507,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   <RangePanel
                     path={repo.path}
                     rows={rangeRows}
+                    compare={comparing && rangeRows.length === 2}
                     onClear={() => setSelection(null)}
                     onOpenFile={setOpenDiff}
                     openPath={openKey}
