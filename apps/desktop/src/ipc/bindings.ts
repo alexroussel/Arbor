@@ -157,6 +157,28 @@ async commitDetails(path: string, sha: string) : Promise<Result<CommitDetails, I
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Combined changed files of the commits `from..=to` (`from` is the oldest one).
+ */
+async rangeFiles(path: string, from: string, to: string) : Promise<Result<CommitFile[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("range_files", { path, from, to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Ahead/behind counts of local branches against their upstream.
+ */
+async branchTracking(path: string) : Promise<Result<BranchTracking[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("branch_tracking", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async fileDiff(path: string, target: DiffTarget, file: string, oldPath: string | null) : Promise<Result<FileDiff, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("file_diff", { path, target, file, oldPath }) };
@@ -506,6 +528,30 @@ repoChanged: "repo-changed"
 
 /** user-defined types **/
 
+/**
+ * How a local branch compares with its upstream.
+ */
+export type BranchTracking = { 
+/**
+ * Short branch name, e.g. `feature/sync`.
+ */
+branch: string; 
+/**
+ * Short upstream name, e.g. `origin/feature/sync`.
+ */
+upstream: string; 
+/**
+ * Commits on the branch that the upstream does not have.
+ */
+ahead: number; 
+/**
+ * Commits on the upstream that the branch does not have.
+ */
+behind: number; 
+/**
+ * The upstream branch was deleted on the remote.
+ */
+gone: boolean }
 export type CheckoutKind = 
 /**
  * A local branch name.
@@ -567,7 +613,11 @@ export type DiffTarget =
 /**
  * First parent (or empty) → commit.
  */
-{ kind: "commit"; sha: string }
+{ kind: "commit"; sha: string } | 
+/**
+ * Combined changes of a commit range: parent of `from` (or empty) → `to`.
+ */
+{ kind: "range"; from: string; to: string }
 /**
  * A line segment in the band between a row and the next one: `(from_lane, to_lane, color)`.
  */

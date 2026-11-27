@@ -54,7 +54,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [~] Columns: Branch/Tag, Graph, Message (+ Author, Date, SHA, Changes); show/hide, reorder,
   resize; persisted per repo; author filter > Note: resize only so far.
 - [~] Ref labels: lane-colored pills, local/remote icons, ✓ checked-out, ahead/behind badges,
-  PR icon, tag icon, "+N" overflow on hover > Note: missing ahead/behind badges and PR icon.
+  PR icon, tag icon, "+N" overflow on hover > Note: PR icon comes with phase 3 integrations.
 - [~] Interactions: click, Shift+click range (combined diff), Ctrl/Cmd+click compare,
   double-click checkout, ghost branch on hover, branch highlight on hover,
   hide/solo branch or remote, pin to lane 0, "Go to HEAD", dim merges,
@@ -87,7 +87,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)
 - [~] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
   stats, quick actions > Note: quick actions pending.
-- [~] Range mode: commit list + combined files > Note: commit list only.
+- [x] Range mode: commit list + combined files
 - [x] `Ctrl/Cmd + K` toggle, resizable
 
 ### 1.5 Diff viewer (Monaco)

@@ -191,3 +191,59 @@ fn refuses_to_write_through_symlinks() {
 "
     );
 }
+
+#[test]
+fn range_combines_commits() {
+    let f = Fixture::new();
+    let first = f.commit("a.txt", "a1\n", "A");
+    f.commit("b.txt", "b1\n", "B");
+    let last = f.commit("a.txt", "a2\n", "C");
+
+    // Root to last: everything is added; a.txt shows its final content only.
+    let files = arbor_core::commit::range_files(&git(), f.path(), &first, &last).unwrap();
+    let mut paths: Vec<(&str, String)> = files
+        .iter()
+        .map(|x| (x.path.as_str(), format!("{:?}", x.status)))
+        .collect();
+    paths.sort();
+    assert_eq!(
+        paths,
+        [
+            ("a.txt", "Added".to_string()),
+            ("b.txt", "Added".to_string())
+        ]
+    );
+    let d = diff::file_diff(
+        &git(),
+        f.path(),
+        &DiffTarget::Range {
+            from: first.clone(),
+            to: last.clone(),
+        },
+        "a.txt",
+        None,
+    )
+    .unwrap();
+    assert_eq!(d.old_text, "");
+    assert_eq!(d.new_text, "a2\n");
+
+    // From the second commit: a.txt is modified (a1 -> a2), b.txt added.
+    let second = f.git(&["rev-parse", "HEAD~1"]).trim().to_string();
+    let files = arbor_core::commit::range_files(&git(), f.path(), &second, &last).unwrap();
+    assert_eq!(files.len(), 2);
+    let d = diff::file_diff(
+        &git(),
+        f.path(),
+        &DiffTarget::Range {
+            from: second,
+            to: last,
+        },
+        "a.txt",
+        None,
+    )
+    .unwrap();
+    assert_eq!((d.old_text.as_str(), d.new_text.as_str()), ("a1\n", "a2\n"));
+    assert_eq!(d.hunks.len(), 1);
+
+    assert!(arbor_core::commit::range_files(&git(), f.path(), "--evil", "HEAD").is_err());
+}

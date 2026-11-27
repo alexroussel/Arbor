@@ -399,7 +399,7 @@ export default function DiffView({
           <X size={15} />
         </Toggle>
       </div>
-      {kind !== "commit" && (
+      {(kind === "unstaged" || kind === "staged") && (
         <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border px-3">
           {kind === "unstaged" ? (
             <>

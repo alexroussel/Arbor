@@ -150,7 +150,9 @@
       "author": "Author",
       "date": "Date",
       "sha": "SHA"
-    }
+    },
+    "aheadBehind": "{{ahead}} ahead, {{behind}} behind {{upstream}}",
+    "upstreamGone": "{{upstream}} was deleted on the remote"
   },
   "panel": {
     "label": "Branches and tags",
@@ -224,7 +226,8 @@
     "binary": "binary",
     "noFiles": "No file changes",
     "range_one": "{{count}} commit selected",
-    "range_other": "{{count}} commits selected"
+    "range_other": "{{count}} commits selected",
+    "combinedFiles": "Combined changes"
   },
   "fileStatus": {
     "added": "Added",

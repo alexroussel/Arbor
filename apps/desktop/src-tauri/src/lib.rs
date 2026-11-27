@@ -31,6 +31,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::discard_paths,
             commands::create_commit,
             commands::commit_details,
+            commands::range_files,
+            commands::branch_tracking,
             commands::file_diff,
             commands::apply_lines,
             commands::save_worktree_file,

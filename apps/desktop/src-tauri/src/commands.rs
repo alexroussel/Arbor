@@ -548,6 +548,30 @@ pub async fn unstage_all(state: State<'_, AppState>, path: String) -> IpcResult<
     write(&state, &path, status::unstage_all).await
 }
 
+/// Combined changed files of the commits `from..=to` (`from` is the oldest one).
+#[tauri::command]
+#[specta::specta]
+pub async fn range_files(
+    state: State<'_, AppState>,
+    path: String,
+    from: String,
+    to: String,
+) -> IpcResult<Vec<arbor_core::commit::CommitFile>> {
+    let git = state.git.clone();
+    blocking(move || commit_info::range_files(&git, &PathBuf::from(path), &from, &to)).await
+}
+
+/// Ahead/behind counts of local branches against their upstream.
+#[tauri::command]
+#[specta::specta]
+pub async fn branch_tracking(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<branch::BranchTracking>> {
+    let git = state.git.clone();
+    blocking(move || branch::tracking(&git, &PathBuf::from(path))).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn commit_details(

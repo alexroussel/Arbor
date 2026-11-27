@@ -10,7 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { Button, Skeleton, laneColor } from "@arbor/ui";
-import type { FileChange, GraphRow, WorkingStatus } from "../../ipc";
+import { getBackend, unwrap, type FileChange, type GraphRow, type WorkingStatus } from "../../ipc";
+import { useQuery } from "@tanstack/react-query";
 import { useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { toast } from "../../components/Toaster";
@@ -483,8 +484,32 @@ export function CommitInfoPanel({
 }
 
 /** Range mode: several selected commits. */
-export function RangePanel({ rows, onClear }: { rows: GraphRow[]; onClear: () => void }) {
+/**
+ * Several selected commits: their list, then the files changed between the parent of the
+ * oldest and the newest (rows are ordered newest first).
+ */
+export function RangePanel({
+  path,
+  rows,
+  onClear,
+  onOpenFile,
+  openPath,
+}: {
+  path: string;
+  rows: GraphRow[];
+  onClear: () => void;
+  onOpenFile: (file: DiffFile) => void;
+  openPath: string | null;
+}) {
   const { t } = useTranslation();
+  const newest = rows[0]?.sha ?? "";
+  const oldest = rows[rows.length - 1]?.sha ?? "";
+  const files = useQuery({
+    queryKey: ["graph", path, "range", oldest, newest],
+    enabled: Boolean(oldest && newest),
+    queryFn: async () =>
+      unwrap(await (await getBackend()).commands.rangeFiles(path, oldest, newest)),
+  });
   return (
     <div className="flex h-full flex-col" data-testid="range-panel">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
@@ -493,13 +518,44 @@ export function RangePanel({ rows, onClear }: { rows: GraphRow[]; onClear: () =>
           <X size={14} />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
-        {rows.map((r) => (
-          <div key={r.sha} className="flex h-6 items-center gap-2 rounded-[4px] px-2 hover:bg-bg-3">
-            <span className="font-mono text-fg-2">{r.sha.slice(0, 7)}</span>
-            <span className="truncate">{r.summary}</span>
-          </div>
-        ))}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="max-h-[40%] overflow-y-auto px-1.5 py-1.5">
+          {rows.map((r) => (
+            <div
+              key={r.sha}
+              className="flex h-6 items-center gap-2 rounded-[4px] px-2 hover:bg-bg-3"
+            >
+              <span className="font-mono text-fg-2">{r.sha.slice(0, 7)}</span>
+              <span className="truncate">{r.summary}</span>
+            </div>
+          ))}
+        </div>
+        <SectionHeader title={t("commit.combinedFiles")} count={files.data?.length ?? 0} />
+        <div className="px-1.5 pb-3">
+          {files.isPending &&
+            Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
+          {files.data?.map((f) => (
+            <FileMenu key={f.path} repo={path} path={f.path} exists={f.status !== "deleted"}>
+              <FileRow
+                path={f.path}
+                oldPath={f.oldPath}
+                status={f.status}
+                selected={openPath === `${oldest}..${newest}:${f.path}`}
+                onClick={() =>
+                  onOpenFile({
+                    path: f.path,
+                    oldPath: f.oldPath,
+                    status: f.status,
+                    target: { kind: "range", from: oldest, to: newest },
+                  })
+                }
+              />
+            </FileMenu>
+          ))}
+          {files.data && files.data.length === 0 && (
+            <p className="px-2 py-1.5 text-fg-3">{t("commit.noFiles")}</p>
+          )}
+        </div>
       </div>
     </div>
   );

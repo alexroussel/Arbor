@@ -82,6 +82,28 @@ pub fn details(git: &Git, repo: &Path, sha: &str) -> Result<CommitDetails> {
     })
 }
 
+/// Git's empty tree, the base of a range that starts at a root commit.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/// What a range starting at `from` is compared with: its first parent, or the empty tree.
+pub fn range_base(git: &Git, repo: &Path, from: &str) -> String {
+    git.command(["rev-parse", "-q", "--verify", &format!("{from}^1")])
+        .cwd(repo)
+        .run()
+        .ok()
+        .map(|o| o.stdout.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| EMPTY_TREE.to_string())
+}
+
+/// Combined changes of the commits `from..=to` (`from` is the oldest one included).
+pub fn range_files(git: &Git, repo: &Path, from: &str, to: &str) -> Result<Vec<CommitFile>> {
+    validate_rev(from)?;
+    validate_rev(to)?;
+    let base = range_base(git, repo, from);
+    changed_files(git, repo, Some(&base), to)
+}
+
 /// The commit holding the untracked files of stash entry `sha` (its third parent), if
 /// `sha` is a stash entry created with untracked files.
 pub fn stash_untracked(git: &Git, repo: &Path, sha: &str) -> Option<String> {

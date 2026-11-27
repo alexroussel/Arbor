@@ -30,6 +30,8 @@ pub enum DiffTarget {
     Staged,
     /// First parent (or empty) → commit.
     Commit { sha: String },
+    /// Combined changes of a commit range: parent of `from` (or empty) → `to`.
+    Range { from: String, to: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -181,6 +183,17 @@ pub fn file_diff(
                 None => vec!["show".into(), "--format=".into(), sha.clone()],
             };
             (old, new, args)
+        }
+        DiffTarget::Range { from, to } => {
+            for rev in [from, to] {
+                if rev.starts_with('-') || rev.contains(char::is_whitespace) {
+                    return Err(Error::InvalidInput(format!("invalid revision: {rev}")));
+                }
+            }
+            let base = crate::commit::range_base(git, repo, from);
+            let old = show(git, repo, &format!("{base}:{old_name}"));
+            let new = show(git, repo, &format!("{to}:{path}"));
+            (old, new, vec!["diff".into(), base, to.clone()])
         }
     };
     let binary =

@@ -340,6 +340,37 @@ export function createMockBackend(
       journaled(request.amend ? "amend" : "commit", request.summary);
       return ok("f".repeat(40));
     },
+    async rangeFiles(_path, from, to) {
+      await delay(latency / 2);
+      const a = demoRows.findIndex((r) => r.sha === to);
+      const b = demoRows.findIndex((r) => r.sha === from);
+      if (a < 0 || b < 0) return err("invalid_input", "unknown revision");
+      // Rows run newest first: `to` .. `from`. Later commits win for the same path.
+      const byPath = new Map<string, ReturnType<typeof filesFor>[number]>();
+      for (const row of demoRows.slice(Math.min(a, b), Math.max(a, b) + 1).reverse()) {
+        if (row.kind !== "merge") filesFor(row.sha).forEach((f) => byPath.set(f.path, f));
+      }
+      return ok([...byPath.values()]);
+    },
+    async branchTracking() {
+      return ok([
+        { branch: "main", upstream: "origin/main", ahead: 2, behind: 0, gone: false },
+        {
+          branch: "feature/sync",
+          upstream: "origin/feature/sync",
+          ahead: 1,
+          behind: 3,
+          gone: false,
+        },
+        {
+          branch: "experiment/offline",
+          upstream: "origin/experiment/offline",
+          ahead: 0,
+          behind: 0,
+          gone: true,
+        },
+      ]);
+    },
     async commitDetails(_path, sha) {
       await delay(latency / 2);
       const row = demoRows.find((r) => r.sha === sha);

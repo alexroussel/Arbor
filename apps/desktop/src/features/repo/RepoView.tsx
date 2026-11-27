@@ -29,7 +29,9 @@ import type { DiffFile } from "../diff/DiffView";
 const DiffView = lazy(() => import("../diff/DiffView"));
 
 function diffKey(f: DiffFile) {
-  return `${f.target.kind === "commit" ? f.target.sha : f.target.kind}:${f.path}`;
+  const t = f.target;
+  const at = t.kind === "commit" ? t.sha : t.kind === "range" ? `${t.from}..${t.to}` : t.kind;
+  return `${at}:${f.path}`;
 }
 import { useGraphMeta, useGraphRows } from "../graph/useGraph";
 import { LeftPanel } from "./LeftPanel";
@@ -46,6 +48,7 @@ import { useRepoCommands } from "./useRepoCommands";
 import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
 import { useShortcut } from "../../app/useShortcut";
 import { useOpenInPalette } from "../tools/useExternalTools";
+import { TrackingContext, useBranchTracking } from "../graph/TrackingBadge";
 
 function ToolButton({
   icon,
@@ -131,6 +134,11 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   useAutoFetch(repo.path);
   useRepoWatcher(repo.path);
   useOpenInPalette(repo.path);
+  const tracking = useBranchTracking(repo.path);
+  const trackingMap = useMemo(
+    () => new Map((tracking ?? []).map((x) => [x.branch, x])),
+    [tracking],
+  );
   const remotes = useRemotes(repo.path);
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
@@ -215,241 +223,250 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const keysRedo = useShortcut("repo.redo");
 
   return (
-    <div className="flex h-full flex-col" data-testid="repo-view">
-      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg-1 px-2">
-        <ToolButton
-          icon={<PanelLeft size={16} />}
-          label={t("toolbar.panel")}
-          hint={keysLeft}
-          onClick={toggleLeft}
-        />
-        <div className="mx-2 min-w-0 leading-tight">
-          <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.repository")}</div>
-          <div className="truncate font-semibold">{repo.name}</div>
-        </div>
-        <div className="mx-2 min-w-0 leading-tight">
-          <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.branch")}</div>
-          <div className="truncate font-semibold">
-            {status.data?.branch ?? meta.data?.headBranch ?? t("repo.detached")}
+    <TrackingContext.Provider value={trackingMap}>
+      <div className="flex h-full flex-col" data-testid="repo-view">
+        <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg-1 px-2">
+          <ToolButton
+            icon={<PanelLeft size={16} />}
+            label={t("toolbar.panel")}
+            hint={keysLeft}
+            onClick={toggleLeft}
+          />
+          <div className="mx-2 min-w-0 leading-tight">
+            <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.repository")}</div>
+            <div className="truncate font-semibold">{repo.name}</div>
           </div>
-        </div>
-        <div className="flex flex-1 items-center justify-center gap-0.5">
-          <ToolButton
-            icon={<Undo2 size={16} />}
-            label={t("toolbar.undo")}
-            hint={keysUndo ? `${history.undoLabel} (${keysUndo})` : history.undoLabel}
-            onClick={history.undo}
-            disabled={!history.canUndo}
-          />
-          <ToolButton
-            icon={<Redo2 size={16} />}
-            label={t("toolbar.redo")}
-            hint={keysRedo ? `${history.redoLabel} (${keysRedo})` : history.redoLabel}
-            onClick={history.redo}
-            disabled={!history.canRedo}
-          />
-          <span className="mx-1.5 h-7 w-px bg-border" />
-          <PullButton ops={ops} />
-          <ToolButton
-            icon={<ArrowUp size={16} />}
-            label={t("toolbar.push")}
-            hint={
-              status.data?.ahead
-                ? t("toolbar.pushAhead", { count: status.data.ahead })
-                : t("toolbar.push")
-            }
-            badge={status.data?.ahead || undefined}
-            onClick={() => void ops.push({ hasUpstream, branch })}
-            disabled={!status.data?.head}
-          />
-          <ToolButton
-            icon={<GitBranchPlus size={16} />}
-            label={t("toolbar.branchAction")}
-            onClick={() => void ops.createBranch(singleRow?.sha ?? null)}
-            disabled={!status.data?.head}
-          />
-          <ToolButton
-            icon={<Archive size={16} />}
-            label={t("toolbar.stash")}
-            onClick={() => void ops.stash()}
-            disabled={!wip}
-          />
-          <ToolButton
-            icon={<ArchiveRestore size={16} />}
-            label={t("toolbar.pop")}
-            onClick={() => void ops.applyStash(0, true)}
-            disabled={stashCount === 0}
-          />
-        </div>
-        <ToolButton
-          icon={<Crosshair size={16} />}
-          label={t("toolbar.head")}
-          onClick={() => headRow !== null && jumpToRow(headRow)}
-          disabled={headRow === null}
-        />
-        <ToolButton
-          icon={<RefreshCw size={16} />}
-          label={t("toolbar.refresh")}
-          onClick={() => void meta.refetch()}
-        />
-        <ToolButton
-          icon={<PanelRight size={16} />}
-          label={t("toolbar.details")}
-          hint={keysRight}
-          onClick={toggleRight}
-        />
-      </div>
-      <div className="flex min-h-0 flex-1">
-        {left.open && (
-          <>
-            <div style={{ width: left.width }} className="shrink-0">
-              {meta.data ? (
-                <LeftPanel
-                  repoPath={repo.path}
-                  refs={meta.data.refs}
-                  onPick={onPickRef}
-                  selectedRow={single ?? null}
-                  onActivate={(r) =>
-                    r.kind === "local"
-                      ? void ops.checkout(r.short, "local")
-                      : r.kind === "remote"
-                        ? void ops.checkout(r.short, "remote")
-                        : undefined
-                  }
-                  wrapRef={(r, el) => (
-                    <RefMenu r={r} ctx={menuCtx}>
-                      {el}
-                    </RefMenu>
-                  )}
-                  remotes={remotes.data}
-                  onAdd={{
-                    local: () => void ops.createBranch(null),
-                    remote: () => void ops.addRemote(),
-                    tags: () => void ops.createTag("HEAD"),
-                    // Nothing to stash in a clean working tree.
-                    stashes: dirty > 0 ? () => void ops.stash() : undefined,
-                  }}
-                  wrapRemote={(r, el) => (
-                    <RemoteMenu remote={r} ctx={menuCtx}>
-                      {el}
-                    </RemoteMenu>
-                  )}
-                />
-              ) : (
-                <div className="space-y-2 p-3">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <Skeleton key={i} className="h-4" />
-                  ))}
-                </div>
-              )}
+          <div className="mx-2 min-w-0 leading-tight">
+            <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.branch")}</div>
+            <div className="truncate font-semibold">
+              {status.data?.branch ?? meta.data?.headBranch ?? t("repo.detached")}
             </div>
-            <Splitter side="left" />
-          </>
-        )}
-        <div className="min-w-0 flex-1">
-          {meta.isError ? (
-            <div className="flex h-full items-center justify-center text-danger">
-              {errorMessage(meta.error)}
-            </div>
-          ) : openDiff ? (
-            <Suspense fallback={<div className="h-full bg-bg-1" />}>
-              <DiffView
-                key={openKey}
-                repoPath={repo.path}
-                file={openDiff}
-                onClose={() => setOpenDiff(null)}
-              />
-            </Suspense>
-          ) : meta.data ? (
-            meta.data.total === 0 && !wip ? (
-              <div className="flex h-full items-center justify-center text-fg-2">
-                {t("graph.empty")}
-              </div>
-            ) : (
-              <div className="flex h-full flex-col">
-                {search.open && (
-                  <GraphSearch
-                    search={search}
-                    onGoTo={(row) => {
-                      setSelection([row]);
-                      setAnchor(row);
-                      setScrollTo(row);
-                    }}
-                  />
-                )}
-                <div className="min-h-0 flex-1">
-                  <GraphView
-                    highlight={search.open && search.query.trim() ? search.matchSet : null}
-                    rowMap={
-                      search.open && search.filter && search.query.trim() ? search.matches : null
+          </div>
+          <div className="flex flex-1 items-center justify-center gap-0.5">
+            <ToolButton
+              icon={<Undo2 size={16} />}
+              label={t("toolbar.undo")}
+              hint={keysUndo ? `${history.undoLabel} (${keysUndo})` : history.undoLabel}
+              onClick={history.undo}
+              disabled={!history.canUndo}
+            />
+            <ToolButton
+              icon={<Redo2 size={16} />}
+              label={t("toolbar.redo")}
+              hint={keysRedo ? `${history.redoLabel} (${keysRedo})` : history.redoLabel}
+              onClick={history.redo}
+              disabled={!history.canRedo}
+            />
+            <span className="mx-1.5 h-7 w-px bg-border" />
+            <PullButton ops={ops} />
+            <ToolButton
+              icon={<ArrowUp size={16} />}
+              label={t("toolbar.push")}
+              hint={
+                status.data?.ahead
+                  ? t("toolbar.pushAhead", { count: status.data.ahead })
+                  : t("toolbar.push")
+              }
+              badge={status.data?.ahead || undefined}
+              onClick={() => void ops.push({ hasUpstream, branch })}
+              disabled={!status.data?.head}
+            />
+            <ToolButton
+              icon={<GitBranchPlus size={16} />}
+              label={t("toolbar.branchAction")}
+              onClick={() => void ops.createBranch(singleRow?.sha ?? null)}
+              disabled={!status.data?.head}
+            />
+            <ToolButton
+              icon={<Archive size={16} />}
+              label={t("toolbar.stash")}
+              onClick={() => void ops.stash()}
+              disabled={!wip}
+            />
+            <ToolButton
+              icon={<ArchiveRestore size={16} />}
+              label={t("toolbar.pop")}
+              onClick={() => void ops.applyStash(0, true)}
+              disabled={stashCount === 0}
+            />
+          </div>
+          <ToolButton
+            icon={<Crosshair size={16} />}
+            label={t("toolbar.head")}
+            onClick={() => headRow !== null && jumpToRow(headRow)}
+            disabled={headRow === null}
+          />
+          <ToolButton
+            icon={<RefreshCw size={16} />}
+            label={t("toolbar.refresh")}
+            onClick={() => void meta.refetch()}
+          />
+          <ToolButton
+            icon={<PanelRight size={16} />}
+            label={t("toolbar.details")}
+            hint={keysRight}
+            onClick={toggleRight}
+          />
+        </div>
+        <div className="flex min-h-0 flex-1">
+          {left.open && (
+            <>
+              <div style={{ width: left.width }} className="shrink-0">
+                {meta.data ? (
+                  <LeftPanel
+                    repoPath={repo.path}
+                    refs={meta.data.refs}
+                    onPick={onPickRef}
+                    selectedRow={single ?? null}
+                    onActivate={(r) =>
+                      r.kind === "local"
+                        ? void ops.checkout(r.short, "local")
+                        : r.kind === "remote"
+                          ? void ops.checkout(r.short, "remote")
+                          : undefined
                     }
-                    meta={meta.data}
-                    getRow={rows.getRow}
-                    ensure={rows.ensure}
-                    version={rows.version}
-                    selected={selectedSet}
-                    onSelect={onSelect}
-                    wip={wip}
-                    wipSelected={effective.includes(-1)}
-                    scrollToRow={scrollTo}
-                    wrapRow={(i, refs, el) => (
-                      <CommitMenu row={rows.getRow(i)} refs={refs} ctx={menuCtx}>
+                    wrapRef={(r, el) => (
+                      <RefMenu r={r} ctx={menuCtx}>
                         {el}
-                      </CommitMenu>
+                      </RefMenu>
                     )}
-                    onActivate={(i, refs) => {
-                      const local = refs.find((r) => r.kind === "local");
-                      const remote = refs.find((r) => r.kind === "remote");
-                      const row = rows.getRow(i);
-                      if (local) {
-                        if (local.short !== branch) void ops.checkout(local.short, "local");
-                      } else if (remote) void ops.checkout(remote.short, "remote");
-                      else if (row && row.kind !== "stash") void ops.checkout(row.sha, "detached");
+                    remotes={remotes.data}
+                    onAdd={{
+                      local: () => void ops.createBranch(null),
+                      remote: () => void ops.addRemote(),
+                      tags: () => void ops.createTag("HEAD"),
+                      // Nothing to stash in a clean working tree.
+                      stashes: dirty > 0 ? () => void ops.stash() : undefined,
                     }}
+                    wrapRemote={(r, el) => (
+                      <RemoteMenu remote={r} ctx={menuCtx}>
+                        {el}
+                      </RemoteMenu>
+                    )}
                   />
-                </div>
+                ) : (
+                  <div className="space-y-2 p-3">
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <Skeleton key={i} className="h-4" />
+                    ))}
+                  </div>
+                )}
               </div>
-            )
-          ) : (
-            <div className="space-y-2.5 p-4">
-              {Array.from({ length: 14 }, (_, i) => (
-                <Skeleton key={i} className="h-4" style={{ width: `${90 - ((i * 13) % 40)}%` }} />
-              ))}
-            </div>
+              <Splitter side="left" />
+            </>
+          )}
+          <div className="min-w-0 flex-1">
+            {meta.isError ? (
+              <div className="flex h-full items-center justify-center text-danger">
+                {errorMessage(meta.error)}
+              </div>
+            ) : openDiff ? (
+              <Suspense fallback={<div className="h-full bg-bg-1" />}>
+                <DiffView
+                  key={openKey}
+                  repoPath={repo.path}
+                  file={openDiff}
+                  onClose={() => setOpenDiff(null)}
+                />
+              </Suspense>
+            ) : meta.data ? (
+              meta.data.total === 0 && !wip ? (
+                <div className="flex h-full items-center justify-center text-fg-2">
+                  {t("graph.empty")}
+                </div>
+              ) : (
+                <div className="flex h-full flex-col">
+                  {search.open && (
+                    <GraphSearch
+                      search={search}
+                      onGoTo={(row) => {
+                        setSelection([row]);
+                        setAnchor(row);
+                        setScrollTo(row);
+                      }}
+                    />
+                  )}
+                  <div className="min-h-0 flex-1">
+                    <GraphView
+                      highlight={search.open && search.query.trim() ? search.matchSet : null}
+                      rowMap={
+                        search.open && search.filter && search.query.trim() ? search.matches : null
+                      }
+                      meta={meta.data}
+                      getRow={rows.getRow}
+                      ensure={rows.ensure}
+                      version={rows.version}
+                      selected={selectedSet}
+                      onSelect={onSelect}
+                      wip={wip}
+                      wipSelected={effective.includes(-1)}
+                      scrollToRow={scrollTo}
+                      wrapRow={(i, refs, el) => (
+                        <CommitMenu row={rows.getRow(i)} refs={refs} ctx={menuCtx}>
+                          {el}
+                        </CommitMenu>
+                      )}
+                      onActivate={(i, refs) => {
+                        const local = refs.find((r) => r.kind === "local");
+                        const remote = refs.find((r) => r.kind === "remote");
+                        const row = rows.getRow(i);
+                        if (local) {
+                          if (local.short !== branch) void ops.checkout(local.short, "local");
+                        } else if (remote) void ops.checkout(remote.short, "remote");
+                        else if (row && row.kind !== "stash")
+                          void ops.checkout(row.sha, "detached");
+                      }}
+                    />
+                  </div>
+                </div>
+              )
+            ) : (
+              <div className="space-y-2.5 p-4">
+                {Array.from({ length: 14 }, (_, i) => (
+                  <Skeleton key={i} className="h-4" style={{ width: `${90 - ((i * 13) % 40)}%` }} />
+                ))}
+              </div>
+            )}
+          </div>
+          {right.open && (
+            <>
+              <Splitter side="right" />
+              <div style={{ width: right.width }} className="shrink-0 bg-bg-1">
+                {effective.includes(-1) && status.data ? (
+                  <WipPanel
+                    path={repo.path}
+                    status={status.data}
+                    onOpenFile={setOpenDiff}
+                    openPath={openKey}
+                  />
+                ) : rangeRows.length > 1 ? (
+                  <RangePanel
+                    path={repo.path}
+                    rows={rangeRows}
+                    onClear={() => setSelection(null)}
+                    onOpenFile={setOpenDiff}
+                    openPath={openKey}
+                  />
+                ) : singleRow ? (
+                  <CommitInfoPanel
+                    path={repo.path}
+                    row={singleRow}
+                    onJump={jumpToSha}
+                    onClose={() => setSelection(null)}
+                    onOpenFile={setOpenDiff}
+                    openPath={openKey}
+                  />
+                ) : (
+                  <div className="space-y-2 p-3">
+                    <Skeleton className="h-5 w-2/3" />
+                    <Skeleton className="h-4" />
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
-        {right.open && (
-          <>
-            <Splitter side="right" />
-            <div style={{ width: right.width }} className="shrink-0 bg-bg-1">
-              {effective.includes(-1) && status.data ? (
-                <WipPanel
-                  path={repo.path}
-                  status={status.data}
-                  onOpenFile={setOpenDiff}
-                  openPath={openKey}
-                />
-              ) : rangeRows.length > 1 ? (
-                <RangePanel rows={rangeRows} onClear={() => setSelection(null)} />
-              ) : singleRow ? (
-                <CommitInfoPanel
-                  path={repo.path}
-                  row={singleRow}
-                  onJump={jumpToSha}
-                  onClose={() => setSelection(null)}
-                  onOpenFile={setOpenDiff}
-                  openPath={openKey}
-                />
-              ) : (
-                <div className="space-y-2 p-3">
-                  <Skeleton className="h-5 w-2/3" />
-                  <Skeleton className="h-4" />
-                </div>
-              )}
-            </div>
-          </>
-        )}
       </div>
-    </div>
+    </TrackingContext.Provider>
   );
 }
