@@ -396,6 +396,36 @@ async startupRepositories() : Promise<Result<RepoInfo[], IpcError>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Reads a settings document (JSON, opaque to the backend).
+ */
+async getSetting(key: string) : Promise<Result<string | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_setting", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setSetting(key: string, value: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_setting", { key, value }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Re-opens the repositories of a previous session; folders that are gone are skipped.
+ */
+async reopenRepositories(paths: string[]) : Promise<Result<(RepoInfo | null)[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("reopen_repositories", { paths }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 

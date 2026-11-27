@@ -13,6 +13,7 @@ import { RepoView } from "../features/repo/RepoView";
 import { DialogHost } from "../components/Prompt";
 import { CommandPalette } from "../components/CommandPalette";
 import { usePaletteSources } from "./usePaletteSources";
+import { useTabSession } from "./useTabSession";
 import { AuthHelpDialog } from "../features/repo/AuthHelp";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 
@@ -35,14 +36,7 @@ export function App() {
   useGlobalCommands();
   usePaletteSources();
 
-  // `arbor /path/to/repo`: open command-line repositories in tabs once.
-  useEffect(() => {
-    void getBackend()
-      .then((b) => b.commands.startupRepositories())
-      .then((r) => {
-        if (r.status === "ok") r.data.forEach((repo) => useUi.getState().openRepoInTab(repo));
-      });
-  }, []);
+  useTabSession();
 
   useEffect(() => {
     const root = document.documentElement;

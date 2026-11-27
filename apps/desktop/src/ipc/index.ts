@@ -26,7 +26,12 @@ export function getBackend(): Promise<Backend> {
     const params = new URLSearchParams(globalThis.location?.search ?? "");
     const forceMock = import.meta.env.VITE_MOCK_IPC === "1" || !isTauri();
     backendPromise = forceMock
-      ? Promise.resolve(createMockBackend({ gitMissing: params.has("mock-git-missing") }))
+      ? Promise.resolve(
+          createMockBackend({
+            gitMissing: params.has("mock-git-missing"),
+            large: params.has("mock-large"),
+          }),
+        )
       : createTauriBackend();
   }
   return backendPromise;

@@ -59,6 +59,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::redo,
             commands::search_graph,
             commands::startup_repositories,
+            commands::get_setting,
+            commands::set_setting,
+            commands::reopen_repositories,
         ])
         .events(collect_events![OpEvent])
 }

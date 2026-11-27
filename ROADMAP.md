@@ -35,13 +35,13 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.1 Repositories and tabs
 
-- [ ] Open (folder picker, drop a folder on the window, CLI argument `arbor /path`)
+- [~] Open (folder picker, drop a folder on the window, CLI argument `arbor /path`) > Note: folder picker and CLI argument done; drop pending.
 - [ ] Clone (URL, folder, optional shallow depth, live progress)
 - [ ] Init (with `.gitignore` and license templates)
-- [ ] Tabs: one tab = one repo; reorder by drag; dropdown of all open repos; hover = full path
-- [ ] Tab context menu: rename (alias), close others, open in file manager / terminal / editor
+- [x] Tabs: one tab = one repo; reorder by drag; dropdown of all open repos; hover = full path
+- [~] Tab context menu: rename (alias), close others, open in file manager / terminal / editor > Note: terminal and editor need external tool detection.
 - [ ] `Ctrl/Cmd + T` new tab, `Ctrl/Cmd + W` close, `Ctrl/Cmd + 1…9` go to tab
-- [ ] Restore tabs on relaunch
+- [x] Restore tabs on relaunch
 - [ ] Repository manager: sortable list (resizable columns), project folders, scan a parent folder
 
 ### 1.2 Commit graph
@@ -131,7 +131,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 **AC Phase 1**
 
-- [ ] 100k commits / 300 branches fixture: graph visible < 1 s, scrolling at 60 fps
+- [x] 100k commits / 300 branches fixture: graph visible < 1 s, scrolling at 60 fps > Note: release build, Windows 11 x64, `arbor <fixture>`: first rows requested 894 ms after > process start without a commit-graph, 636 ms once Arbor has written it (ADR-012); layout > 354 ms / 102 ms. Scrolling measured on the production frontend with 100,200 synthetic > rows (`?mock-large`): every frame at the display rate (8.3 ms, 120 Hz), max 8.5 ms, even > at 900 px per frame.
 - [ ] Clone, branch, edit, stage one line, commit, push, undo everything — no terminal
 - [ ] Visually checked in dark and light themes, at 100 % and 200 % zoom
 

@@ -30,7 +30,53 @@ const nameOf = (path: string) =>
     .split(/[/\\]/)
     .pop() ?? path;
 
-export function createMockBackend(options: { latencyMs?: number; gitMissing?: boolean } = {}) {
+/**
+ * Synthetic 100,200-row history (`?mock-large`) for rendering benchmarks: main in lane 0,
+ * a side branch in lane 1 merged back every 50 commits.
+ */
+const LARGE_TOTAL = 100_200;
+function largeRow(i: number, nowSec: number): GraphRow {
+  const k = i % 50;
+  const side = k >= 10 && k < 20;
+  const edges: GraphRow["edges"] =
+    k === 9
+      ? [
+          [0, 0, 0],
+          [0, 1, 3],
+        ]
+      : k === 19
+        ? [
+            [0, 0, 0],
+            [1, 0, 3],
+          ]
+        : side
+          ? [
+              [0, 0, 0],
+              [1, 1, 3],
+            ]
+          : [[0, 0, 0]];
+  const names = ["Ada Lovegood", "Brook Ito", "Cyrus Vale", "Dana Okafor", "Emil Strand"];
+  const name = names[i % names.length] ?? "Ada Lovegood";
+  return {
+    sha: ((i * 2654435761) >>> 0).toString(16).padStart(8, "0").repeat(5),
+    lane: side ? 1 : 0,
+    color: side ? 3 : 0,
+    kind: k === 9 ? "merge" : "commit",
+    parents: i + 1 < LARGE_TOTAL ? [i + 1] : [],
+    edges: i + 1 < LARGE_TOTAL ? edges : [],
+    summary:
+      k === 9
+        ? `Merge branch 'topic-${Math.floor(i / 50)}'`
+        : `Commit ${LARGE_TOTAL - i}: refine module ${i % 97}`,
+    authorName: name,
+    authorEmail: `${name.split(" ")[0]?.toLowerCase()}@example.invalid`,
+    authorTime: nowSec - i * 600,
+  };
+}
+
+export function createMockBackend(
+  options: { latencyMs?: number; gitMissing?: boolean; large?: boolean } = {},
+) {
   const latency = options.latencyMs ?? 180;
   const listeners = new Set<OpEventListener>();
   const cancelled = new Set<string>();
@@ -201,6 +247,26 @@ export function createMockBackend(options: { latencyMs?: number; gitMissing?: bo
     },
     async loadGraph() {
       await delay(latency);
+      if (options.large) {
+        return ok({
+          total: LARGE_TOTAL,
+          maxLanes: 2,
+          headRow: 0,
+          headBranch: "main",
+          refs: [
+            {
+              name: "refs/heads/main",
+              short: "main",
+              kind: "local",
+              row: 0,
+              isHead: true,
+              remote: null,
+              message: null,
+            },
+          ],
+          elapsedMs: 120,
+        });
+      }
       return ok({
         total: demoRows.length,
         maxLanes: graphFixture.maxLanes,
@@ -212,6 +278,13 @@ export function createMockBackend(options: { latencyMs?: number; gitMissing?: bo
     },
     async graphRows(_path, start, count) {
       await delay(latency / 4);
+      if (options.large) {
+        const end = Math.min(LARGE_TOTAL, start + count);
+        const nowSec = Math.floor(now / 1000);
+        return ok(
+          Array.from({ length: Math.max(0, end - start) }, (_, j) => largeRow(start + j, nowSec)),
+        );
+      }
       const newest = demoRows[0]?.authorTime ?? 0;
       const shift = Math.floor(now / 1000) - 7 * 60 - newest;
       return ok(
@@ -534,6 +607,26 @@ This change keeps the **task list** responsive and adds tests.
         if (ok && terms.length > 0) rows.push(i);
       });
       return ok(rows);
+    },
+    async getSetting(key) {
+      try {
+        return ok(localStorage.getItem(`arbor-mock-setting:${key}`));
+      } catch {
+        return ok(null);
+      }
+    },
+    async setSetting(key, value) {
+      try {
+        localStorage.setItem(`arbor-mock-setting:${key}`, value);
+      } catch {
+        // Mock persistence is best effort.
+      }
+      return ok(null);
+    },
+    async reopenRepositories(paths) {
+      return ok(
+        paths.map((p) => (recent.find((r) => r.path === p && !r.exists) ? null : repoInfo(p))),
+      );
     },
     async startupRepositories() {
       return ok([]);

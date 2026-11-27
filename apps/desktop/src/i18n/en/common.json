@@ -8,7 +8,14 @@
     "add": "New tab",
     "profile": "Profile",
     "preferences": "Preferences",
-    "comingSoon": "Coming soon"
+    "comingSoon": "Coming soon",
+    "all": "All tabs",
+    "rename": "Rename tab",
+    "renameTitle": "Rename tab",
+    "alias": "Tab name",
+    "reveal": "Show in file manager",
+    "copyPath": "Copy path",
+    "closeOthers": "Close other tabs"
   },
   "welcome": {
     "title": "Welcome to Arbor",

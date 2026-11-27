@@ -1,13 +1,29 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, FolderGit2, House, Plus, Settings, UserRound, X } from "lucide-react";
+import {
+  ChevronDown,
+  Copy,
+  FolderGit2,
+  FolderOpen,
+  House,
+  Pencil,
+  Plus,
+  Settings,
+  UserRound,
+  X,
+} from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
+import * as ContextMenu from "@radix-ui/react-context-menu";
 import { laneColor } from "@arbor/ui";
-import { useUi, type Tab } from "./store";
+import { tabTitle, useUi, type Tab } from "./store";
 import { Tip } from "../components/Tip";
+import { promptDialog } from "../components/Prompt";
+import { toast } from "../components/Toaster";
 import { formatKeys } from "../lib/keys";
+import { revealInFileManager } from "../lib/openUrl";
 
 function tabLabel(tab: Tab, t: (k: string) => string) {
-  return tab.kind === "repo" ? tab.repo.name : t("tabs.newTab");
+  return tabTitle(tab) ?? t("tabs.newTab");
 }
 
 export function hashIndex(text: string): number {
@@ -16,13 +32,80 @@ export function hashIndex(text: string): number {
   return Math.abs(h);
 }
 
+const itemClass =
+  "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
+
+function TabMenu({ tab, children }: { tab: Tab; children: React.ReactNode }) {
+  const { t } = useTranslation();
+  const ui = useUi.getState();
+  const repoPath = tab.kind === "repo" ? tab.repo.path : null;
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content className="z-50 min-w-52 rounded-ui bg-bg-2 p-1 text-[0.923rem] shadow-ui ring-1 ring-[var(--border-strong)]">
+          {tab.kind === "repo" && (
+            <>
+              <ContextMenu.Item
+                className={itemClass}
+                onSelect={async () => {
+                  const r = await promptDialog({
+                    title: t("tabs.renameTitle"),
+                    label: t("tabs.alias"),
+                    initial: tab.alias ?? tab.repo.name,
+                    placeholder: tab.repo.name,
+                    confirm: t("tabs.rename"),
+                  });
+                  if (r) ui.renameTab(tab.id, r.value === tab.repo.name ? "" : r.value);
+                }}
+              >
+                <Pencil size={13} /> {t("tabs.rename")}
+              </ContextMenu.Item>
+              <ContextMenu.Item
+                className={itemClass}
+                onSelect={() => repoPath && void revealInFileManager(repoPath)}
+              >
+                <FolderOpen size={13} /> {t("tabs.reveal")}
+              </ContextMenu.Item>
+              <ContextMenu.Item
+                className={itemClass}
+                onSelect={() =>
+                  repoPath &&
+                  void navigator.clipboard
+                    ?.writeText(repoPath)
+                    .then(() => toast.success(t("commit.copied")))
+                }
+              >
+                <Copy size={13} /> {t("tabs.copyPath")}
+              </ContextMenu.Item>
+              <ContextMenu.Separator className="my-1 h-px bg-[var(--border)]" />
+            </>
+          )}
+          <ContextMenu.Item className={itemClass} onSelect={() => ui.closeTab(tab.id)}>
+            <X size={13} /> {t("tabs.close")}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            className={itemClass}
+            disabled={useUi.getState().tabs.length < 2}
+            onSelect={() => ui.closeOtherTabs(tab.id)}
+          >
+            <span className="w-[13px]" /> {t("tabs.closeOthers")}
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
 export function TabBar() {
   const { t } = useTranslation();
   const tabs = useUi((s) => s.tabs);
   const activeTabId = useUi((s) => s.activeTabId);
   const theme = useUi((s) => s.theme);
-  const { activateTab, closeTab, newTab } = useUi.getState();
+  const { activateTab, closeTab, newTab, moveTab } = useUi.getState();
   const laneTheme = theme === "light" ? "light" : "dark";
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   return (
     <header className="flex h-10 shrink-0 items-stretch gap-1 bg-bg-0 pr-2 pl-1.5" role="tablist">
@@ -30,7 +113,7 @@ export function TabBar() {
         <Menu.Trigger asChild>
           <button
             className="my-1.5 flex items-center rounded-ui px-1.5 text-fg-2 hover:bg-bg-3 hover:text-fg-0"
-            aria-label="All tabs"
+            aria-label={t("tabs.all")}
           >
             <ChevronDown size={15} />
           </button>
@@ -49,14 +132,31 @@ export function TabBar() {
               >
                 {tab.kind === "repo" ? <FolderGit2 size={14} /> : <House size={14} />}
                 <span className="truncate">{tabLabel(tab, t)}</span>
+                {tab.kind === "repo" && (
+                  <span className="ml-auto truncate pl-3 font-mono text-[0.846rem] text-fg-3">
+                    {tab.repo.path}
+                  </span>
+                )}
               </Menu.Item>
             ))}
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
 
-      <div className="flex min-w-0 items-end gap-0.5 overflow-x-auto">
-        {tabs.map((tab) => {
+      <div
+        className="flex min-w-0 items-end gap-0.5 overflow-x-auto"
+        onDragOver={(e) => dragging && e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          if (dragging && dropIndex !== null) {
+            const from = tabs.findIndex((x) => x.id === dragging);
+            moveTab(dragging, from < dropIndex ? dropIndex - 1 : dropIndex);
+          }
+          setDragging(null);
+          setDropIndex(null);
+        }}
+      >
+        {tabs.map((tab, index) => {
           const active = tab.id === activeTabId;
           const color =
             tab.kind === "repo" ? laneColor(hashIndex(tab.repo.name), laneTheme) : undefined;
@@ -65,13 +165,35 @@ export function TabBar() {
               role="tab"
               aria-selected={active}
               tabIndex={0}
+              draggable
+              onDragStart={(e) => {
+                setDragging(tab.id);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", tabLabel(tab, t));
+              }}
+              onDragOver={(e) => {
+                if (!dragging) return;
+                e.preventDefault();
+                const rect = e.currentTarget.getBoundingClientRect();
+                setDropIndex(e.clientX < rect.left + rect.width / 2 ? index : index + 1);
+              }}
+              onDragEnd={() => {
+                setDragging(null);
+                setDropIndex(null);
+              }}
               onClick={() => activateTab(tab.id)}
               onAuxClick={(e) => e.button === 1 && closeTab(tab.id)}
               onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && activateTab(tab.id)}
               className={`group relative flex h-[34px] max-w-[220px] min-w-[120px] cursor-default items-center gap-2 rounded-t-[8px] pr-1.5 pl-3 transition-colors duration-150 ${
                 active ? "bg-bg-1 text-fg-0" : "text-fg-2 hover:bg-bg-2 hover:text-fg-1"
-              }`}
+              } ${dragging === tab.id ? "opacity-50" : ""}`}
             >
+              {dragging && dropIndex === index && (
+                <span className="absolute top-1 bottom-1 -left-[2px] w-[2px] rounded bg-accent" />
+              )}
+              {dragging && dropIndex === index + 1 && index === tabs.length - 1 && (
+                <span className="absolute top-1 -right-[2px] bottom-1 w-[2px] rounded bg-accent" />
+              )}
               {active && (
                 <span
                   className="absolute inset-x-3 top-0 h-[2px] rounded-b"
@@ -96,12 +218,16 @@ export function TabBar() {
               </button>
             </div>
           );
-          return tab.kind === "repo" ? (
-            <Tip key={tab.id} label={<span className="font-mono">{tab.repo.path}</span>}>
-              {button}
-            </Tip>
-          ) : (
-            <span key={tab.id}>{button}</span>
+          return (
+            <TabMenu key={tab.id} tab={tab}>
+              {tab.kind === "repo" ? (
+                <span className="flex">
+                  <Tip label={<span className="font-mono">{tab.repo.path}</span>}>{button}</Tip>
+                </span>
+              ) : (
+                <span className="flex">{button}</span>
+              )}
+            </TabMenu>
           );
         })}
         <Tip label={`${t("tabs.add")}  ${formatKeys("$mod+KeyT")}`}>

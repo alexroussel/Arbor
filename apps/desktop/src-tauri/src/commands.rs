@@ -1206,3 +1206,37 @@ pub async fn startup_repositories(state: State<'_, AppState>) -> IpcResult<Vec<R
     }
     Ok(repos)
 }
+
+/// Reads a settings document (JSON, opaque to the backend).
+#[tauri::command]
+#[specta::specta]
+pub fn get_setting(state: State<'_, AppState>, key: String) -> IpcResult<Option<String>> {
+    Ok(state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .get_setting(&key)?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_setting(state: State<'_, AppState>, key: String, value: String) -> IpcResult<()> {
+    Ok(state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .set_setting(&key, &value)?)
+}
+
+/// Re-opens the repositories of a previous session; folders that are gone are skipped.
+#[tauri::command]
+#[specta::specta]
+pub async fn reopen_repositories(paths: Vec<String>) -> IpcResult<Vec<Option<RepoInfo>>> {
+    blocking(move || {
+        Ok(paths
+            .iter()
+            .map(|p| repo::discover(&PathBuf::from(p)).ok().map(RepoInfo::from))
+            .collect())
+    })
+    .await
+}

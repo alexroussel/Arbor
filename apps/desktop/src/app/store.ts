@@ -15,10 +15,16 @@ export interface DiffPrefs {
   diffIgnoreWhitespace: boolean;
 }
 
-export type Tab = { id: string; kind: "welcome" } | { id: string; kind: "repo"; repo: RepoInfo };
+export type Tab =
+  { id: string; kind: "welcome" } | { id: string; kind: "repo"; repo: RepoInfo; alias?: string };
+
+/** Display name of a tab: its alias, the repository name, or null for a welcome tab. */
+export function tabTitle(tab: Tab): string | null {
+  return tab.kind === "repo" ? tab.alias || tab.repo.name : null;
+}
 
 let nextId = 1;
-const newId = () => `tab-${Date.now().toString(36)}-${nextId++}`;
+export const newId = () => `tab-${Date.now().toString(36)}-${nextId++}`;
 
 export interface RunningOp {
   opId: string;
@@ -49,6 +55,13 @@ interface UiState extends DiffPrefs {
   setPanelWidth: (side: "left" | "right", width: number) => void;
   newTab: () => void;
   closeTab: (id: string) => void;
+  closeOtherTabs: (id: string) => void;
+  /** Moves a tab to `index` (drag and drop). */
+  moveTab: (id: string, index: number) => void;
+  /** Sets (or clears with an empty string) a tab alias. */
+  renameTab: (id: string, alias: string) => void;
+  /** Replaces all tabs (restoring a previous session). */
+  restoreTabs: (tabs: Tab[], activeIndex: number) => void;
   activateTab: (id: string) => void;
   /** Opens a repo in the active welcome tab, or focuses an existing tab for it. */
   openRepoInTab: (repo: RepoInfo) => void;
@@ -122,6 +135,31 @@ export const useUi = create<UiState>()(
         set({ tabs: rest, activeTabId: nextActive });
       },
       activateTab: (id) => set({ activeTabId: id }),
+      closeOtherTabs: (id) =>
+        set((s) => ({ tabs: s.tabs.filter((t) => t.id === id), activeTabId: id })),
+      moveTab: (id, index) =>
+        set((s) => {
+          const from = s.tabs.findIndex((t) => t.id === id);
+          if (from < 0) return {};
+          const tabs = [...s.tabs];
+          const [tab] = tabs.splice(from, 1);
+          if (!tab) return {};
+          tabs.splice(Math.max(0, Math.min(index, tabs.length)), 0, tab);
+          return { tabs };
+        }),
+      renameTab: (id, alias) =>
+        set((s) => ({
+          tabs: s.tabs.map((t) =>
+            t.id === id && t.kind === "repo" ? { ...t, alias: alias.trim() || undefined } : t,
+          ),
+        })),
+      restoreTabs: (restored, activeIndex) => {
+        if (restored.length === 0) return;
+        set({
+          tabs: restored,
+          activeTabId: (restored[activeIndex] ?? restored[0])?.id ?? get().activeTabId,
+        });
+      },
       openRepoInTab: (repo) => {
         const { tabs, activeTabId } = get();
         const existing = tabs.find((t) => t.kind === "repo" && t.repo.path === repo.path);

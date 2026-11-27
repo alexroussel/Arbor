@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { useUi, ZOOM_STEPS } from "./store";
+import { tabTitle, useUi, ZOOM_STEPS } from "./store";
 
 const repo = (name: string) => ({ path: `/r/${name}`, name, headBranch: "main", isBare: false });
 
@@ -45,6 +45,46 @@ describe("ui store", () => {
     useUi.getState().closeTab(b!.id);
     expect(useUi.getState().activeTabId).toBe(c!.id);
     expect(useUi.getState().tabs.map((t) => t.id)).toEqual([a!.id, c!.id]);
+  });
+
+  it("moves, renames, closes others and restores tabs", () => {
+    const repo = (name: string) => ({
+      path: `/r/${name}`,
+      name,
+      headBranch: "main",
+      isBare: false,
+    });
+    const ui = () => useUi.getState();
+    ui().openRepoInTab(repo("one"));
+    ui().newTab();
+    ui().openRepoInTab(repo("two"));
+    ui().newTab();
+    ui().openRepoInTab(repo("three"));
+    const names = () => ui().tabs.map((t) => tabTitle(t) ?? "welcome");
+    expect(names().slice(-3)).toEqual(["one", "two", "three"]);
+
+    const three = ui().tabs.at(-1)!;
+    ui().moveTab(three.id, 0);
+    expect(names()[0]).toBe("three");
+
+    ui().renameTab(three.id, "  Frontend  ");
+    expect(names()[0]).toBe("Frontend");
+    ui().renameTab(three.id, "");
+    expect(names()[0]).toBe("three");
+
+    ui().closeOtherTabs(three.id);
+    expect(names()).toEqual(["three"]);
+    expect(ui().activeTabId).toBe(three.id);
+
+    ui().restoreTabs(
+      [
+        { id: "a", kind: "repo", repo: repo("x"), alias: "X!" },
+        { id: "b", kind: "welcome" },
+      ],
+      1,
+    );
+    expect(names()).toEqual(["X!", "welcome"]);
+    expect(ui().activeTabId).toBe("b");
   });
 
   it("zoom steps follow the spec and clamp", () => {

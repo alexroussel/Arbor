@@ -1,5 +1,5 @@
-//! Local persistence (SQLite): recent repositories for now; preferences, profiles and
-//! per-repo UI state later.
+//! Local persistence (SQLite): recent repositories and settings documents (open tabs,
+//! per-repository UI state, preferences).
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -16,6 +16,11 @@ const MIGRATIONS: &[&str] = &[
         name        TEXT NOT NULL,
         last_opened INTEGER NOT NULL,
         pinned      INTEGER NOT NULL DEFAULT 0
+    );",
+    // v2: small JSON documents (open tabs, per-repository UI state, preferences).
+    "CREATE TABLE settings (
+        key   TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
     );",
 ];
 
@@ -68,6 +73,27 @@ impl Store {
             conn.pragma_update(None, "user_version", (i + 1) as i64)?;
         }
         Ok(Self { conn })
+    }
+
+    /// Stores a setting (a JSON document, opaque to the store).
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_setting(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = ?1",
+                params![key],
+                |r| r.get(0),
+            )
+            .optional()?)
     }
 
     /// Inserts or refreshes a recent repository entry.
@@ -139,6 +165,23 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_round_trip_and_survive_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("arbor.db");
+        {
+            let store = Store::open(&db).unwrap();
+            assert_eq!(store.get_setting("tabs").unwrap(), None);
+            store.set_setting("tabs", r#"{"a":1}"#).unwrap();
+            store.set_setting("tabs", r#"{"a":2}"#).unwrap();
+        }
+        let store = Store::open(&db).unwrap();
+        assert_eq!(
+            store.get_setting("tabs").unwrap().as_deref(),
+            Some(r#"{"a":2}"#)
+        );
+    }
 
     #[test]
     fn recent_roundtrip() {

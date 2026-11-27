@@ -8,7 +8,14 @@
     "add": "Nouvel onglet",
     "profile": "Profil",
     "preferences": "Préférences",
-    "comingSoon": "Bientôt disponible"
+    "comingSoon": "Bientôt disponible",
+    "all": "Tous les onglets",
+    "rename": "Renommer l'onglet",
+    "renameTitle": "Renommer l'onglet",
+    "alias": "Nom de l'onglet",
+    "reveal": "Afficher dans l'explorateur",
+    "copyPath": "Copier le chemin",
+    "closeOthers": "Fermer les autres onglets"
   },
   "welcome": {
     "title": "Bienvenue dans Arbor",

@@ -8,3 +8,13 @@ export async function openExternal(url: string): Promise<void> {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 }
+
+/** Shows a folder in the OS file manager (no-op with a console note in mock mode). */
+export async function revealInFileManager(path: string): Promise<void> {
+  if ("__TAURI_INTERNALS__" in window) {
+    const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+    await revealItemInDir(path);
+  } else {
+    console.info(`reveal in file manager: ${path}`);
+  }
+}
