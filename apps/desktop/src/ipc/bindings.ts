@@ -204,6 +204,29 @@ async lastFetch(path: string) : Promise<Result<number | null, IpcError>> {
 }
 },
 /**
+ * Editors and terminals installed on this machine.
+ */
+async externalTools() : Promise<Result<ExternalTool[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("external_tools") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens a repository (or one of its files) in an installed tool, chosen by id: the
+ * program itself is always resolved here, never taken from the frontend.
+ */
+async openInTool(path: string, tool: string, file: string | null) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_in_tool", { path, tool, file }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Starts (or shares) the file watcher of a repository. Synchronous on purpose: calls
  * run in order, so a quick watch / unwatch / watch from the UI keeps the count right.
  */
@@ -553,6 +576,14 @@ export type Edge = [number, number, number]
  * What the UI shows for an entry: a stable kind (translated by the frontend) and a detail.
  */
 export type EntrySummary = { kind: string; detail: string }
+/**
+ * A tool found on this machine.
+ */
+export type ExternalTool = { id: string; name: string; kind: ToolKind; 
+/**
+ * Resolved executable (or app bundle on macOS).
+ */
+program: string }
 export type FileChange = { 
 /**
  * Path relative to the repository root, `/`-separated.
@@ -688,6 +719,7 @@ refs: boolean }
  */
 export type RepoChanged = { path: string; change: RepoChange }
 export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean }
+export type ToolKind = "editor" | "terminal"
 export type WorkingStatus = { 
 /**
  * `None` on an unborn branch.

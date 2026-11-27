@@ -36,6 +36,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::save_worktree_file,
             commands::fetch_remote,
             commands::last_fetch,
+            commands::external_tools,
+            commands::open_in_tool,
             commands::watch_repository,
             commands::unwatch_repository,
             commands::pull,

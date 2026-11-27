@@ -688,6 +688,28 @@ pub async fn fetch_remote(
     .await
 }
 
+/// Editors and terminals installed on this machine.
+#[tauri::command]
+#[specta::specta]
+pub async fn external_tools() -> IpcResult<Vec<arbor_core::tools::ExternalTool>> {
+    blocking(|| Ok(arbor_core::tools::detect())).await
+}
+
+/// Opens a repository (or one of its files) in an installed tool, chosen by id: the
+/// program itself is always resolved here, never taken from the frontend.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_in_tool(path: String, tool: String, file: Option<String>) -> IpcResult<()> {
+    blocking(move || {
+        let found = arbor_core::tools::detect()
+            .into_iter()
+            .find(|t| t.id == tool)
+            .ok_or_else(|| arbor_core::Error::InvalidInput(format!("tool not found: {tool}")))?;
+        arbor_core::tools::launch(&found, &PathBuf::from(path), file.as_deref())
+    })
+    .await
+}
+
 /// When the repository was last fetched (Unix seconds), `None` if never.
 #[tauri::command]
 #[specta::specta]

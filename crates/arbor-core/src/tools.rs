@@ -1,0 +1,351 @@
+//! External tools: code editors and terminals found on this machine, and launching them on
+//! a repository (or a file in it). Programs are run directly, never through a shell.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, Result};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum ToolKind {
+    Editor,
+    Terminal,
+}
+
+/// A tool found on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalTool {
+    pub id: String,
+    pub name: String,
+    pub kind: ToolKind,
+    /// Resolved executable (or app bundle on macOS).
+    pub program: PathBuf,
+}
+
+/// How a tool is started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Launch {
+    /// `program <repo> [<file>]`.
+    Editor,
+    /// `program` started in `<repo>`, in its own console window on Windows.
+    ShellInDir,
+    /// Windows Terminal: `wt -d <repo>`.
+    WindowsTerminal,
+    /// `program --working-directory=<repo>`.
+    WorkingDirectoryFlag,
+    /// `program --workdir <repo>`.
+    WorkdirFlag,
+    /// macOS app bundle: `open -a <bundle> <repo> [<file>]`.
+    MacApp,
+}
+
+struct Known {
+    id: &'static str,
+    name: &'static str,
+    kind: ToolKind,
+    launch: Launch,
+    /// Executable names looked up on `PATH` (without extension).
+    bins: &'static [&'static str],
+    /// macOS app bundle names in /Applications.
+    mac_apps: &'static [&'static str],
+}
+
+const KNOWN: &[Known] = &[
+    Known {
+        id: "vscode",
+        name: "Visual Studio Code",
+        kind: ToolKind::Editor,
+        launch: Launch::Editor,
+        bins: &["code"],
+        mac_apps: &["Visual Studio Code.app"],
+    },
+    Known {
+        id: "cursor",
+        name: "Cursor",
+        kind: ToolKind::Editor,
+        launch: Launch::Editor,
+        bins: &["cursor"],
+        mac_apps: &["Cursor.app"],
+    },
+    Known {
+        id: "zed",
+        name: "Zed",
+        kind: ToolKind::Editor,
+        launch: Launch::Editor,
+        bins: &["zed", "zeditor"],
+        mac_apps: &["Zed.app"],
+    },
+    Known {
+        id: "sublime",
+        name: "Sublime Text",
+        kind: ToolKind::Editor,
+        launch: Launch::Editor,
+        bins: &["subl"],
+        mac_apps: &["Sublime Text.app"],
+    },
+    Known {
+        id: "idea",
+        name: "IntelliJ IDEA",
+        kind: ToolKind::Editor,
+        launch: Launch::Editor,
+        bins: &["idea", "idea64"],
+        mac_apps: &["IntelliJ IDEA.app", "IntelliJ IDEA CE.app"],
+    },
+    Known {
+        id: "webstorm",
+        name: "WebStorm",
+        kind: ToolKind::Editor,
+        launch: Launch::Editor,
+        bins: &["webstorm", "webstorm64"],
+        mac_apps: &["WebStorm.app"],
+    },
+    Known {
+        id: "notepadpp",
+        name: "Notepad++",
+        kind: ToolKind::Editor,
+        launch: Launch::Editor,
+        bins: &["notepad++"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "windows-terminal",
+        name: "Windows Terminal",
+        kind: ToolKind::Terminal,
+        launch: Launch::WindowsTerminal,
+        bins: &["wt"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "pwsh",
+        name: "PowerShell",
+        kind: ToolKind::Terminal,
+        launch: Launch::ShellInDir,
+        bins: &["pwsh", "powershell"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "macos-terminal",
+        name: "Terminal",
+        kind: ToolKind::Terminal,
+        launch: Launch::MacApp,
+        bins: &[],
+        mac_apps: &["Utilities/Terminal.app"],
+    },
+    Known {
+        id: "iterm",
+        name: "iTerm2",
+        kind: ToolKind::Terminal,
+        launch: Launch::MacApp,
+        bins: &[],
+        mac_apps: &["iTerm.app"],
+    },
+    Known {
+        id: "gnome-terminal",
+        name: "GNOME Terminal",
+        kind: ToolKind::Terminal,
+        launch: Launch::WorkingDirectoryFlag,
+        bins: &["gnome-terminal"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "konsole",
+        name: "Konsole",
+        kind: ToolKind::Terminal,
+        launch: Launch::WorkdirFlag,
+        bins: &["konsole"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "xfce4-terminal",
+        name: "Xfce Terminal",
+        kind: ToolKind::Terminal,
+        launch: Launch::WorkingDirectoryFlag,
+        bins: &["xfce4-terminal"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "alacritty",
+        name: "Alacritty",
+        kind: ToolKind::Terminal,
+        launch: Launch::ShellInDir,
+        bins: &["alacritty"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "kitty",
+        name: "kitty",
+        kind: ToolKind::Terminal,
+        launch: Launch::ShellInDir,
+        bins: &["kitty"],
+        mac_apps: &[],
+    },
+    Known {
+        id: "wezterm",
+        name: "WezTerm",
+        kind: ToolKind::Terminal,
+        launch: Launch::ShellInDir,
+        bins: &["wezterm"],
+        mac_apps: &[],
+    },
+];
+
+/// Finds `name` on `path_var` (a `PATH`-style list), trying `PATHEXT` extensions on Windows.
+fn find_on_path(name: &str, path_var: &OsString, exts: &[String]) -> Option<PathBuf> {
+    std::env::split_paths(path_var).find_map(|dir| {
+        if exts.is_empty() {
+            let candidate = dir.join(name);
+            return candidate.is_file().then_some(candidate);
+        }
+        exts.iter().find_map(|ext| {
+            let candidate = dir.join(format!("{name}{ext}"));
+            candidate.is_file().then_some(candidate)
+        })
+    })
+}
+
+fn path_exts() -> Vec<String> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    std::env::var("PATHEXT")
+        .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
+        .split(';')
+        .filter(|e| !e.is_empty())
+        .map(|e| e.to_ascii_lowercase())
+        .collect()
+}
+
+/// Tools found with `path_var` as `PATH` and `applications` as the macOS apps folder.
+pub fn detect_in(path_var: &OsString, applications: Option<&Path>) -> Vec<ExternalTool> {
+    let exts = path_exts();
+    KNOWN
+        .iter()
+        .filter_map(|k| {
+            let program = k
+                .bins
+                .iter()
+                .find_map(|b| find_on_path(b, path_var, &exts))
+                .or_else(|| {
+                    let apps = applications?;
+                    k.mac_apps.iter().map(|a| apps.join(a)).find(|p| p.is_dir())
+                })?;
+            Some(ExternalTool {
+                id: k.id.into(),
+                name: k.name.into(),
+                kind: k.kind,
+                program,
+            })
+        })
+        .collect()
+}
+
+/// Editors and terminals installed on this machine, in a stable order.
+pub fn detect() -> Vec<ExternalTool> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let apps = cfg!(target_os = "macos").then(|| Path::new("/Applications"));
+    detect_in(&path, apps)
+}
+
+/// The command that opens `tool` on `repo` (and `file`, a path relative to it, for editors).
+pub fn launch_command(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> Result<Command> {
+    let known = KNOWN
+        .iter()
+        .find(|k| k.id == tool.id)
+        .ok_or_else(|| Error::InvalidInput(format!("unknown tool: {}", tool.id)))?;
+    let file_path = match file {
+        Some(f) => {
+            let rel = Path::new(f);
+            if rel.is_absolute()
+                || rel
+                    .components()
+                    .any(|c| !matches!(c, std::path::Component::Normal(_)))
+            {
+                return Err(Error::InvalidInput(format!("invalid path: {f}")));
+            }
+            Some(repo.join(rel))
+        }
+        None => None,
+    };
+    let launch = if tool.program.extension().is_some_and(|e| e == "app") {
+        Launch::MacApp
+    } else {
+        known.launch
+    };
+    let mut cmd = match launch {
+        Launch::MacApp => {
+            let mut c = Command::new("open");
+            c.arg("-a").arg(&tool.program).arg(repo);
+            if tool.kind == ToolKind::Editor {
+                c.args(&file_path);
+            }
+            c
+        }
+        Launch::Editor => {
+            let mut c = Command::new(&tool.program);
+            c.arg(repo).args(&file_path);
+            c
+        }
+        Launch::WindowsTerminal => {
+            let mut c = Command::new(&tool.program);
+            c.arg("-d").arg(repo);
+            c
+        }
+        Launch::WorkingDirectoryFlag => {
+            let mut flag = OsString::from("--working-directory=");
+            flag.push(repo);
+            let mut c = Command::new(&tool.program);
+            c.arg(flag);
+            c
+        }
+        Launch::WorkdirFlag => {
+            let mut c = Command::new(&tool.program);
+            c.arg("--workdir").arg(repo);
+            c
+        }
+        Launch::ShellInDir => {
+            let mut c = Command::new(&tool.program);
+            if tool.id == "pwsh" {
+                c.arg("-NoExit");
+            }
+            c
+        }
+    };
+    cmd.current_dir(repo);
+    Ok(cmd)
+}
+
+/// Starts `tool` on `repo` without waiting for it.
+pub fn launch(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> Result<()> {
+    let mut cmd = launch_command(tool, repo, file)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // A shell needs its own console; GUI tools must not flash one.
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let is_cmd_script = tool
+            .program
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"));
+        let flags = if tool.kind == ToolKind::Terminal && tool.id != "windows-terminal" {
+            CREATE_NEW_CONSOLE
+        } else if is_cmd_script {
+            CREATE_NO_WINDOW
+        } else {
+            0
+        };
+        cmd.creation_flags(flags);
+    }
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    cmd.spawn()?;
+    Ok(())
+}
