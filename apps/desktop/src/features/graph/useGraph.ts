@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getBackend, unwrap, type GraphMeta, type GraphRow } from "../../ipc";
+import { DEFAULT_LAYOUT, type GraphLayout } from "../../app/store";
 
 export const CHUNK = 500;
 /** Rows requested right after the graph is laid out, before the user scrolls. */
 export const INITIAL_ROWS = 2000;
 
-export function graphKey(path: string, pinned: string | null) {
-  return ["graph", path, pinned] as const;
+export function graphKey(path: string, layout: GraphLayout) {
+  return ["graph", path, "layout", layout] as const;
 }
 
-export function useGraphMeta(path: string, pinned: string | null = null) {
+export function useGraphMeta(path: string, layout: GraphLayout = DEFAULT_LAYOUT) {
   return useQuery({
-    queryKey: graphKey(path, pinned),
+    queryKey: graphKey(path, layout),
     queryFn: async () => {
       const { commands } = await getBackend();
-      return unwrap(await commands.loadGraph(path, pinned));
+      return unwrap(await commands.loadGraph(path, layout.pinned, layout.hidden, layout.solo));
     },
     staleTime: Infinity,
   });

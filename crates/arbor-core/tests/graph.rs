@@ -81,6 +81,7 @@ fn pinning_a_branch_moves_it_to_lane_zero() {
         f.path(),
         &LayoutOptions {
             pinned: Some("refs/heads/feature".into()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -89,6 +90,57 @@ fn pinning_a_branch_moves_it_to_lane_zero() {
     assert_eq!(c2.lane, 0);
     let d = rows.iter().find(|r| r.summary == "D").unwrap();
     assert_ne!(d.lane, 0);
+}
+
+#[test]
+fn hidden_and_soloed_branches() {
+    let (f, _) = branchy();
+    // side: A - S, never merged.
+    f.git(&["switch", "-q", "-c", "side", "HEAD~3"]);
+    f.commit("s.txt", "s", "S");
+    f.git(&["switch", "-q", "main"]);
+    let summaries = |opts: &LayoutOptions| -> Vec<String> {
+        let g = Graph::load(f.path(), opts).unwrap();
+        g.rows(0, 100)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.summary)
+            .collect()
+    };
+    assert!(summaries(&LayoutOptions::default()).contains(&"S".to_string()));
+
+    // Hiding `side` drops its own history but keeps it listed as hidden.
+    let hide = LayoutOptions {
+        hidden: vec!["refs/heads/side".into()],
+        ..Default::default()
+    };
+    assert!(!summaries(&hide).contains(&"S".to_string()));
+    let g = Graph::load(f.path(), &hide).unwrap();
+    let side = g.refs.iter().find(|r| r.short == "side").unwrap();
+    assert!(side.hidden);
+    assert!(!g.refs.iter().find(|r| r.short == "main").unwrap().hidden);
+
+    // The checked-out branch can never be hidden.
+    let hide_head = LayoutOptions {
+        hidden: vec!["refs/heads/main".into()],
+        ..Default::default()
+    };
+    assert_eq!(summaries(&hide_head).first().map(String::as_str), Some("S"));
+    let g = Graph::load(f.path(), &hide_head).unwrap();
+    assert!(!g.refs.iter().find(|r| r.short == "main").unwrap().hidden);
+
+    // Solo `side`: its history plus the checked-out branch; `feature` is hidden but its
+    // commits stay since main merged them. The tag keeps its label.
+    let solo = LayoutOptions {
+        solo: vec!["refs/heads/side".into()],
+        ..Default::default()
+    };
+    let rows = summaries(&solo);
+    assert!(rows.contains(&"S".to_string()) && rows.contains(&"D".to_string()));
+    let g = Graph::load(f.path(), &solo).unwrap();
+    assert!(g.refs.iter().find(|r| r.short == "feature").unwrap().hidden);
+    assert!(!g.refs.iter().find(|r| r.short == "side").unwrap().hidden);
+    assert!(!g.refs.iter().find(|r| r.short == "v1").unwrap().hidden);
 }
 
 #[test]

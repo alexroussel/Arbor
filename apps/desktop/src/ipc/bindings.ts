@@ -71,9 +71,9 @@ async pickFolder(title: string) : Promise<string | null> {
  * Walks and lays out the whole history, caches it, and returns its summary.
  * Rows are then fetched with [`graph_rows`].
  */
-async loadGraph(path: string, pinned: string | null) : Promise<Result<GraphMeta, IpcError>> {
+async loadGraph(path: string, pinned: string | null, hidden: string[], solo: string[]) : Promise<Result<GraphMeta, IpcError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("load_graph", { path, pinned }) };
+    return { status: "ok", data: await TAURI_INVOKE("load_graph", { path, pinned, hidden, solo }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -675,7 +675,11 @@ remote: string | null;
 /**
  * Stash message for stash entries.
  */
-message: string | null }
+message: string | null; 
+/**
+ * Left out of the graph (hidden, or not soloed): `row` is meaningless.
+ */
+hidden: boolean }
 export type GraphRow = { sha: string; lane: number; color: number; kind: NodeKind; parents: number[]; 
 /**
  * Segments drawn between this row and the next.

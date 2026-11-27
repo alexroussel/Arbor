@@ -14,6 +14,29 @@ export type AutoFetchMinutes = (typeof AUTO_FETCH_STEPS)[number];
 
 export type LanguagePref = "system" | "en" | "fr";
 
+/** Which branches the graph walks, per repository (full ref names). */
+export interface GraphLayout {
+  /** Branch whose first-parent chain gets lane 0 (HEAD when null). */
+  pinned: string | null;
+  hidden: string[];
+  /** When not empty, only these branches (and the checked-out one) are shown. */
+  solo: string[];
+}
+export const DEFAULT_LAYOUT: GraphLayout = { pinned: null, hidden: [], solo: [] };
+
+export type ColumnId = "refs" | "graph" | "message" | "author" | "date" | "sha";
+/** Graph columns per repository: order, hidden ones, custom widths. */
+export interface ColumnLayout {
+  order: ColumnId[];
+  hidden: ColumnId[];
+  widths: Partial<Record<ColumnId, number>>;
+}
+export const DEFAULT_COLUMNS: ColumnLayout = {
+  order: ["refs", "graph", "message", "author", "date", "sha"],
+  hidden: [],
+  widths: {},
+};
+
 export type PrefsSection =
   | "general"
   | "appearance"
@@ -65,6 +88,10 @@ interface UiState extends DiffPrefs {
   /** Sets a command's keys, or restores its defaults with `null`. */
   setKeyOverride: (id: string, keys: string[] | null) => void;
   resetKeyOverrides: () => void;
+  graphLayouts: Record<string, GraphLayout>;
+  setGraphLayout: (repo: string, patch: Partial<GraphLayout>) => void;
+  graphColumns: Record<string, ColumnLayout>;
+  setGraphColumns: (repo: string, patch: Partial<ColumnLayout> | null) => void;
   /** Collapsed sections and folders of the left panel, per repository path. */
   collapsedRefs: Record<string, string[]>;
   setCollapsedRefs: (repo: string, keys: string[]) => void;
@@ -150,6 +177,31 @@ export const useUi = create<UiState>()(
           return { keyOverrides: { ...s.keyOverrides, [id]: keys } };
         }),
       resetKeyOverrides: () => set({ keyOverrides: {} }),
+      graphLayouts: {},
+      setGraphLayout: (repo, patch) =>
+        set((s) => ({
+          graphLayouts: {
+            ...s.graphLayouts,
+            [repo]: { ...(s.graphLayouts[repo] ?? DEFAULT_LAYOUT), ...patch },
+          },
+        })),
+      graphColumns: {},
+      setGraphColumns: (repo, patch) =>
+        set((s) => {
+          if (patch === null) {
+            return {
+              graphColumns: Object.fromEntries(
+                Object.entries(s.graphColumns).filter(([k]) => k !== repo),
+              ),
+            };
+          }
+          return {
+            graphColumns: {
+              ...s.graphColumns,
+              [repo]: { ...(s.graphColumns[repo] ?? DEFAULT_COLUMNS), ...patch },
+            },
+          };
+        }),
       collapsedRefs: {},
       setCollapsedRefs: (repo, keys) =>
         set((s) => ({ collapsedRefs: { ...s.collapsedRefs, [repo]: keys } })),
@@ -278,6 +330,8 @@ export const useUi = create<UiState>()(
         keyOverrides: s.keyOverrides,
         externalEditor: s.externalEditor,
         collapsedRefs: s.collapsedRefs,
+        graphLayouts: s.graphLayouts,
+        graphColumns: s.graphColumns,
         externalTerminal: s.externalTerminal,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,

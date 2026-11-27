@@ -152,7 +152,9 @@
       "sha": "SHA"
     },
     "aheadBehind": "{{ahead}} en avance, {{behind}} en retard sur {{upstream}}",
-    "upstreamGone": "{{upstream}} a été supprimée sur le remote"
+    "upstreamGone": "{{upstream}} a été supprimée sur le remote",
+    "columnsMenu": "Colonnes",
+    "resetColumns": "Réinitialiser les colonnes"
   },
   "panel": {
     "label": "Branches et tags",
@@ -168,7 +170,13 @@
       "remote": "Ajouter un remote",
       "tags": "Nouveau tag sur HEAD",
       "stashes": "Remiser les modifications"
-    }
+    },
+    "hiddenRef": "{{name}} est masquée dans le graphe",
+    "soloActive_one": "Seule {{count}} branche affichée",
+    "soloActive_other": "Seules {{count}} branches affichées",
+    "hiddenActive_one": "{{count}} branche masquée",
+    "hiddenActive_other": "{{count}} branches masquées",
+    "showAll": "Tout afficher"
   },
   "toolbar": {
     "panel": "Panneau",
@@ -361,7 +369,14 @@
     "tagHere": "Créer un tag ici…",
     "checkoutCommit": "Basculer sur ce commit",
     "copySha": "Copier le SHA du commit",
-    "copyMessage": "Copier le message du commit"
+    "copyMessage": "Copier le message du commit",
+    "show": "Afficher dans le graphe",
+    "hide": "Masquer dans le graphe",
+    "solo": "Isoler (n'afficher que cette branche)",
+    "unsolo": "Ne plus isoler",
+    "pin": "Épingler à gauche",
+    "unpin": "Désépingler",
+    "byAuthor": "Commits de {{name}}"
   },
   "auth": {
     "title": "Échec de l'authentification",

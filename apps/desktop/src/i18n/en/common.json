@@ -152,7 +152,9 @@
       "sha": "SHA"
     },
     "aheadBehind": "{{ahead}} ahead, {{behind}} behind {{upstream}}",
-    "upstreamGone": "{{upstream}} was deleted on the remote"
+    "upstreamGone": "{{upstream}} was deleted on the remote",
+    "columnsMenu": "Columns",
+    "resetColumns": "Reset columns"
   },
   "panel": {
     "label": "Branches and tags",
@@ -168,7 +170,13 @@
       "remote": "Add remote",
       "tags": "New tag at HEAD",
       "stashes": "Stash changes"
-    }
+    },
+    "hiddenRef": "{{name}} is hidden from the graph",
+    "soloActive_one": "Showing {{count}} branch only",
+    "soloActive_other": "Showing {{count}} branches only",
+    "hiddenActive_one": "{{count}} branch hidden",
+    "hiddenActive_other": "{{count}} branches hidden",
+    "showAll": "Show all"
   },
   "toolbar": {
     "panel": "Panel",
@@ -361,7 +369,14 @@
     "tagHere": "Create tag here…",
     "checkoutCommit": "Check out this commit",
     "copySha": "Copy commit SHA",
-    "copyMessage": "Copy commit message"
+    "copyMessage": "Copy commit message",
+    "show": "Show in the graph",
+    "hide": "Hide from the graph",
+    "solo": "Solo (show only this branch)",
+    "unsolo": "Stop soloing",
+    "pin": "Pin to the left",
+    "unpin": "Unpin",
+    "byAuthor": "Show commits by {{name}}"
   },
   "auth": {
     "title": "Authentication failed",

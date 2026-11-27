@@ -73,6 +73,8 @@ pub struct GraphRef {
     pub remote: Option<String>,
     /// Stash message for stash entries.
     pub message: Option<String>,
+    /// Left out of the graph (hidden, or not soloed): `row` is meaningless.
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -97,6 +99,36 @@ pub struct GraphRow {
 pub struct LayoutOptions {
     /// Full ref name whose first-parent chain gets lane 0 (defaults to HEAD).
     pub pinned: Option<String>,
+    /// Full ref names left out of the graph (their history too, unless reachable otherwise).
+    pub hidden: Vec<String>,
+    /// When not empty, only these branches (plus the checked-out one) are walked.
+    pub solo: Vec<String>,
+}
+
+impl LayoutOptions {
+    /// Whether the ref `name` is drawn. The checked-out branch always is.
+    fn shows(&self, name: &str, head_branch: Option<&str>) -> bool {
+        if head_branch == Some(name) {
+            return true;
+        }
+        if self.hidden.iter().any(|h| h == name) {
+            return false;
+        }
+        if self.solo.is_empty() {
+            return true;
+        }
+        let is_branch = name.starts_with("refs/heads/") || name.starts_with("refs/remotes/");
+        // Tags stay labelled when their commit is visible, but never pull in history.
+        !is_branch || self.solo.iter().any(|s| s == name)
+    }
+
+    /// Whether the history behind the ref `name` is walked.
+    fn walks(&self, name: &str, head_branch: Option<&str>) -> bool {
+        self.shows(name, head_branch)
+            && (self.solo.is_empty()
+                || head_branch == Some(name)
+                || self.solo.iter().any(|s| s == name))
+    }
 }
 
 /// Fully laid out history of a repository.
@@ -223,7 +255,11 @@ impl Graph {
         }
 
         // --- history walk -----------------------------------------------------------------
-        let mut walk_tips: Vec<ObjectId> = tips.iter().map(|(_, id)| *id).collect();
+        let mut walk_tips: Vec<ObjectId> = tips
+            .iter()
+            .filter(|(name, _)| opts.walks(name, head_branch.as_deref()))
+            .map(|(_, id)| *id)
+            .collect();
         walk_tips.extend(head_id);
         walk_tips.sort();
         walk_tips.dedup();
@@ -328,7 +364,14 @@ impl Graph {
         // --- ref labels -------------------------------------------------------------------
         let mut refs: Vec<GraphRef> = Vec::new();
         for (name, id) in &tips {
-            let Some(&row) = index.get(id) else { continue };
+            let shown = opts.shows(name, head_branch.as_deref());
+            let row = match index.get(id) {
+                Some(&row) if shown => row,
+                // Hidden branches stay listed (so the user can show them again); other
+                // refs whose commit is not drawn have nothing to point at.
+                _ if !shown && !name.starts_with("refs/tags/") => 0,
+                _ => continue,
+            };
             let (kind, short, remote) = if let Some(s) = name.strip_prefix("refs/heads/") {
                 (RefKind::Local, s.to_string(), None)
             } else if let Some(s) = name.strip_prefix("refs/remotes/") {
@@ -346,6 +389,7 @@ impl Graph {
                 row,
                 remote,
                 message: None,
+                hidden: !shown,
             });
         }
         for (n, (id, message)) in stashes.iter().enumerate() {
@@ -358,6 +402,7 @@ impl Graph {
                 is_head: false,
                 remote: None,
                 message: Some(message.clone()),
+                hidden: false,
             });
         }
         refs.sort_by(|a, b| {

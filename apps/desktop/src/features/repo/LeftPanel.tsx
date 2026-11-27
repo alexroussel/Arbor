@@ -9,6 +9,8 @@ import {
   Folder,
   GitBranch,
   Laptop,
+  EyeOff,
+  Focus,
   Plus,
   Search,
   Tag,
@@ -67,6 +69,8 @@ interface Props {
   wrapRemote?: (remote: RemoteInfo, element: React.ReactElement) => React.ReactNode;
   /** "+" button actions of section headers (create a branch, remote, tag, stash). */
   onAdd?: Partial<Record<SectionId, () => void>>;
+  /** Branches left out of the graph (hidden or not soloed), with a way to show them all. */
+  viewFilter?: { hidden: number; solo: number; onReset: () => void } | null;
   selectedRow: number | null;
 }
 
@@ -79,6 +83,7 @@ export function LeftPanel({
   remotes: configured = [],
   wrapRemote,
   onAdd = {},
+  viewFilter,
   selectedRow,
 }: Props) {
   const { t } = useTranslation();
@@ -157,22 +162,26 @@ export function LeftPanel({
           <button
             key={key}
             className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-2 text-left hover:bg-bg-3 ${
-              selectedRow === r.row
-                ? "bg-bg-4 text-fg-0"
-                : r.isHead
-                  ? "text-fg-0 font-medium"
-                  : "text-fg-1"
+              r.hidden
+                ? "text-fg-3"
+                : selectedRow === r.row
+                  ? "bg-bg-4 text-fg-0"
+                  : r.isHead
+                    ? "text-fg-0 font-medium"
+                    : "text-fg-1"
             }`}
             style={{ paddingLeft: 21 + depth * 14 }}
-            onClick={() => onPick(r)}
+            // A hidden branch has no row to scroll to.
+            onClick={() => !r.hidden && onPick(r)}
             onDoubleClick={() => onActivate?.(r)}
-            title={r.message ?? r.name}
+            title={r.hidden ? t("panel.hiddenRef", { name: r.short }) : (r.message ?? r.name)}
           >
             <Icon size={13} className={r.isHead ? "text-accent" : "text-fg-2"} />
             <span className="flex-1 truncate">
               {r.kind === "stash" ? (r.message ?? child.name) : child.name}
             </span>
-            {r.kind === "local" && <TrackingBadge branch={r.short} />}
+            {r.hidden && <EyeOff size={12} aria-label={t("panel.hiddenRef", { name: r.short })} />}
+            {r.kind === "local" && !r.hidden && <TrackingBadge branch={r.short} />}
           </button>
         );
         return wrapRef ? <Fragment key={key}>{wrapRef(r, element)}</Fragment> : element;
@@ -192,6 +201,22 @@ export function LeftPanel({
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
         </label>
+        {viewFilter && (
+          <div className="mt-1.5 flex items-center gap-1.5 rounded-ui bg-accent-soft px-2 py-1 text-[0.885rem] text-fg-1">
+            {viewFilter.solo > 0 ? <Focus size={12} /> : <EyeOff size={12} />}
+            <span className="flex-1 truncate">
+              {viewFilter.solo > 0
+                ? t("panel.soloActive", { count: viewFilter.solo })
+                : t("panel.hiddenActive", { count: viewFilter.hidden })}
+            </span>
+            <button
+              className="shrink-0 font-medium text-accent hover:underline"
+              onClick={viewFilter.onReset}
+            >
+              {t("panel.showAll")}
+            </button>
+          </div>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
         {sections.map((s) => {

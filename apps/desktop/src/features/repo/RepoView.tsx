@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@arbor/ui";
 import type { GraphRef, RepoInfo } from "../../ipc";
-import { useUi } from "../../app/store";
+import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { GraphView } from "../graph/GraphView";
 import type { DiffFile } from "../diff/DiffView";
@@ -122,7 +122,8 @@ function Splitter({ side }: { side: "left" | "right" }) {
 export function RepoView({ repo }: { repo: RepoInfo }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
-  const meta = useGraphMeta(repo.path);
+  const layout = useUi((s) => s.graphLayouts[repo.path] ?? DEFAULT_LAYOUT);
+  const meta = useGraphMeta(repo.path, layout);
   const rows = useGraphRows(repo.path, meta.data);
   const status = useWorkingStatus(repo.path);
   const left = useUi((s) => s.leftPanel);
@@ -143,7 +144,14 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
   const hasUpstream = Boolean(status.data?.upstream);
-  const menuCtx: MenuContext = { ops, currentBranch: branch, hasUpstream };
+  const menuCtx: MenuContext = {
+    ops,
+    currentBranch: branch,
+    hasUpstream,
+    layout,
+    setLayout: (patch) => useUi.getState().setGraphLayout(repo.path, patch),
+    filterAuthor: (name) => search.showQuery(`author:"${name.replace(/"/g, "")}"`),
+  };
   const stashCount = meta.data?.refs.filter((r) => r.kind === "stash").length ?? 0;
 
   const dirty = status.data
@@ -315,6 +323,16 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                 {meta.data ? (
                   <LeftPanel
                     repoPath={repo.path}
+                    viewFilter={
+                      layout.hidden.length || layout.solo.length
+                        ? {
+                            hidden: layout.hidden.length,
+                            solo: layout.solo.length,
+                            onReset: () =>
+                              useUi.getState().setGraphLayout(repo.path, { hidden: [], solo: [] }),
+                          }
+                        : null
+                    }
                     refs={meta.data.refs}
                     onPick={onPickRef}
                     selectedRow={single ?? null}
@@ -388,6 +406,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   )}
                   <div className="min-h-0 flex-1">
                     <GraphView
+                      layoutKey={repo.path}
                       highlight={search.open && search.query.trim() ? search.matchSet : null}
                       rowMap={
                         search.open && search.filter && search.query.trim() ? search.matches : null

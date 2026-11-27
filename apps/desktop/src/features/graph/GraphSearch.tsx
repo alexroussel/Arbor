@@ -66,6 +66,13 @@ export function useGraphSearch(path: string, meta: GraphMeta | undefined) {
     },
     setCurrent,
     toggleFilter: () => setFilter((f) => !f),
+    /** Opens the search with `q`, e.g. `author:"Ada"`, in filter mode by default. */
+    showQuery: (q: string, asFilter = true) => {
+      setOpen(true);
+      setQuery(q);
+      setCurrent(0);
+      setFilter(asFilter);
+    },
     close: () => {
       setOpen(false);
       setQuery("");

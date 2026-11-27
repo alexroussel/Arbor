@@ -402,10 +402,19 @@ pub async fn load_graph(
     state: State<'_, AppState>,
     path: String,
     pinned: Option<String>,
+    hidden: Vec<String>,
+    solo: Vec<String>,
 ) -> IpcResult<GraphMeta> {
     let key = PathBuf::from(&path);
     let graph = tauri::async_runtime::spawn_blocking(move || {
-        Graph::load(&PathBuf::from(path), &LayoutOptions { pinned })
+        Graph::load(
+            &PathBuf::from(path),
+            &LayoutOptions {
+                pinned,
+                hidden,
+                solo,
+            },
+        )
     })
     .await
     .map_err(internal)??;

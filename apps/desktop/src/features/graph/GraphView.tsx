@@ -14,14 +14,18 @@ import {
 import { useTranslation } from "react-i18next";
 import { Skeleton, laneColor } from "@arbor/ui";
 import type { GraphMeta, GraphRef, GraphRow } from "../../ipc";
-import { useUi } from "../../app/store";
+import * as ContextMenu from "@radix-ui/react-context-menu";
+import { Check } from "lucide-react";
+import { DEFAULT_COLUMNS, useUi, type ColumnId } from "../../app/store";
 import { drawGraph, drawWip, graphWidth, type GraphGeometry } from "./drawGraph";
 import { RefPills, groupRefs } from "./RefPills";
 
 export const ROW_HEIGHT = { comfortable: 28, compact: 22 } as const;
 
-export type ColumnId = "refs" | "graph" | "message" | "author" | "date" | "sha";
+export type { ColumnId };
 export const COLUMN_IDS: ColumnId[] = ["refs", "graph", "message", "author", "date", "sha"];
+/** Columns that cannot be hidden. */
+const REQUIRED: ColumnId[] = ["graph", "message"];
 const DEFAULT_WIDTHS: Record<ColumnId, number> = {
   refs: 190,
   graph: 0, // auto from lane count until resized
@@ -36,6 +40,8 @@ export interface WipInfo {
 }
 
 interface Props {
+  /** Repository path: column order, visibility and widths are saved under it. */
+  layoutKey: string;
   meta: GraphMeta;
   getRow: (i: number) => GraphRow | undefined;
   ensure: (start: number, end: number) => void;
@@ -73,6 +79,7 @@ function useElementSize<T extends HTMLElement>() {
 
 export function GraphView(props: Props) {
   const {
+    layoutKey,
     meta,
     getRow,
     ensure,
@@ -100,9 +107,22 @@ export function GraphView(props: Props) {
     [rowHeight],
   );
 
-  const [widths, setWidths] = useState(DEFAULT_WIDTHS);
+  const saved = useUi((s) => s.graphColumns[layoutKey]) ?? DEFAULT_COLUMNS;
+  const setColumns = (patch: Parameters<ReturnType<typeof useUi.getState>["setGraphColumns"]>[1]) =>
+    useUi.getState().setGraphColumns(layoutKey, patch);
+  // Widths follow the pointer locally while resizing, and are saved when it is released.
+  const [resizing, setResizing] = useState<Partial<Record<ColumnId, number>> | null>(null);
+  const widths = { ...DEFAULT_WIDTHS, ...saved.widths, ...resizing };
+  const columns = useMemo(() => {
+    const order = [...saved.order, ...COLUMN_IDS.filter((c) => !saved.order.includes(c))];
+    return order.filter((c) => REQUIRED.includes(c) || !saved.hidden.includes(c));
+  }, [saved.order, saved.hidden]);
   const graphCol = widths.graph || Math.min(320, Math.max(72, graphWidth(meta.maxLanes, geometry)));
-  const template = `${widths.refs}px ${graphCol}px minmax(160px, 1fr) ${widths.author}px ${widths.date}px ${widths.sha}px`;
+  const template = columns
+    .map((c) =>
+      c === "message" ? "minmax(160px, 1fr)" : `${c === "graph" ? graphCol : widths[c]}px`,
+    )
+    .join(" ");
 
   const [scrollRef, viewport] = useElementSize<HTMLDivElement>();
   const [scrollTop, setScrollTop] = useState(0);
@@ -133,7 +153,7 @@ export function GraphView(props: Props) {
     }
   }, [ensure, firstVisible, lastVisible, rowMap]);
 
-  const refsByRow = useMemo(() => groupRefs(meta.refs), [meta.refs]);
+  const refsByRow = useMemo(() => groupRefs(meta.refs.filter((r) => !r.hidden)), [meta.refs]);
 
   // Canvas drawing.
   useLayoutEffect(() => {
@@ -259,53 +279,159 @@ export function GraphView(props: Props) {
 
   const startResize = (col: ColumnId, e: ReactPointerEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     const startX = e.clientX;
     const startW = col === "graph" ? graphCol : widths[col];
+    let last = startW;
     const move = (ev: PointerEvent) => {
       const zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
-      const w = Math.max(48, Math.round(startW + (ev.clientX - startX) / zoom));
-      setWidths((prev) => ({ ...prev, [col]: w }));
+      last = Math.max(48, Math.round(startW + (ev.clientX - startX) / zoom));
+      setResizing({ [col]: last });
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      setResizing(null);
+      setColumns({ widths: { ...saved.widths, [col]: last } });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
 
-  const headers: { id: ColumnId; label: string }[] = [
-    { id: "refs", label: t("graph.columns.refs") },
-    { id: "graph", label: t("graph.columns.graph") },
-    { id: "message", label: t("graph.columns.message") },
-    { id: "author", label: t("graph.columns.author") },
-    { id: "date", label: t("graph.columns.date") },
-    { id: "sha", label: t("graph.columns.sha") },
-  ];
+  // Reordering columns by dragging their header (pointer events, see ADR-014).
+  const headerRef = useRef<HTMLDivElement>(null);
+  const colDrag = useRef<{
+    id: ColumnId;
+    startX: number;
+    moved: boolean;
+    before: ColumnId | null;
+  } | null>(null);
+  const [colDrop, setColDrop] = useState<{ id: ColumnId; before: ColumnId | null } | null>(null);
+  const dropTarget = (clientX: number): ColumnId | null => {
+    const cells = [...(headerRef.current?.querySelectorAll<HTMLElement>("[data-col]") ?? [])];
+    const hit = cells.find((el) => {
+      const r = el.getBoundingClientRect();
+      return clientX < r.left + r.width / 2;
+    });
+    return (hit?.dataset.col as ColumnId | undefined) ?? null;
+  };
+  const moveColumn = (id: ColumnId, before: ColumnId | null) => {
+    if (id === before) return;
+    const order = [...saved.order, ...COLUMN_IDS.filter((c) => !saved.order.includes(c))].filter(
+      (c) => c !== id,
+    );
+    const at = before ? order.indexOf(before) : order.length;
+    order.splice(at < 0 ? order.length : at, 0, id);
+    setColumns({ order });
+  };
+
+  const label = (id: ColumnId) => t(`graph.columns.${id}`);
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-bg-1" data-testid="graph-view">
-      <div
-        className="grid h-7 shrink-0 select-none border-b border-border text-[0.846rem] font-medium uppercase tracking-wide text-fg-2"
-        style={{ gridTemplateColumns: template }}
-      >
-        {headers.map((h) => (
-          <div key={h.id} className="relative flex items-center truncate px-2.5">
-            {h.label}
-            {h.id !== "message" && (
-              <span
-                role="separator"
-                aria-orientation="vertical"
-                className="absolute right-0 top-1 bottom-1 w-1 cursor-col-resize rounded hover:bg-accent"
-                onPointerDown={(e) => startResize(h.id, e)}
-                onDoubleClick={() =>
-                  setWidths((prev) => ({ ...prev, [h.id]: DEFAULT_WIDTHS[h.id] }))
-                }
-              />
+      <ContextMenu.Root>
+        <ContextMenu.Trigger asChild>
+          <div
+            ref={headerRef}
+            className="relative grid h-7 shrink-0 select-none border-b border-border text-[0.846rem] font-medium uppercase tracking-wide text-fg-2"
+            style={{ gridTemplateColumns: template }}
+          >
+            {columns.map((id) => (
+              <div
+                key={id}
+                data-col={id}
+                className={`relative flex cursor-default items-center truncate px-2.5 ${
+                  colDrop?.id === id ? "opacity-50" : ""
+                }`}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  colDrag.current = { id, startX: e.clientX, moved: false, before: null };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  const d = colDrag.current;
+                  if (!d || (!d.moved && Math.abs(e.clientX - d.startX) < 5)) return;
+                  d.moved = true;
+                  d.before = dropTarget(e.clientX);
+                  setColDrop({ id: d.id, before: d.before });
+                }}
+                onPointerUp={() => {
+                  // The ref, not the state: the last move may not have re-rendered yet.
+                  const d = colDrag.current;
+                  colDrag.current = null;
+                  if (d?.moved) moveColumn(d.id, d.before);
+                  setColDrop(null);
+                }}
+                onPointerCancel={() => {
+                  colDrag.current = null;
+                  setColDrop(null);
+                }}
+              >
+                {colDrop && colDrop.before === id && colDrop.id !== id && (
+                  <span className="absolute top-1 bottom-1 left-0 w-[2px] rounded bg-accent" />
+                )}
+                {label(id)}
+                {id !== "message" && (
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    className="absolute top-1 right-0 bottom-1 w-1 cursor-col-resize rounded hover:bg-accent"
+                    onPointerDown={(e) => startResize(id, e)}
+                    onDoubleClick={() =>
+                      setColumns({
+                        widths: Object.fromEntries(
+                          Object.entries(saved.widths).filter(([k]) => k !== id),
+                        ),
+                      })
+                    }
+                  />
+                )}
+              </div>
+            ))}
+            {colDrop && colDrop.before === null && (
+              <span className="pointer-events-none absolute top-1 right-0 bottom-1 w-[2px] rounded bg-accent" />
             )}
           </div>
-        ))}
-      </div>
+        </ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Content className="z-50 min-w-52 rounded-ui bg-bg-2 p-1 text-[0.923rem] shadow-ui ring-1 ring-[var(--border-strong)]">
+            <ContextMenu.Label className="px-2 py-1 text-[0.846rem] text-fg-2">
+              {t("graph.columnsMenu")}
+            </ContextMenu.Label>
+            {COLUMN_IDS.filter((c) => !REQUIRED.includes(c)).map((c) => {
+              const shown = !saved.hidden.includes(c);
+              return (
+                <ContextMenu.CheckboxItem
+                  key={c}
+                  checked={shown}
+                  onCheckedChange={(v) =>
+                    setColumns({
+                      hidden: v ? saved.hidden.filter((x) => x !== c) : [...saved.hidden, c],
+                    })
+                  }
+                  onSelect={(e) => e.preventDefault()}
+                  className="flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg"
+                >
+                  <span className="flex w-4 justify-center">
+                    <ContextMenu.ItemIndicator>
+                      <Check size={13} />
+                    </ContextMenu.ItemIndicator>
+                  </span>
+                  {label(c)}
+                </ContextMenu.CheckboxItem>
+              );
+            })}
+            <ContextMenu.Separator className="my-1 h-px bg-[var(--border)]" />
+            <ContextMenu.Item
+              onSelect={() => setColumns(null)}
+              className="flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg"
+            >
+              <span className="w-4" />
+              {t("graph.resetColumns")}
+            </ContextMenu.Item>
+          </ContextMenu.Content>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
       <div
         ref={scrollRef}
         role="grid"
@@ -317,16 +443,25 @@ export function GraphView(props: Props) {
         onKeyDown={onKeyDown}
       >
         <div style={{ height: totalRows * rowHeight }} className="relative">
-          <canvas
-            ref={canvasRef}
+          {/* Same grid as the rows, so the canvas sits in the graph column wherever it is. */}
+          <div
             aria-hidden
-            className="pointer-events-none sticky top-0 z-10 block"
+            className="pointer-events-none sticky top-0 z-10 grid"
             style={{
-              marginLeft: widths.refs,
+              gridTemplateColumns: template,
+              height: viewport.height,
               marginBottom: -viewport.height,
               display: filtered ? "none" : undefined,
             }}
-          />
+          >
+            {columns.map((c) =>
+              c === "graph" ? (
+                <canvas key={c} ref={canvasRef} className="block" />
+              ) : (
+                <div key={c} />
+              ),
+            )}
+          </div>
           {wip && !filtered && (
             <div
               role="row"
@@ -340,14 +475,18 @@ export function GraphView(props: Props) {
                 onSelect(-1, "single");
               }}
             >
-              <div />
-              <div />
-              <div className="flex items-center gap-2 truncate px-2.5 text-fg-1 italic">
-                {t("graph.wip")}
-                <span className="rounded-full bg-bg-3 px-1.5 text-[0.846rem] not-italic text-warning">
-                  {t("graph.wipFiles", { count: wip.files })}
-                </span>
-              </div>
+              {columns.map((c) =>
+                c === "message" ? (
+                  <div key={c} className="flex items-center gap-2 truncate px-2.5 text-fg-1 italic">
+                    {t("graph.wip")}
+                    <span className="rounded-full bg-bg-3 px-1.5 text-[0.846rem] not-italic text-warning">
+                      {t("graph.wipFiles", { count: wip.files })}
+                    </span>
+                  </div>
+                ) : (
+                  <div key={c} />
+                ),
+              )}
             </div>
           )}
           {rows.map((v) => {
@@ -386,47 +525,70 @@ export function GraphView(props: Props) {
                 onMouseEnter={() => row && setHoverColor(refs ? row.color : null)}
                 onMouseLeave={() => setHoverColor(null)}
               >
-                <div className="flex min-w-0 items-center px-1.5">
-                  {refs && row && (
-                    <RefPills
-                      refs={refs}
-                      color={laneColor(row.color, theme)}
-                      rowHeight={rowHeight}
-                    />
-                  )}
-                </div>
-                <div />
-                {row ? (
-                  <>
-                    <div
-                      className={`truncate px-2.5 ${
-                        dimMerges && row.kind === "merge" ? "text-fg-2" : "text-fg-0"
-                      }`}
-                      title={row.summary}
-                    >
-                      {row.kind === "stash" ? (
-                        <span className="text-fg-1 italic">
-                          {refs?.[0]?.refs[0]?.message ?? row.summary}
-                        </span>
-                      ) : (
-                        row.summary
-                      )}
-                    </div>
-                    <div className="truncate px-2.5 text-fg-1" title={row.authorEmail}>
-                      {row.authorName}
-                    </div>
-                    <div className="truncate px-2.5 text-fg-2 tabular-nums">
-                      {dateFormat.format(new Date(row.authorTime * 1000))}
-                    </div>
-                    <div className="truncate px-2.5 font-mono text-[0.923rem] text-fg-2">
-                      {row.sha.slice(0, 7)}
-                    </div>
-                  </>
-                ) : (
-                  <div className="col-span-4 px-2.5">
-                    <Skeleton className="h-2.5 w-2/3" />
-                  </div>
-                )}
+                {columns.map((c) => {
+                  if (c === "graph") return <div key={c} />;
+                  if (c === "refs") {
+                    return (
+                      <div key={c} className="flex min-w-0 items-center px-1.5">
+                        {refs && row && (
+                          <RefPills
+                            refs={refs}
+                            color={laneColor(row.color, theme)}
+                            rowHeight={rowHeight}
+                          />
+                        )}
+                      </div>
+                    );
+                  }
+                  if (!row) {
+                    return (
+                      <div key={c} className="px-2.5">
+                        {c === "message" && <Skeleton className="h-2.5 w-2/3" />}
+                      </div>
+                    );
+                  }
+                  switch (c) {
+                    case "message":
+                      return (
+                        <div
+                          key={c}
+                          className={`truncate px-2.5 ${
+                            dimMerges && row.kind === "merge" ? "text-fg-2" : "text-fg-0"
+                          }`}
+                          title={row.summary}
+                        >
+                          {row.kind === "stash" ? (
+                            <span className="text-fg-1 italic">
+                              {refs?.[0]?.refs[0]?.message ?? row.summary}
+                            </span>
+                          ) : (
+                            row.summary
+                          )}
+                        </div>
+                      );
+                    case "author":
+                      return (
+                        <div key={c} className="truncate px-2.5 text-fg-1" title={row.authorEmail}>
+                          {row.authorName}
+                        </div>
+                      );
+                    case "date":
+                      return (
+                        <div key={c} className="truncate px-2.5 text-fg-2 tabular-nums">
+                          {dateFormat.format(new Date(row.authorTime * 1000))}
+                        </div>
+                      );
+                    default:
+                      return (
+                        <div
+                          key={c}
+                          className="truncate px-2.5 font-mono text-[0.923rem] text-fg-2"
+                        >
+                          {row.sha.slice(0, 7)}
+                        </div>
+                      );
+                  }
+                })}
               </div>
             );
             return wrapRow ? <Fragment key={i}>{wrapRow(i, flatRefs, element)}</Fragment> : element;

@@ -255,8 +255,15 @@ export function createMockBackend(
       cancelled.add(opId);
       return true;
     },
-    async loadGraph() {
+    async loadGraph(_path, _pinned, hidden, solo) {
       await delay(latency);
+      // The mock only flags refs; it does not re-walk the history like the backend.
+      const isHidden = (r: GraphRef) =>
+        !r.isHead &&
+        (hidden.includes(r.name) ||
+          (solo.length > 0 &&
+            (r.kind === "local" || r.kind === "remote") &&
+            !solo.includes(r.name)));
       if (options.large) {
         return ok({
           total: LARGE_TOTAL,
@@ -272,6 +279,7 @@ export function createMockBackend(
               isHead: true,
               remote: null,
               message: null,
+              hidden: false,
             },
           ],
           elapsedMs: 120,
@@ -282,11 +290,14 @@ export function createMockBackend(
         maxLanes: graphFixture.maxLanes,
         headRow: graphFixture.headRow,
         headBranch: graphFixture.headBranch,
-        refs: demoRefs.map((r) =>
-          r.kind === "stash" && stashMessages.has(r.short)
-            ? { ...r, message: stashMessages.get(r.short) ?? r.message }
-            : r,
-        ),
+        refs: demoRefs.map((r) => ({
+          ...r,
+          message:
+            r.kind === "stash" && stashMessages.has(r.short)
+              ? (stashMessages.get(r.short) ?? r.message)
+              : r.message,
+          hidden: isHidden(r),
+        })),
         elapsedMs: 4,
       });
     },

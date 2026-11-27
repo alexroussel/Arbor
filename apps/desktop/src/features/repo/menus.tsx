@@ -9,14 +9,20 @@ import {
   ChevronRight,
   CloudDownload,
   Copy,
+  Eye,
+  EyeOff,
+  Focus,
   GitBranch,
   GitBranchPlus,
   Pencil,
+  Pin,
   Tag,
   Trash2,
+  UserRound,
 } from "lucide-react";
 import type { GraphRef, GraphRow, RemoteInfo } from "../../ipc";
 import type { RepoOps } from "./useRepoOps";
+import type { GraphLayout } from "../../app/store";
 
 const itemClass =
   "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 text-fg-0 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
@@ -54,6 +60,60 @@ export interface MenuContext {
   ops: RepoOps;
   currentBranch: string | null;
   hasUpstream: boolean;
+  /** Which branches the graph shows, and how to change it. */
+  layout: GraphLayout;
+  setLayout: (patch: Partial<GraphLayout>) => void;
+  /** Lists the commits of one author (search in filter mode). */
+  filterAuthor: (name: string) => void;
+}
+
+/** Hide / solo / pin items of a branch (the checked-out one cannot be hidden). */
+function ViewItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
+  const { t } = useTranslation();
+  const { layout, setLayout } = ctx;
+  const soloed = layout.solo.includes(r.name);
+  const pinned = layout.pinned === r.name;
+  if (r.hidden && layout.hidden.includes(r.name)) {
+    return (
+      <Item
+        icon={<Eye size={13} />}
+        onSelect={() => setLayout({ hidden: layout.hidden.filter((n) => n !== r.name) })}
+      >
+        {t("menu.show")}
+      </Item>
+    );
+  }
+  return (
+    <>
+      {!r.isHead && (
+        <Item
+          icon={<EyeOff size={13} />}
+          onSelect={() =>
+            setLayout({
+              hidden: [...layout.hidden, r.name],
+              solo: layout.solo.filter((n) => n !== r.name),
+            })
+          }
+        >
+          {t("menu.hide")}
+        </Item>
+      )}
+      <Item
+        icon={<Focus size={13} />}
+        onSelect={() =>
+          setLayout({
+            solo: soloed ? layout.solo.filter((n) => n !== r.name) : [...layout.solo, r.name],
+            hidden: layout.hidden.filter((n) => n !== r.name),
+          })
+        }
+      >
+        {soloed ? t("menu.unsolo") : t("menu.solo")}
+      </Item>
+      <Item icon={<Pin size={13} />} onSelect={() => setLayout({ pinned: pinned ? null : r.name })}>
+        {pinned ? t("menu.unpin") : t("menu.pin")}
+      </Item>
+    </>
+  );
 }
 
 /** Items for one branch / tag / stash label. */
@@ -96,6 +156,8 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
         <Item icon={<Copy size={13} />} onSelect={() => ops.copy(r.short)}>
           {t("menu.copyName")}
         </Item>
+        <Separator />
+        <ViewItems r={r} ctx={ctx} />
       </>
     );
   }
@@ -115,6 +177,8 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
         <Item icon={<Copy size={13} />} onSelect={() => ops.copy(r.short)}>
           {t("menu.copyName")}
         </Item>
+        <Separator />
+        <ViewItems r={r} ctx={ctx} />
       </>
     );
   }
@@ -254,6 +318,14 @@ export function CommitMenu({
             <Item icon={<Copy size={13} />} onSelect={() => ops.copy(row.summary)}>
               {t("menu.copyMessage")}
             </Item>
+            {row.kind !== "stash" && (
+              <Item
+                icon={<UserRound size={13} />}
+                onSelect={() => ctx.filterAuthor(row.authorName)}
+              >
+                {t("menu.byAuthor", { name: row.authorName })}
+              </Item>
+            )}
           </Menu.Content>
         </Menu.Portal>
       )}
