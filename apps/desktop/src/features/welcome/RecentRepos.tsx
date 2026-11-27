@@ -6,13 +6,13 @@ import { FolderX, Pin, PinOff, Search, X } from "lucide-react";
 import { Kbd, Skeleton, laneColor } from "@arbor/ui";
 import { getBackend, unwrap, type RecentRepo } from "../../ipc";
 import { fuzzyFilter } from "../../lib/fuzzy";
-import { formatKeys } from "../../lib/keys";
 import { registerCommand } from "../../lib/commands";
 import { relativeTime, useNow } from "../../lib/time";
 import { hashIndex } from "../../app/TabBar";
 import { useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { RECENT_KEY, useOpenRepository } from "./useRepoActions";
+import { useShortcut } from "../../app/useShortcut";
 
 function Highlight({ text, indices }: { text: string; indices: number[] }) {
   if (!indices.length) return <>{text}</>;
@@ -57,6 +57,7 @@ function EmptyIllustration() {
 
 export function RecentRepos() {
   const { t, i18n } = useTranslation();
+  const searchKeys = useShortcut("welcome.focusSearch");
   const qc = useQueryClient();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -140,7 +141,7 @@ export function RecentRepos() {
                 <X size={13} />
               </button>
             ) : (
-              <Kbd>{formatKeys("$mod+Alt+KeyF")}</Kbd>
+              searchKeys && <Kbd>{searchKeys}</Kbd>
             )}
           </span>
         </div>

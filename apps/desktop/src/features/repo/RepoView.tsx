@@ -23,7 +23,6 @@ import { Skeleton } from "@arbor/ui";
 import type { GraphRef, RepoInfo } from "../../ipc";
 import { useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
-import { formatKeys } from "../../lib/keys";
 import { GraphView } from "../graph/GraphView";
 import type { DiffFile } from "../diff/DiffView";
 
@@ -44,6 +43,7 @@ import { useUndo } from "./useUndo";
 import { useAutoFetch } from "./useAutoFetch";
 import { useRepoCommands } from "./useRepoCommands";
 import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
+import { useShortcut } from "../../app/useShortcut";
 
 function ToolButton({
   icon,
@@ -205,6 +205,10 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     effective.length > 1 ? effective.map((i) => rows.getRow(i)).filter((r) => r !== undefined) : [];
 
   const headRow = meta.data?.headRow ?? null;
+  const keysLeft = useShortcut("repo.toggleLeftPanel");
+  const keysRight = useShortcut("repo.toggleRightPanel");
+  const keysUndo = useShortcut("repo.undo");
+  const keysRedo = useShortcut("repo.redo");
 
   return (
     <div className="flex h-full flex-col" data-testid="repo-view">
@@ -212,7 +216,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
         <ToolButton
           icon={<PanelLeft size={16} />}
           label={t("toolbar.panel")}
-          hint={formatKeys("$mod+KeyJ")}
+          hint={keysLeft}
           onClick={toggleLeft}
         />
         <div className="mx-2 min-w-0 leading-tight">
@@ -229,14 +233,14 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           <ToolButton
             icon={<Undo2 size={16} />}
             label={t("toolbar.undo")}
-            hint={`${history.undoLabel} (${formatKeys("$mod+KeyZ")})`}
+            hint={keysUndo ? `${history.undoLabel} (${keysUndo})` : history.undoLabel}
             onClick={history.undo}
             disabled={!history.canUndo}
           />
           <ToolButton
             icon={<Redo2 size={16} />}
             label={t("toolbar.redo")}
-            hint={`${history.redoLabel} (${formatKeys("$mod+Shift+KeyZ")})`}
+            hint={keysRedo ? `${history.redoLabel} (${keysRedo})` : history.redoLabel}
             onClick={history.redo}
             disabled={!history.canRedo}
           />
@@ -287,7 +291,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
         <ToolButton
           icon={<PanelRight size={16} />}
           label={t("toolbar.details")}
-          hint={formatKeys("$mod+KeyK")}
+          hint={keysRight}
           onClick={toggleRight}
         />
       </div>

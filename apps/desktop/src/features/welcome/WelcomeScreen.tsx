@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { FolderOpen, GitBranchPlus, Download } from "lucide-react";
@@ -9,7 +9,7 @@ import { InitDialog } from "./InitDialog";
 import { usePickAndOpen } from "./useRepoActions";
 import { HeroGraph } from "./HeroGraph";
 import { useUi } from "../../app/store";
-import { formatKeys } from "../../lib/keys";
+import { useShortcut } from "../../app/useShortcut";
 
 interface ActionCardProps {
   icon: ReactNode;
@@ -45,6 +45,11 @@ function ActionCard({ icon, color, title, hint, onClick, index }: ActionCardProp
 
 export function WelcomeScreen({ gitVersion }: { gitVersion: string | null }) {
   const { t } = useTranslation();
+  const keys = {
+    newTab: useShortcut("tab.new"),
+    search: useShortcut("welcome.focusSearch"),
+    zoomIn: useShortcut("view.zoomIn"),
+  };
   const [cloneOpen, setCloneOpen] = useState(false);
   const [initOpen, setInitOpen] = useState(false);
   const pickAndOpen = usePickAndOpen();
@@ -102,11 +107,20 @@ export function WelcomeScreen({ gitVersion }: { gitVersion: string | null }) {
         <RecentRepos />
 
         <p className="flex items-center justify-center gap-2 text-[0.885rem] text-fg-3">
-          <Kbd>{formatKeys("$mod+KeyT")}</Kbd> {t("tabs.newTab")}
-          <span className="px-1">·</span>
-          <Kbd>{formatKeys("$mod+Alt+KeyF")}</Kbd> {t("welcome.search")}
-          <span className="px-1">·</span>
-          <Kbd>{formatKeys("$mod+Equal")}</Kbd> {t("commands.zoomIn")}
+          {(
+            [
+              [keys.newTab, t("tabs.newTab")],
+              [keys.search, t("welcome.search")],
+              [keys.zoomIn, t("commands.zoomIn")],
+            ] as const
+          )
+            .filter(([k]) => k)
+            .map(([k, label], i) => (
+              <Fragment key={label}>
+                {i > 0 && <span className="px-1">·</span>}
+                <Kbd>{k}</Kbd> {label}
+              </Fragment>
+            ))}
         </p>
       </div>
 

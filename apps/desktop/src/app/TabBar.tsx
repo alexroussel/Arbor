@@ -19,8 +19,8 @@ import { tabTitle, useUi, type Tab } from "./store";
 import { Tip } from "../components/Tip";
 import { promptDialog } from "../components/Prompt";
 import { toast } from "../components/Toaster";
-import { formatKeys } from "../lib/keys";
 import { revealInFileManager } from "../lib/openUrl";
+import { useShortcut } from "./useShortcut";
 
 function tabLabel(tab: Tab, t: (k: string) => string) {
   return tabTitle(tab) ?? t("tabs.newTab");
@@ -105,6 +105,8 @@ export function TabBar() {
   const { activateTab, closeTab, newTab, moveTab } = useUi.getState();
   const laneTheme = theme === "light" ? "light" : "dark";
   const [dragging, setDragging] = useState<string | null>(null);
+  const keysNewTab = useShortcut("tab.new");
+  const keysPrefs = useShortcut("prefs.open");
   const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   return (
@@ -230,7 +232,7 @@ export function TabBar() {
             </TabMenu>
           );
         })}
-        <Tip label={`${t("tabs.add")}  ${formatKeys("$mod+KeyT")}`}>
+        <Tip label={`${t("tabs.add")}  ${keysNewTab}`}>
           <button
             onClick={newTab}
             aria-label={t("tabs.add")}
@@ -250,7 +252,7 @@ export function TabBar() {
             <UserRound size={14} />
           </button>
         </Tip>
-        <Tip label={`${t("tabs.preferences")}  ${formatKeys("$mod+Comma")}`}>
+        <Tip label={`${t("tabs.preferences")}  ${keysPrefs}`}>
           <button
             onClick={() => useUi.getState().openPrefs()}
             className="flex h-7 w-7 items-center justify-center rounded-ui text-fg-2 hover:bg-bg-3 hover:text-fg-0"

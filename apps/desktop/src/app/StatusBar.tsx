@@ -17,7 +17,7 @@ import { relativeTime, useNow } from "../lib/time";
 import { getBackend } from "../ipc";
 import { useEffect, useState } from "react";
 import { Tip } from "../components/Tip";
-import { formatKeys } from "../lib/keys";
+import { useShortcut } from "./useShortcut";
 
 const themeIcon: Record<Theme, typeof Sun> = { dark: Moon, light: Sun, "high-contrast": Contrast };
 
@@ -32,6 +32,11 @@ export function StatusBar({ gitVersion }: { gitVersion: string | null }) {
     void getBackend().then((b) => setIsMock(b.isMock));
   }, []);
   const ThemeIcon = themeIcon[theme];
+  const zoomKeys = {
+    in: useShortcut("view.zoomIn"),
+    out: useShortcut("view.zoomOut"),
+    reset: useShortcut("view.zoomReset"),
+  };
   const activeTab = useUi(selectActiveTab);
   const repoPath = activeTab?.kind === "repo" ? activeTab.repo.path : null;
   const lastFetch = useLastFetch(repoPath);
@@ -130,7 +135,7 @@ export function StatusBar({ gitVersion }: { gitVersion: string | null }) {
       <Menu.Root>
         <Tip
           side="top"
-          label={`${formatKeys("$mod+Equal")} / ${formatKeys("$mod+Minus")} / ${formatKeys("$mod+Digit0")}`}
+          label={[zoomKeys.in, zoomKeys.out, zoomKeys.reset].filter(Boolean).join(" / ")}
         >
           <Menu.Trigger asChild>
             <button

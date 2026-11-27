@@ -121,7 +121,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 - [~] `Ctrl/Cmd + P` fuzzy palette: actions, branches, files, repos, tabs, preferences,
   "Open in…" detected IDEs; frequency ranking > Note: all sources except "Open in…" IDEs, which need external tool detection.
-- [x] Shortcuts screen (`Ctrl/Cmd + /`) with rebinding > Note: in Preferences › Shortcuts; conflicts offer to take the key over. Tooltips still show default keys.
+- [x] Shortcuts screen (`Ctrl/Cmd + /`) with rebinding > Note: in Preferences › Shortcuts; conflicts offer to take the key over.
 
 ### 1.9 Status bar and preferences
 
