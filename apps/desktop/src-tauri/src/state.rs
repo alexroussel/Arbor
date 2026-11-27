@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -18,6 +18,10 @@ pub struct AppState {
     /// Last laid-out graph per repository path; rows are served from it by range.
     pub graphs: Mutex<HashMap<PathBuf, Arc<Graph>>>,
     pub journals: Journals,
+    /// Repositories for which a background commit-graph write was already attempted.
+    pub commit_graph_tried: Mutex<HashSet<PathBuf>>,
+    /// Paths passed on the command line, consumed by the frontend at startup.
+    pub startup_paths: Mutex<Vec<PathBuf>>,
     /// One write operation at a time per repository.
     write_locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
 }
@@ -32,6 +36,14 @@ impl AppState {
             graphs: Mutex::new(HashMap::new()),
             write_locks: Mutex::new(HashMap::new()),
             journals: Arc::new(Mutex::new(HashMap::new())),
+            commit_graph_tried: Mutex::new(HashSet::new()),
+            startup_paths: Mutex::new(
+                std::env::args_os()
+                    .skip(1)
+                    .filter(|a| !a.to_string_lossy().starts_with('-'))
+                    .map(PathBuf::from)
+                    .collect(),
+            ),
         })
     }
 

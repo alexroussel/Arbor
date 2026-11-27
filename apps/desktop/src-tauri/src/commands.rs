@@ -374,11 +374,29 @@ pub async fn load_graph(
         refs: graph.refs.clone(),
         elapsed_ms: graph.elapsed_ms as u32,
     };
+    let large = graph.len() >= arbor_core::graph::COMMIT_GRAPH_THRESHOLD;
     state
         .graphs
         .lock()
         .expect("graphs poisoned")
-        .insert(key, Arc::new(graph));
+        .insert(key.clone(), Arc::new(graph));
+    // Large histories: write git's commit-graph cache in the background (ADR-012).
+    if large
+        && state
+            .commit_graph_tried
+            .lock()
+            .expect("poisoned")
+            .insert(key.clone())
+    {
+        let git = state.git.clone();
+        tauri::async_runtime::spawn_blocking(move || match arbor_core::graph::ensure_commit_graph(
+            &git, &key,
+        ) {
+            Ok(true) => tracing::info!(repo = %key.display(), "commit-graph written"),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(error = %e, "commit-graph write failed"),
+        });
+    }
     Ok(meta)
 }
 
@@ -400,6 +418,14 @@ pub async fn graph_rows(
             code: "graph_not_loaded".into(),
             message: format!("graph not loaded for {path}"),
         })?;
+    if start == 0 {
+        if let Some(started) = crate::STARTED.get() {
+            tracing::info!(
+                elapsed_ms = started.elapsed().as_millis() as u64,
+                "first graph rows requested"
+            );
+        }
+    }
     tauri::async_runtime::spawn_blocking(move || graph.rows(start as usize, count as usize))
         .await
         .map_err(internal)?
@@ -1159,4 +1185,24 @@ pub async fn search_graph(
         arbor_core::search::search(&graph, &git, &PathBuf::from(path), &q)
     })
     .await
+}
+
+/// Repositories given on the command line (`arbor /path …`), opened once at startup.
+#[tauri::command]
+#[specta::specta]
+pub async fn startup_repositories(state: State<'_, AppState>) -> IpcResult<Vec<RepoInfo>> {
+    let paths: Vec<PathBuf> = std::mem::take(&mut *state.startup_paths.lock().expect("poisoned"));
+    let mut repos = Vec::new();
+    for path in paths {
+        match repo::discover(&path) {
+            Ok(info) => {
+                remember(&state, &info)?;
+                repos.push(info.into());
+            }
+            Err(e) => {
+                tracing::warn!(path = %path.display(), error = %e, "cannot open startup path")
+            }
+        }
+    }
+    Ok(repos)
 }

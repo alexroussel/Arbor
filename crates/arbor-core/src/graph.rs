@@ -479,6 +479,38 @@ impl Graph {
     }
 }
 
+/// Histories at least this long get a commit-graph file written in the background.
+pub const COMMIT_GRAPH_THRESHOLD: usize = 5_000;
+
+/// Writes git's commit-graph cache (`git commit-graph write --reachable`) when the repository
+/// has none, unless `core.commitGraph` is `false`. The file is the same cache `git gc` and
+/// `git maintenance` maintain; it makes history walks about 3× faster. Returns whether a
+/// file was written. See ADR-012.
+pub fn ensure_commit_graph(git: &crate::git_exec::Git, repo: &Path) -> Result<bool> {
+    let disabled = git
+        .command(["config", "--bool", "--get", "core.commitGraph"])
+        .cwd(repo)
+        .run()
+        .map(|o| o.stdout.trim() == "false")
+        .unwrap_or(false);
+    if disabled {
+        return Ok(false);
+    }
+    let objects = git
+        .command(["rev-parse", "--git-path", "objects/info"])
+        .cwd(repo)
+        .run()?
+        .stdout;
+    let info = repo.join(objects.trim());
+    if info.join("commit-graph").exists() || info.join("commit-graphs").exists() {
+        return Ok(false);
+    }
+    git.command(["commit-graph", "write", "--reachable"])
+        .cwd(repo)
+        .run()?;
+    Ok(true)
+}
+
 fn ref_rank(r: &GraphRef) -> u8 {
     match (r.is_head, r.kind) {
         (true, _) => 0,

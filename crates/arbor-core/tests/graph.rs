@@ -201,3 +201,24 @@ fn searches_by_text_author_type_file_change_and_date() {
     let sha = graph.rows(0, 1).unwrap()[0].sha.clone();
     assert_eq!(find(&format!("sha:{}", &sha[..7])), ["D"]);
 }
+
+#[test]
+fn writes_a_commit_graph_once_and_respects_the_config() {
+    use arbor_core::graph::ensure_commit_graph;
+    let (f, _) = branchy();
+    let g = common::git();
+    assert!(ensure_commit_graph(&g, f.path()).unwrap());
+    assert!(f.path().join(".git/objects/info/commit-graph").exists());
+    assert!(
+        !ensure_commit_graph(&g, f.path()).unwrap(),
+        "already present"
+    );
+    // The graph still loads identically with the cache in place.
+    let graph = Graph::load(f.path(), &LayoutOptions::default()).unwrap();
+    assert_eq!(graph.len(), 6);
+
+    let (other, _) = branchy();
+    other.git(&["config", "core.commitGraph", "false"]);
+    assert!(!ensure_commit_graph(&g, other.path()).unwrap());
+    assert!(!other.path().join(".git/objects/info/commit-graph").exists());
+}

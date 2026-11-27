@@ -385,6 +385,17 @@ async searchGraph(path: string, query: string) : Promise<Result<number[], IpcErr
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Repositories given on the command line (`arbor /path …`), opened once at startup.
+ */
+async startupRepositories() : Promise<Result<RepoInfo[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("startup_repositories") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 

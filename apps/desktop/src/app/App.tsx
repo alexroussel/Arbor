@@ -35,6 +35,15 @@ export function App() {
   useGlobalCommands();
   usePaletteSources();
 
+  // `arbor /path/to/repo`: open command-line repositories in tabs once.
+  useEffect(() => {
+    void getBackend()
+      .then((b) => b.commands.startupRepositories())
+      .then((r) => {
+        if (r.status === "ok") r.data.forEach((repo) => useUi.getState().openRepoInTab(repo));
+      });
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;

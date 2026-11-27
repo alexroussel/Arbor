@@ -535,6 +535,9 @@ This change keeps the **task list** responsive and adds tests.
       });
       return ok(rows);
     },
+    async startupRepositories() {
+      return ok([]);
+    },
     async pickFolder() {
       await delay(latency / 2);
       return "/home/demo/code/picked-folder";

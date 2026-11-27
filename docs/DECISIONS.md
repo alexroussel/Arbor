@@ -101,3 +101,16 @@ Short ADRs. Format: context → decision → consequences.
   lazily. Monaco is always served from the app bundle, never a CDN.
 - **Consequences**: about 4.5 MB of lazily loaded assets instead of ~14 MB. Regenerate the
   entry after each Monaco upgrade.
+
+## ADR-012 — Write git's commit-graph cache for large histories
+
+- **Context**: walking 100k commits takes ~360 ms with a warm disk cache and over 1.3 s cold,
+  because every commit object is decoded. Git's commit-graph file stores parents and dates
+  in a compact form; with it the walk takes ~120 ms. Many repositories never get one unless
+  `git gc` or `git maintenance` runs.
+- **Decision**: after laying out a graph of 5,000+ commits, Arbor runs
+  `git commit-graph write --reachable` once per session in the background when the
+  repository has no commit-graph, unless `core.commitGraph` is `false`.
+- **Consequences**: one extra file in `.git/objects/info/`, the same one git itself maintains
+  and keeps up to date on `gc`/`fetch` when configured. Writing it takes ~0.4 s for 100k
+  commits and never blocks the UI. Later loads are about 3× faster.
