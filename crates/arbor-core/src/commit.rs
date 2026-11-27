@@ -59,7 +59,15 @@ pub fn details(git: &Git, repo: &Path, sha: &str) -> Result<CommitDetails> {
         return Err(Error::InvalidInput(format!("unexpected output for {sha}")));
     }
     let parents: Vec<String> = f[1].split_whitespace().map(str::to_string).collect();
-    let files = changed_files(git, repo, parents.first().map(String::as_str), f[0])?;
+    let mut files = changed_files(git, repo, parents.first().map(String::as_str), f[0])?;
+    // A stash made with untracked files keeps them in a separate, parentless commit.
+    if let Some(untracked) = stash_untracked(git, repo, f[0]) {
+        for file in changed_files(git, repo, None, &untracked)? {
+            if !files.iter().any(|x| x.path == file.path) {
+                files.push(file);
+            }
+        }
+    }
     Ok(CommitDetails {
         sha: f[0].to_string(),
         parents,
@@ -71,6 +79,26 @@ pub fn details(git: &Git, repo: &Path, sha: &str) -> Result<CommitDetails> {
         committer_time: f[7].trim().parse().unwrap_or(0),
         message: f[8].trim_end().to_string(),
         files,
+    })
+}
+
+/// The commit holding the untracked files of stash entry `sha` (its third parent), if
+/// `sha` is a stash entry created with untracked files.
+pub fn stash_untracked(git: &Git, repo: &Path, sha: &str) -> Option<String> {
+    if sha.len() < 7 || validate_rev(sha).is_err() {
+        return None;
+    }
+    let out = git
+        .command(["log", "-g", "--format=%H %P", "refs/stash", "--"])
+        .cwd(repo)
+        .run()
+        .ok()?;
+    out.stdout.lines().find_map(|line| {
+        let mut ids = line.split_whitespace();
+        if !ids.next()?.starts_with(sha) {
+            return None;
+        }
+        ids.nth(2).map(str::to_string)
     })
 }
 

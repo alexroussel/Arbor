@@ -169,7 +169,13 @@ pub fn file_diff(
             let old = parent
                 .as_deref()
                 .and_then(|p| show(git, repo, &format!("{p}:{old_name}")));
-            let new = show(git, repo, &format!("{sha}:{path}"));
+            let mut new = show(git, repo, &format!("{sha}:{path}"));
+            if new.is_none() {
+                // An untracked file saved in a stash lives in the stash's third parent.
+                if let Some(u) = crate::commit::stash_untracked(git, repo, sha) {
+                    new = show(git, repo, &format!("{u}:{path}"));
+                }
+            }
             let args = match parent {
                 Some(p) => vec!["diff".into(), p, sha.clone()],
                 None => vec!["show".into(), "--format=".into(), sha.clone()],
@@ -196,8 +202,9 @@ pub fn file_diff(
             .run()?
             .stdout;
         let mut hunks = parse_hunks(&out);
-        // Untracked files have no index entry: synthesize an all-added hunk.
-        if hunks.is_empty() && *target == DiffTarget::Unstaged && old.is_none() {
+        // Untracked files (in the working tree or a stash) have no diff from git:
+        // synthesize an all-added hunk.
+        if hunks.is_empty() && old.is_none() {
             if let Some(n) = new.as_deref() {
                 let text = String::from_utf8_lossy(n);
                 let lines: Vec<String> = text.lines().map(|l| format!("+{l}")).collect();
