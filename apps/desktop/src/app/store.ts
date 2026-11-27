@@ -65,6 +65,9 @@ interface UiState extends DiffPrefs {
   /** Sets a command's keys, or restores its defaults with `null`. */
   setKeyOverride: (id: string, keys: string[] | null) => void;
   resetKeyOverrides: () => void;
+  /** Collapsed sections and folders of the left panel, per repository path. */
+  collapsedRefs: Record<string, string[]>;
+  setCollapsedRefs: (repo: string, keys: string[]) => void;
   /** Chosen external editor / terminal ids; null picks the first one detected. */
   externalEditor: string | null;
   externalTerminal: string | null;
@@ -147,6 +150,9 @@ export const useUi = create<UiState>()(
           return { keyOverrides: { ...s.keyOverrides, [id]: keys } };
         }),
       resetKeyOverrides: () => set({ keyOverrides: {} }),
+      collapsedRefs: {},
+      setCollapsedRefs: (repo, keys) =>
+        set((s) => ({ collapsedRefs: { ...s.collapsedRefs, [repo]: keys } })),
       externalEditor: null,
       externalTerminal: null,
       setExternalTool: (kind, id) =>
@@ -271,6 +277,7 @@ export const useUi = create<UiState>()(
         language: s.language,
         keyOverrides: s.keyOverrides,
         externalEditor: s.externalEditor,
+        collapsedRefs: s.collapsedRefs,
         externalTerminal: s.externalTerminal,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,

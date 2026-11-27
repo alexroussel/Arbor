@@ -35,7 +35,8 @@
     "pin": "Épingler en haut",
     "unpin": "Désépingler",
     "remove": "Retirer de la liste",
-    "gitVersion": "Git {{version}}"
+    "gitVersion": "Git {{version}}",
+    "dropToOpen": "Déposez pour ouvrir le dépôt"
   },
   "clone": {
     "title": "Cloner un dépôt",
@@ -159,7 +160,13 @@
     "tags": "Tags",
     "stashes": "Remises",
     "empty": "Aucun",
-    "noMatch": "Aucun résultat"
+    "noMatch": "Aucun résultat",
+    "add": {
+      "local": "Nouvelle branche depuis HEAD",
+      "remote": "Ajouter un remote",
+      "tags": "Nouveau tag sur HEAD",
+      "stashes": "Remiser les modifications"
+    }
   },
   "toolbar": {
     "panel": "Panneau",

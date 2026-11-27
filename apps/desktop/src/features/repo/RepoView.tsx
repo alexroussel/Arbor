@@ -305,6 +305,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
             <div style={{ width: left.width }} className="shrink-0">
               {meta.data ? (
                 <LeftPanel
+                  repoPath={repo.path}
                   refs={meta.data.refs}
                   onPick={onPickRef}
                   selectedRow={single ?? null}
@@ -321,7 +322,13 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     </RefMenu>
                   )}
                   remotes={remotes.data}
-                  onAddRemote={() => void ops.addRemote()}
+                  onAdd={{
+                    local: () => void ops.createBranch(null),
+                    remote: () => void ops.addRemote(),
+                    tags: () => void ops.createTag("HEAD"),
+                    // Nothing to stash in a clean working tree.
+                    stashes: dirty > 0 ? () => void ops.stash() : undefined,
+                  }}
                   wrapRemote={(r, el) => (
                     <RemoteMenu remote={r} ctx={menuCtx}>
                       {el}

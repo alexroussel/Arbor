@@ -35,12 +35,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.1 Repositories and tabs
 
-- [~] Open (folder picker, drop a folder on the window, CLI argument `arbor /path`) > Note: folder picker and CLI argument done; drop pending.
-- [ ] Clone (URL, folder, optional shallow depth, live progress)
-- [ ] Init (with `.gitignore` and license templates)
+- [x] Open (folder picker, drop a folder on the window, CLI argument `arbor /path`)
+- [x] Clone (URL, folder, optional shallow depth, live progress)
+- [x] Init (with `.gitignore` and license templates)
 - [x] Tabs: one tab = one repo; reorder by drag; dropdown of all open repos; hover = full path
 - [x] Tab context menu: rename (alias), close others, open in file manager / terminal / editor
-- [ ] `Ctrl/Cmd + T` new tab, `Ctrl/Cmd + W` close, `Ctrl/Cmd + 1…9` go to tab
+- [x] `Ctrl/Cmd + T` new tab, `Ctrl/Cmd + W` close, `Ctrl/Cmd + 1…9` go to tab
 - [x] Restore tabs on relaunch
 - [ ] Repository manager: sortable list (resizable columns), project folders, scan a parent folder
 
@@ -72,9 +72,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Filter (`Ctrl/Cmd + Alt + F`), fuzzy, `origin/` or `origin:` remote filter
 - [~] Sections: Local, Remote, Pull Requests, Issues, Teams (phase 3), Tags, Stashes,
   Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters > Note: Local, Remote, Tags, Stashes with counters, collapsible.
-- [~] Folder tree for `/` branches, collapsed state persisted > Note: collapsed state not persisted yet.
+- [x] Folder tree for `/` branches, collapsed state persisted
 - [ ] Multi-select delete with confirmation listing the branches
-- [ ] "+" button on each section header
+- [x] "+" button on each section header
 - [x] `Ctrl/Cmd + J` toggle, resizable
 
 ### 1.4 Commit panel (right)
@@ -125,7 +125,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.9 Status bar and preferences
 
-- [ ] Status bar: Launchpad summary slot, running op with progress + cancel, zoom selector
+- [~] Status bar: Launchpad summary slot, running op with progress + cancel, zoom selector > Note: running op with cancel, zoom and theme done; the summary slot comes with phase 3 integrations.
 - [~] Preferences: General, Profiles, Appearance, Editor, Git, Terminal, External tools,
   Integrations, AI, Shortcuts, Language, Advanced; search > Note: screen, search and the
   General, Appearance, Editor, Git, Language, Shortcuts and Advanced sections

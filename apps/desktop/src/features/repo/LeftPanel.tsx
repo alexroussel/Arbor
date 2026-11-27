@@ -15,8 +15,9 @@ import {
 } from "lucide-react";
 import type { GraphRef, RemoteInfo } from "../../ipc";
 import { fuzzyMatch } from "../../lib/fuzzy";
+import { useUi } from "../../app/store";
 
-type SectionId = "local" | "remote" | "tags" | "stashes";
+export type SectionId = "local" | "remote" | "tags" | "stashes";
 
 interface TreeNode {
   name: string;
@@ -51,7 +52,11 @@ export function parseRefFilter(query: string): { remote: string | null; text: st
   return { remote: null, text: query.trim() };
 }
 
+const NO_KEYS: string[] = [];
+
 interface Props {
+  /** Repository path, under which the collapsed folders are remembered. */
+  repoPath: string;
   refs: GraphRef[];
   onPick: (ref: GraphRef) => void;
   onActivate?: (ref: GraphRef) => void;
@@ -59,23 +64,26 @@ interface Props {
   /** Configured remotes, including those without any fetched branch yet. */
   remotes?: RemoteInfo[];
   wrapRemote?: (remote: RemoteInfo, element: React.ReactElement) => React.ReactNode;
-  onAddRemote?: () => void;
+  /** "+" button actions of section headers (create a branch, remote, tag, stash). */
+  onAdd?: Partial<Record<SectionId, () => void>>;
   selectedRow: number | null;
 }
 
 export function LeftPanel({
+  repoPath,
   refs,
   onPick,
   onActivate,
   wrapRef,
   remotes: configured = [],
   wrapRemote,
-  onAddRemote,
+  onAdd = {},
   selectedRow,
 }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const stored = useUi((s) => s.collapsedRefs[repoPath] ?? NO_KEYS);
+  const collapsed = useMemo(() => new Set(stored), [stored]);
 
   const filtered = useMemo(() => {
     const { remote, text } = parseRefFilter(query);
@@ -99,13 +107,12 @@ export function LeftPanel({
     { id: "stashes", title: t("panel.stashes"), refs: filtered.filter((r) => r.kind === "stash") },
   ];
 
-  const toggle = (key: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggle = (key: string) => {
+    const next = new Set(collapsed);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    useUi.getState().setCollapsedRefs(repoPath, [...next]);
+  };
 
   const renderTree = (node: TreeNode, depth: number, section: SectionId): React.ReactNode =>
     [...node.children.values()]
@@ -223,11 +230,11 @@ export function LeftPanel({
                     {s.refs.length}
                   </span>
                 </button>
-                {s.id === "remote" && onAddRemote && (
+                {onAdd[s.id] && (
                   <button
-                    onClick={onAddRemote}
-                    aria-label={t("remotes.addTitle")}
-                    title={t("remotes.addTitle")}
+                    onClick={onAdd[s.id]}
+                    aria-label={t(`panel.add.${s.id}`)}
+                    title={t(`panel.add.${s.id}`)}
                     className="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-fg-2 hover:bg-bg-3 hover:text-fg-0"
                   >
                     <Plus size={13} />

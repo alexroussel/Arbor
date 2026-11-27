@@ -35,7 +35,8 @@
     "pin": "Pin to top",
     "unpin": "Unpin",
     "remove": "Remove from list",
-    "gitVersion": "Git {{version}}"
+    "gitVersion": "Git {{version}}",
+    "dropToOpen": "Drop to open the repository"
   },
   "clone": {
     "title": "Clone a repository",
@@ -159,7 +160,13 @@
     "tags": "Tags",
     "stashes": "Stashes",
     "empty": "None",
-    "noMatch": "No match"
+    "noMatch": "No match",
+    "add": {
+      "local": "New branch from HEAD",
+      "remote": "Add remote",
+      "tags": "New tag at HEAD",
+      "stashes": "Stash changes"
+    }
   },
   "toolbar": {
     "panel": "Panel",
