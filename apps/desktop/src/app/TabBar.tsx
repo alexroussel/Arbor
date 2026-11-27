@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ChevronDown,
@@ -129,6 +129,26 @@ export function TabBar() {
   const keysNewTab = useShortcut("tab.new");
   const keysPrefs = useShortcut("prefs.open");
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  // Reordering uses pointer events, not HTML5 drag and drop: on Windows, Tauri's native
+  // file drop handler (needed to open dropped folders) swallows HTML5 drag events.
+  const drag = useRef<{ id: string; startX: number; moved: boolean; drop: number | null } | null>(
+    null,
+  );
+  const justDragged = useRef(false);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const dropAt = (clientX: number): number => {
+    const els = [...(stripRef.current?.querySelectorAll<HTMLElement>("[data-tab-index]") ?? [])];
+    const i = els.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return clientX < r.left + r.width / 2;
+    });
+    return i < 0 ? els.length : i;
+  };
+  const endDrag = () => {
+    drag.current = null;
+    setDragging(null);
+    setDropIndex(null);
+  };
 
   return (
     <header className="flex h-10 shrink-0 items-stretch gap-1 bg-bg-0 pr-2 pl-1.5" role="tablist">
@@ -166,19 +186,7 @@ export function TabBar() {
         </Menu.Portal>
       </Menu.Root>
 
-      <div
-        className="flex min-w-0 items-end gap-0.5 overflow-x-auto"
-        onDragOver={(e) => dragging && e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          if (dragging && dropIndex !== null) {
-            const from = tabs.findIndex((x) => x.id === dragging);
-            moveTab(dragging, from < dropIndex ? dropIndex - 1 : dropIndex);
-          }
-          setDragging(null);
-          setDropIndex(null);
-        }}
-      >
+      <div ref={stripRef} className="flex min-w-0 items-end gap-0.5 overflow-x-auto">
         {tabs.map((tab, index) => {
           const active = tab.id === activeTabId;
           const color =
@@ -188,23 +196,38 @@ export function TabBar() {
               role="tab"
               aria-selected={active}
               tabIndex={0}
-              draggable
-              onDragStart={(e) => {
-                setDragging(tab.id);
-                e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData("text/plain", tabLabel(tab, t));
+              data-tab-index={index}
+              onPointerDown={(e) => {
+                if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+                drag.current = { id: tab.id, startX: e.clientX, moved: false, drop: null };
+                e.currentTarget.setPointerCapture(e.pointerId);
               }}
-              onDragOver={(e) => {
-                if (!dragging) return;
-                e.preventDefault();
-                const rect = e.currentTarget.getBoundingClientRect();
-                setDropIndex(e.clientX < rect.left + rect.width / 2 ? index : index + 1);
+              onPointerMove={(e) => {
+                const d = drag.current;
+                if (!d || (!d.moved && Math.abs(e.clientX - d.startX) < 5)) return;
+                d.moved = true;
+                d.drop = dropAt(e.clientX);
+                setDragging(d.id);
+                setDropIndex(d.drop);
               }}
-              onDragEnd={() => {
-                setDragging(null);
-                setDropIndex(null);
+              onPointerUp={() => {
+                const d = drag.current;
+                if (d?.moved && d.drop !== null) {
+                  const from = tabs.findIndex((x) => x.id === d.id);
+                  moveTab(d.id, from < d.drop ? d.drop - 1 : d.drop);
+                  justDragged.current = true;
+                }
+                endDrag();
               }}
-              onClick={() => activateTab(tab.id)}
+              onPointerCancel={endDrag}
+              onClick={() => {
+                // The click that ends a drag must not also activate the tab.
+                if (justDragged.current) {
+                  justDragged.current = false;
+                  return;
+                }
+                activateTab(tab.id);
+              }}
               onAuxClick={(e) => e.button === 1 && closeTab(tab.id)}
               onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && activateTab(tab.id)}
               className={`group relative flex h-[34px] max-w-[220px] min-w-[120px] cursor-default items-center gap-2 rounded-t-[8px] pr-1.5 pl-3 transition-colors duration-150 ${

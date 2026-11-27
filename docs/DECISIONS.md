@@ -125,3 +125,13 @@ Short ADRs. Format: context → decision → consequences.
   time comes from the mtime of `FETCH_HEAD`, so fetches made outside Arbor count too.
 - **Consequences**: a fresh install never touches the network on its own; the status bar
   shows how stale the remote view is and links to the setting.
+
+## ADR-014 — Native file drop, pointer-based drag inside the app
+
+- **Context**: opening a folder dropped on the window needs its absolute path, which only
+  Tauri's native drop handler provides. On Windows that handler swallows HTML5 drag and drop
+  events inside the webview, so HTML5 drag and drop cannot be used for in-app dragging.
+- **Decision**: keep `dragDropEnabled` (the default) and implement in-app dragging (tab
+  reordering now, branches and commits in phase 2) with pointer events and pointer capture.
+- **Consequences**: dropped folders open on every platform; in-app drags behave the same on
+  all three webviews. Never use the HTML5 `draggable` attribute in the app.
