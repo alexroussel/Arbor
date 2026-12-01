@@ -486,6 +486,8 @@ pub fn launch_diff(tool: &ExternalTool, repo: &Path, old: &Path, new: &Path) -> 
     spawn(tool, diff_command(tool, repo, old, new)?)
 }
 
+// `tool` only picks the console flags on Windows.
+#[cfg_attr(not(windows), allow(unused_variables))]
 fn spawn(tool: &ExternalTool, mut cmd: Command) -> Result<()> {
     #[cfg(windows)]
     {
