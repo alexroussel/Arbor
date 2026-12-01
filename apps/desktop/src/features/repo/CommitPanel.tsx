@@ -24,6 +24,8 @@ import { useErrorMessage } from "../welcome/useRepoActions";
 import { useDrafts } from "./drafts";
 import type { DiffFile } from "../diff/DiffView";
 import { FileMenu } from "./FileMenu";
+import { CoAuthors } from "./CoAuthors";
+import { useRepoOps } from "./useRepoOps";
 
 const SUMMARY_SOFT_LIMIT = 72;
 
@@ -99,6 +101,11 @@ export function WipPanel({
   const [amend, setAmend] = useState(false);
   const [skipHooks, setSkipHooks] = useState(false);
   const [sign, setSign] = useState(false);
+  const [coAuthors, setCoAuthors] = useState<string[]>([]);
+  const [showCoAuthors, setShowCoAuthors] = useState(false);
+  const pushAfterCommit = useUi((s) => s.pushAfterCommit);
+  const setPushAfterCommit = useUi((s) => s.setPushAfterCommit);
+  const ops = useRepoOps(path);
   const summaryRef = useRef<HTMLInputElement>(null);
 
   const fail = (e: unknown) => toast.error(errorMessage(e));
@@ -114,13 +121,18 @@ export function WipPanel({
         amend,
         sign,
         skipHooks,
-        coAuthors: [],
+        coAuthors,
       },
       {
         onSuccess: (sha) => {
           toast.success(t("commit.done", { sha: sha.slice(0, 7) }));
           setDraft(draftKey, null);
           setAmend(false);
+          setCoAuthors([]);
+          setShowCoAuthors(false);
+          // A detached HEAD has no branch to push.
+          if (pushAfterCommit && status.branch)
+            void ops.push({ hasUpstream: !!status.upstream, branch: status.branch });
         },
         onError: fail,
       },
@@ -302,12 +314,17 @@ export function WipPanel({
           rows={3}
           className="mt-1.5 w-full resize-none rounded-ui bg-bg-2 px-2.5 py-1.5 text-fg-0 outline-none placeholder:text-fg-3 focus:ring-1 focus:ring-focus"
         />
+        {(showCoAuthors || coAuthors.length > 0) && (
+          <CoAuthors path={path} value={coAuthors} onChange={setCoAuthors} />
+        )}
         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-fg-1">
           {(
             [
               ["amend", amend, setAmend],
               ["skipHooks", skipHooks, setSkipHooks],
               ["sign", sign, setSign],
+              ["pushAfterCommit", pushAfterCommit, setPushAfterCommit],
+              ["coAuthors", showCoAuthors || coAuthors.length > 0, setShowCoAuthors],
             ] as const
           ).map(([key, value, set]) => (
             <label key={key} className="flex items-center gap-1.5">

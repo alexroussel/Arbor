@@ -251,7 +251,14 @@
     "range_other": "{{count}} commits sélectionnés",
     "combinedFiles": "Modifications combinées",
     "compare": "Comparaison {{from}} → {{to}}",
-    "comparedFiles": "Différences"
+    "comparedFiles": "Différences",
+    "pushAfterCommit": "Pousser après le commit",
+    "coAuthors": "Co-auteurs",
+    "coAuthorsPlaceholder": "Ajouter un co-auteur (nom ou e-mail)",
+    "removeCoAuthor": "Retirer {{name}}",
+    "addCoAuthor": "Ajouter « {{name}} »",
+    "authorCommits_one": "{{count}} commit",
+    "authorCommits_other": "{{count}} commits"
   },
   "fileStatus": {
     "added": "Ajouté",

@@ -278,3 +278,35 @@ fn commit_stats_for_a_batch_of_commits() {
     assert!(commit::stats(&git(), f.path(), &[]).unwrap().is_empty());
     assert!(commit::stats(&git(), f.path(), &["--evil".to_string()]).is_err());
 }
+
+#[test]
+fn authors_are_grouped_by_email_most_active_first() {
+    let f = Fixture::new();
+    assert!(
+        commit::authors(&git(), f.path()).unwrap().is_empty(),
+        "no commit yet"
+    );
+    f.commit("a.txt", "1\n", "One"); // Fixture Bot
+    let as_ada = |file: &str, name: &str, email: &str| {
+        f.write(file, file);
+        f.git(&["add", "-A"]);
+        f.git(&[
+            "-c",
+            &format!("user.name={name}"),
+            "-c",
+            &format!("user.email={email}"),
+            "commit",
+            "-q",
+            "-m",
+            file,
+        ]);
+    };
+    as_ada("b.txt", "Ada", "ada@example.invalid");
+    as_ada("c.txt", "Ada Lovelace", "ADA@example.invalid");
+    as_ada("d.txt", "Ada Lovelace", "ada@example.invalid");
+    let authors = commit::authors(&git(), f.path()).unwrap();
+    assert_eq!(authors.len(), 2, "one entry per email, case-insensitive");
+    assert_eq!(authors[0].name, "Ada Lovelace", "the most used name wins");
+    assert_eq!(authors[0].commits, 3);
+    assert_eq!(authors[1].name, "Fixture Bot");
+}

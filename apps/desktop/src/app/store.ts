@@ -101,6 +101,9 @@ interface UiState extends DiffPrefs {
   autoStash: boolean;
   setPullMode: (mode: PullMode) => void;
   setAutoStash: (v: boolean) => void;
+  /** Push the branch right after each commit. */
+  pushAfterCommit: boolean;
+  setPushAfterCommit: (v: boolean) => void;
   autoFetchMinutes: AutoFetchMinutes;
   setAutoFetchMinutes: (m: AutoFetchMinutes) => void;
   /** Rebound shortcuts by command id; absent means the default keys. */
@@ -186,6 +189,8 @@ export const useUi = create<UiState>()(
       autoStash: true,
       setPullMode: (pullMode) => set({ pullMode }),
       setAutoStash: (autoStash) => set({ autoStash }),
+      pushAfterCommit: false,
+      setPushAfterCommit: (pushAfterCommit) => set({ pushAfterCommit }),
       autoFetchMinutes: 0,
       setAutoFetchMinutes: (autoFetchMinutes) => set({ autoFetchMinutes }),
       keyOverrides: {},
@@ -354,6 +359,7 @@ export const useUi = create<UiState>()(
         graphDensity: s.graphDensity,
         pullMode: s.pullMode,
         autoStash: s.autoStash,
+        pushAfterCommit: s.pushAfterCommit,
         autoFetchMinutes: s.autoFetchMinutes,
         language: s.language,
         keyOverrides: s.keyOverrides,

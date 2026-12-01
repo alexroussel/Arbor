@@ -390,6 +390,20 @@ export function createMockBackend(
       journaled(request.amend ? "amend" : "commit", request.summary);
       return ok("f".repeat(40));
     },
+    async listAuthors() {
+      await delay(latency / 3);
+      const counts = new Map<string, { name: string; email: string; commits: number }>();
+      for (const r of demoRows) {
+        const a = counts.get(r.authorEmail) ?? {
+          name: r.authorName,
+          email: r.authorEmail,
+          commits: 0,
+        };
+        a.commits++;
+        counts.set(r.authorEmail, a);
+      }
+      return ok([...counts.values()].sort((a, b) => b.commits - a.commits));
+    },
     async commitStats(_path, shas) {
       await delay(latency / 4);
       // Deterministic pseudo-random sizes from the commit id.

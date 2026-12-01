@@ -211,6 +211,17 @@ async commitStats(path: string, shas: string[]) : Promise<Result<CommitStats[], 
 }
 },
 /**
+ * People who authored commits in the repository, most active first (co-author suggestions).
+ */
+async listAuthors(path: string) : Promise<Result<Author[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_authors", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Files that differ between two commits (`from` → `to`).
  */
 async compareFiles(path: string, from: string, to: string) : Promise<Result<CommitFile[], IpcError>> {
@@ -600,6 +611,10 @@ repoChanged: "repo-changed"
 
 /** user-defined types **/
 
+/**
+ * Someone who authored commits in the repository (co-author suggestions).
+ */
+export type Author = { name: string; email: string; commits: number }
 /**
  * How a local branch compares with its upstream.
  */

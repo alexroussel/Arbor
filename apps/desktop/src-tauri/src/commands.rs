@@ -615,6 +615,17 @@ pub async fn unstage_all(state: State<'_, AppState>, path: String) -> IpcResult<
     write(&state, &path, status::unstage_all).await
 }
 
+/// People who authored commits in the repository, most active first (co-author suggestions).
+#[tauri::command]
+#[specta::specta]
+pub async fn list_authors(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<commit_info::Author>> {
+    let git = state.git.clone();
+    blocking(move || commit_info::authors(&git, &PathBuf::from(path))).await
+}
+
 /// Line and file counts of commits (graph Changes column).
 #[tauri::command]
 #[specta::specta]

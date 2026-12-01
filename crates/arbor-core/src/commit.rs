@@ -82,6 +82,76 @@ pub fn details(git: &Git, repo: &Path, sha: &str) -> Result<CommitDetails> {
     })
 }
 
+/// Someone who authored commits in the repository (co-author suggestions).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct Author {
+    pub name: String,
+    pub email: String,
+    pub commits: u32,
+}
+
+/// Commits read when collecting authors: enough for every active contributor, fast on huge
+/// histories.
+const AUTHOR_SCAN_LIMIT: &str = "5000";
+
+/// Authors of the latest commits on every ref, most active first, one entry per email
+/// (case-insensitive; the name used most often wins). Mailmap is honoured. An empty
+/// repository has no authors.
+pub fn authors(git: &Git, repo: &Path) -> Result<Vec<Author>> {
+    let out = match git
+        .command([
+            "log",
+            "--all",
+            "--no-merges",
+            "-n",
+            AUTHOR_SCAN_LIMIT,
+            "--format=%aN%x00%aE",
+        ])
+        .cwd(repo)
+        .run()
+    {
+        Ok(o) => o.stdout,
+        // No commit yet: `git log` fails on an unborn HEAD.
+        Err(Error::GitFailed { .. }) => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    // email (lowercase) -> (commits, name -> uses, email as written)
+    let mut by_email: HashMap<String, (u32, HashMap<String, u32>, String)> = HashMap::new();
+    for line in out.lines() {
+        let Some((name, email)) = line.split_once('\0') else {
+            continue;
+        };
+        let (name, email) = (name.trim(), email.trim());
+        if email.is_empty() {
+            continue;
+        }
+        let entry = by_email
+            .entry(email.to_lowercase())
+            .or_insert_with(|| (0, HashMap::new(), email.to_string()));
+        entry.0 += 1;
+        *entry.1.entry(name.to_string()).or_default() += 1;
+    }
+    let mut authors: Vec<Author> = by_email
+        .into_values()
+        .map(|(commits, names, email)| {
+            let name = names
+                .into_iter()
+                .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+                .map(|(n, _)| n)
+                .unwrap_or_default();
+            Author {
+                name,
+                email,
+                commits,
+            }
+        })
+        .collect();
+    authors.sort_by(|a, b| b.commits.cmp(&a.commits).then_with(|| a.name.cmp(&b.name)));
+    Ok(authors)
+}
+
 /// Size of a commit's change against its first parent, for the graph's Changes column.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]

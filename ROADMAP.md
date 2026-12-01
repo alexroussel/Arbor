@@ -84,7 +84,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
   `Ctrl/Cmd + Shift + S`; path/tree view toggle; discard via trash icon with
   `arbor-backup` safety stash (7 days); renames as one entry > Note: missing tree view.
 - [x] Message: Summary with 72-char soft warning, Description, draft per branch
-- [~] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete > Note: Amend, Sign, Skip hooks done; co-author trailers supported by the backend.
+- [x] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete > Note: co-authors are suggested from the authors of the last 5,000 commits.
 - [x] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)
 - [~] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
   stats, quick actions > Note: quick actions pending.
