@@ -440,9 +440,12 @@ export function CommitInfoPanel({
   onClose,
   onOpenFile,
   openPath,
+  actions,
 }: {
   path: string;
   row: GraphRow;
+  /** Quick actions shown under the author. */
+  actions?: React.ReactNode;
   onJump: (sha: string) => void;
   onClose: () => void;
   onOpenFile: (file: DiffFile) => void;
@@ -522,6 +525,7 @@ export function CommitInfoPanel({
               ))}
             </div>
           )}
+          {actions}
         </div>
         <SectionHeader
           title={t("commit.files")}

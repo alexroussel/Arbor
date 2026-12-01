@@ -265,7 +265,10 @@
     "removeCoAuthor": "Remove {{name}}",
     "addCoAuthor": "Add “{{name}}”",
     "authorCommits_one": "{{count}} commit",
-    "authorCommits_other": "{{count}} commits"
+    "authorCommits_other": "{{count}} commits",
+    "savePatchTitle": "Save the patch",
+    "patchSaved": "Patch saved to {{path}}",
+    "quickActions": "Commit actions"
   },
   "fileStatus": {
     "added": "Added",
@@ -436,7 +439,9 @@
     "checkoutInWorktree": "Check out in a new worktree",
     "resetHere": "Reset {{branch}} to this commit…",
     "compareWithHead": "Compare with HEAD",
-    "setUpstream": "Set upstream…"
+    "setUpstream": "Set upstream…",
+    "copyLink": "Copy link to commit",
+    "savePatch": "Save as patch…"
   },
   "auth": {
     "title": "Authentication failed",

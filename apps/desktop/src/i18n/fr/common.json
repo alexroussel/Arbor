@@ -265,7 +265,10 @@
     "removeCoAuthor": "Retirer {{name}}",
     "addCoAuthor": "Ajouter « {{name}} »",
     "authorCommits_one": "{{count}} commit",
-    "authorCommits_other": "{{count}} commits"
+    "authorCommits_other": "{{count}} commits",
+    "savePatchTitle": "Enregistrer le patch",
+    "patchSaved": "Patch enregistré dans {{path}}",
+    "quickActions": "Actions sur le commit"
   },
   "fileStatus": {
     "added": "Ajouté",
@@ -436,7 +439,9 @@
     "checkoutInWorktree": "Extraire dans un nouveau worktree",
     "resetHere": "Réinitialiser {{branch}} sur ce commit…",
     "compareWithHead": "Comparer avec HEAD",
-    "setUpstream": "Définir l'upstream…"
+    "setUpstream": "Définir l'upstream…",
+    "copyLink": "Copier le lien du commit",
+    "savePatch": "Enregistrer en patch…"
   },
   "auth": {
     "title": "Échec de l'authentification",

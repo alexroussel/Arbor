@@ -748,6 +748,11 @@ This change keeps the **task list** responsive and adds tests.
         dirty: wt.staged.length + wt.unstaged.length,
       });
     },
+    async savePatch(path, sha, _title, fileName) {
+      await delay(latency / 2);
+      console.info(`format-patch ${sha}`);
+      return ok(`${path}/${fileName}`);
+    },
     async resetBranch(_path, target, mode) {
       await delay(latency);
       console.info(`reset --${mode} ${target}`);

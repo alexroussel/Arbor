@@ -564,6 +564,23 @@ export function useRepoOps(path: string) {
       );
     },
 
+    /** Saves commit `sha` as a `.patch` file where the user picks. */
+    async savePatch(sha: string, summary: string) {
+      const slug = summary
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 50);
+      const fileName = `${sha.slice(0, 7)}${slug ? `-${slug}` : ""}.patch`;
+      await act(
+        async () =>
+          unwrap(
+            await (await commands()).savePatch(path, sha, t("commit.savePatchTitle"), fileName),
+          ),
+        (saved) => (saved ? t("commit.patchSaved", { path: saved }) : ""),
+      );
+    },
+
     copy(text: string) {
       void navigator.clipboard?.writeText(text).then(() => toast.success(t("commit.copied")));
     },

@@ -310,3 +310,27 @@ fn authors_are_grouped_by_email_most_active_first() {
     assert_eq!(authors[0].commits, 3);
     assert_eq!(authors[1].name, "Fixture Bot");
 }
+
+#[test]
+fn format_patch_of_a_commit_applies_elsewhere() {
+    let f = Fixture::new();
+    let root = f.commit("a.txt", "one\n", "Root");
+    let second = f.commit("a.txt", "two\n", "Change a");
+    let g = git();
+
+    let patch = String::from_utf8(commit::format_patch(&g, f.path(), &second).unwrap()).unwrap();
+    assert!(patch.contains("Subject: [PATCH] Change a"));
+    assert!(patch.contains("-one\n+two"));
+    // A root commit gives its whole content.
+    let first = String::from_utf8(commit::format_patch(&g, f.path(), &root).unwrap()).unwrap();
+    assert!(first.contains("+one"));
+
+    // The patch applies with `git am` on the parent.
+    f.git(&["checkout", "-q", "--detach", &root]);
+    let file = f.path().join("change.patch");
+    std::fs::write(&file, &patch).unwrap();
+    f.git(&["am", "-q", &file.to_string_lossy()]);
+    assert_eq!(f.read("a.txt"), "two\n");
+
+    assert!(commit::format_patch(&g, f.path(), "--all").is_err());
+}

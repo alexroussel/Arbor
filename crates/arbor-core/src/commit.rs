@@ -357,3 +357,13 @@ pub fn changed_files(
     }
     Ok(files)
 }
+
+/// The commit `sha` as an email-style patch (`git format-patch`), binary changes included,
+/// ready to be applied with `git am`.
+pub fn format_patch(git: &Git, repo: &Path, sha: &str) -> Result<Vec<u8>> {
+    validate_rev(sha)?;
+    // --root makes a root commit produce its full content instead of nothing.
+    git.command(["format-patch", "-1", "--root", "--binary", "--stdout", sha])
+        .cwd(repo)
+        .run_bytes()
+}

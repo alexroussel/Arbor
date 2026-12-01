@@ -67,8 +67,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [~] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
   reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
   copy SHA/message/remote link, create patch) > Note: checkout, branch here, worktree here, tag here, reset soft/mixed/hard with preview (journaled,
-  restore point before hard), compare with HEAD, copy SHA/message done. Cherry-pick, revert and
-  rebase come with their phase 2.2/2.3 UI; remote link and patches remain.
+  restore point before hard), compare with HEAD, copy SHA/message/remote link and save as patch done. Cherry-pick,
+  revert and rebase come with their phase 2.2/2.3 UI; compare with WIP (the working tree) remains.
 - [~] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
   upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: checkout, pull, push, set upstream, rename, delete local/remote, copy name, hide,
   solo, pin done. Merge and rebase come with phase 2.2; create PR with phase 3.
@@ -94,8 +94,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Message: Summary with 72-char soft warning, Description, draft per branch
 - [x] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete > Note: co-authors are suggested from the authors of the last 5,000 commits.
 - [x] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)
-- [~] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
-  stats, quick actions > Note: quick actions pending.
+- [x] Commit mode: short SHA, author, dates, clickable parents, Markdown message, files with
+      stats, quick actions > Note: quick actions: branch, checkout, tag, reset, compare with HEAD,
+      copy link, save as patch.
 - [x] Range mode: commit list + combined files
 - [x] `Ctrl/Cmd + K` toggle, resizable
 

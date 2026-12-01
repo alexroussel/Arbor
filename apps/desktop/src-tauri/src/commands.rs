@@ -428,6 +428,41 @@ pub async fn pick_folder(app: AppHandle, title: String) -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+/// Saves commit `sha` as a patch file where the user picks; returns the file, or `None` when
+/// the dialog was cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_patch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+    title: String,
+    file_name: String,
+) -> IpcResult<Option<String>> {
+    let git = state.git.clone();
+    let repo = PathBuf::from(path);
+    let patch = {
+        let (repo, sha) = (repo.clone(), sha.clone());
+        blocking(move || commit_info::format_patch(&git, &repo, &sha)).await?
+    };
+    let (tx, rx) = tokio_oneshot();
+    app.dialog()
+        .file()
+        .set_title(title)
+        .set_directory(&repo)
+        .set_file_name(file_name)
+        .add_filter("Patch", &["patch", "diff"])
+        .save_file(move |file| {
+            let _ = tx.send(file.and_then(|f| f.into_path().ok()));
+        });
+    let Some(target) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+    std::fs::write(&target, patch).map_err(arbor_core::Error::from)?;
+    Ok(Some(target.to_string_lossy().into_owned()))
+}
+
 fn tokio_oneshot<T>() -> (
     futures_channel::oneshot::Sender<T>,
     futures_channel::oneshot::Receiver<T>,

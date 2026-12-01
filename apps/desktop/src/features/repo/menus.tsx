@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Tip } from "../../components/Tip";
+import { commitUrl } from "../../lib/remoteUrl";
 import * as Menu from "@radix-ui/react-context-menu";
 import { useTranslation } from "react-i18next";
 import {
@@ -11,6 +13,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FileDown,
   Focus,
   GitBranch,
   GitBranchPlus,
@@ -79,6 +82,8 @@ export interface MenuContext {
   headSha: string | null;
   /** Remote branch names (`origin/main`…), for "Set upstream". */
   remoteBranches: string[];
+  /** Web page of the repository (from its upstream remote), for commit links. */
+  remoteWebUrl: string | null;
   /** Local branches multi-selected in the left panel. */
   selectedBranches?: string[];
   deleteBranches?: (names: string[]) => void;
@@ -378,6 +383,22 @@ export function CommitMenu({
             <Item icon={<Copy size={13} />} onSelect={() => ops.copy(row.summary)}>
               {t("menu.copyMessage")}
             </Item>
+            {row.kind !== "stash" && ctx.remoteWebUrl && (
+              <Item
+                icon={<Link2 size={13} />}
+                onSelect={() => ctx.remoteWebUrl && ops.copy(commitUrl(ctx.remoteWebUrl, row.sha))}
+              >
+                {t("menu.copyLink")}
+              </Item>
+            )}
+            {row.kind !== "stash" && (
+              <Item
+                icon={<FileDown size={13} />}
+                onSelect={() => void ops.savePatch(row.sha, row.summary)}
+              >
+                {t("menu.savePatch")}
+              </Item>
+            )}
             {row.kind !== "stash" && (
               <Item
                 icon={<UserRound size={13} />}
@@ -537,5 +558,80 @@ export function SubmoduleMenu({
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
+  );
+}
+
+function QuickAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tip label={label}>
+      <button
+        aria-label={label}
+        className="flex h-7 w-7 items-center justify-center rounded-ui bg-bg-3 text-fg-1 hover:bg-bg-4 hover:text-fg-0"
+        onClick={onClick}
+      >
+        {children}
+      </button>
+    </Tip>
+  );
+}
+
+/** One-click actions on the commit shown in the details panel. */
+export function CommitQuickActions({ row, ctx }: { row: GraphRow; ctx: MenuContext }) {
+  const { t } = useTranslation();
+  const { ops } = ctx;
+  if (row.kind === "stash") return null;
+  const isHead = row.sha === ctx.headSha;
+  return (
+    <div className="mt-3 flex flex-wrap gap-1" role="toolbar" aria-label={t("commit.quickActions")}>
+      <QuickAction label={t("menu.branchHere")} onClick={() => void ops.createBranch(row.sha)}>
+        <GitBranchPlus size={14} />
+      </QuickAction>
+      {!isHead && (
+        <QuickAction
+          label={t("menu.checkoutCommit")}
+          onClick={() => void ops.checkout(row.sha, "detached")}
+        >
+          <Check size={14} />
+        </QuickAction>
+      )}
+      <QuickAction label={t("menu.tagHere")} onClick={() => void ops.createTag(row.sha)}>
+        <Tag size={14} />
+      </QuickAction>
+      {!isHead && ctx.currentBranch && (
+        <QuickAction
+          label={t("menu.resetHere", { branch: ctx.currentBranch })}
+          onClick={() => void ops.resetTo(row.sha)}
+        >
+          <RotateCcw size={14} />
+        </QuickAction>
+      )}
+      {!isHead && ctx.headSha && (
+        <QuickAction label={t("menu.compareWithHead")} onClick={() => ctx.compareWithHead(row.sha)}>
+          <GitCompare size={14} />
+        </QuickAction>
+      )}
+      {ctx.remoteWebUrl && (
+        <QuickAction
+          label={t("menu.copyLink")}
+          onClick={() => ctx.remoteWebUrl && ops.copy(commitUrl(ctx.remoteWebUrl, row.sha))}
+        >
+          <Link2 size={14} />
+        </QuickAction>
+      )}
+      <QuickAction
+        label={t("menu.savePatch")}
+        onClick={() => void ops.savePatch(row.sha, row.summary)}
+      >
+        <FileDown size={14} />
+      </QuickAction>
+    </div>
   );
 }

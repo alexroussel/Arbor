@@ -44,8 +44,10 @@ import { CommitInfoPanel, RangePanel, WipPanel } from "./CommitPanel";
 import { useRemotes, useSubmodules, useWorkingStatus, useWorktrees } from "./useRepoData";
 import { useErrorMessage, useOpenRepository } from "../welcome/useRepoActions";
 import { useRepoOps } from "./useRepoOps";
+import { webUrl } from "../../lib/remoteUrl";
 import {
   CommitMenu,
+  CommitQuickActions,
   RefMenu,
   RemoteMenu,
   SubmoduleMenu,
@@ -194,6 +196,15 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     setLayout: (patch) => useUi.getState().setGraphLayout(repo.path, patch),
     openRepo: (path) => openRepository.mutate(path),
     headSha: status.data?.head ?? null,
+    remoteWebUrl: (() => {
+      const list = remotes.data ?? [];
+      const upstreamRemote = status.data?.upstream?.split("/")[0];
+      const remote =
+        list.find((r) => r.name === upstreamRemote) ??
+        list.find((r) => r.name === "origin") ??
+        list[0];
+      return remote ? webUrl(remote.fetchUrl) : null;
+    })(),
     remoteBranches: (meta.data?.refs ?? [])
       .filter((r) => r.kind === "remote" && !r.short.endsWith("/HEAD"))
       .map((r) => r.short),
@@ -595,6 +606,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     onClose={() => setSelection(null)}
                     onOpenFile={setOpenDiff}
                     openPath={openKey}
+                    actions={<CommitQuickActions row={singleRow} ctx={menuCtx} />}
                   />
                 ) : (
                   <div className="space-y-2 p-3">

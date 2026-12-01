@@ -504,6 +504,18 @@ async resetBranch(path: string, target: string, mode: ResetMode) : Promise<Resul
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Saves commit `sha` as a patch file where the user picks; returns the file, or `None` when
+ * the dialog was cancelled.
+ */
+async savePatch(path: string, sha: string, title: string, fileName: string) : Promise<Result<string | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_patch", { path, sha, title, fileName }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async stashPush(path: string, message: string | null, includeUntracked: boolean) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("stash_push", { path, message, includeUntracked }) };
