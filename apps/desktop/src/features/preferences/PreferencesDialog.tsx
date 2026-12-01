@@ -277,13 +277,23 @@ function useRows(): Row[] {
         />
       ),
     },
-    ...(["editor", "terminal"] as const).map((kind) => {
-      const label = t(kind === "editor" ? "prefs.defaultEditor" : "prefs.defaultTerminal");
+    ...(["editor", "terminal", "diff"] as const).map((kind) => {
+      const label = t(
+        kind === "editor"
+          ? "prefs.defaultEditor"
+          : kind === "terminal"
+            ? "prefs.defaultTerminal"
+            : "prefs.defaultDiffTool",
+      );
       const found = (tools.data ?? []).filter((x) => x.kind === kind);
       const current = pickTool(
         tools.data,
         kind,
-        kind === "editor" ? ui.externalEditor : ui.externalTerminal,
+        kind === "editor"
+          ? ui.externalEditor
+          : kind === "terminal"
+            ? ui.externalTerminal
+            : ui.externalDiffTool,
       );
       return {
         id: `tool-${kind}`,

@@ -330,3 +330,34 @@ fn image_sides_are_byte_exact() {
     assert_eq!(diff::image_mime("a/B.JPEG"), Some("image/jpeg"));
     assert_eq!(diff::image_mime("Makefile"), None);
 }
+
+#[test]
+fn file_versions_for_an_external_diff_tool() {
+    let f = Fixture::new();
+    let first = f.commit("a.txt", "one\n", "A");
+    let second = f.commit("a.txt", "two\n", "B");
+    f.write("a.txt", "three\n");
+    let g = git();
+
+    let v = diff::file_versions(&g, f.path(), &DiffTarget::Unstaged, "a.txt", None).unwrap();
+    assert_eq!(v.old.as_deref(), Some(&b"two\n"[..]));
+    assert_eq!(v.new.as_deref(), Some(&b"three\n"[..]));
+    assert_eq!(v.on_disk, Some(f.path().join("a.txt")));
+
+    let v = diff::file_versions(
+        &g,
+        f.path(),
+        &DiffTarget::Compare {
+            from: first,
+            to: second,
+        },
+        "a.txt",
+        None,
+    )
+    .unwrap();
+    assert_eq!(v.old.as_deref(), Some(&b"one\n"[..]));
+    assert_eq!(v.new.as_deref(), Some(&b"two\n"[..]));
+    assert!(v.on_disk.is_none());
+
+    assert!(diff::file_versions(&g, f.path(), &DiffTarget::Staged, "../x", None).is_err());
+}

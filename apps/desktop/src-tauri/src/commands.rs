@@ -916,7 +916,7 @@ pub async fn fetch_remote(
     .await
 }
 
-/// Editors and terminals installed on this machine.
+/// Editors, terminals and diff tools installed on this machine.
 #[tauri::command]
 #[specta::specta]
 pub async fn external_tools() -> IpcResult<Vec<arbor_core::tools::ExternalTool>> {
@@ -934,6 +934,38 @@ pub async fn open_in_tool(path: String, tool: String, file: Option<String>) -> I
             .find(|t| t.id == tool)
             .ok_or_else(|| arbor_core::Error::InvalidInput(format!("tool not found: {tool}")))?;
         arbor_core::tools::launch(&found, &PathBuf::from(path), file.as_deref())
+    })
+    .await
+}
+
+/// Opens both versions of a file in an installed diff tool, chosen by id. Committed versions
+/// are written to temporary files; an unstaged file is opened in place, so it can be edited.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_diff_in_tool(
+    state: State<'_, AppState>,
+    path: String,
+    target: DiffTarget,
+    file: String,
+    old_path: Option<String>,
+    tool: String,
+) -> IpcResult<()> {
+    let git = state.git.clone();
+    blocking(move || {
+        let found = arbor_core::tools::detect()
+            .into_iter()
+            .find(|t| t.id == tool && t.kind == arbor_core::tools::ToolKind::Diff)
+            .ok_or_else(|| arbor_core::Error::InvalidInput(format!("tool not found: {tool}")))?;
+        let repo = PathBuf::from(path);
+        let versions = diff::file_versions(&git, &repo, &target, &file, old_path.as_deref())?;
+        let (old, new) = arbor_core::tools::write_diff_files(
+            &std::env::temp_dir().join("arbor-diff"),
+            &file,
+            versions.old.as_deref(),
+            versions.new.as_deref(),
+            versions.on_disk,
+        )?;
+        arbor_core::tools::launch_diff(&found, &repo, &old, &new)
     })
     .await
 }

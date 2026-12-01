@@ -347,7 +347,7 @@ async lastFetch(path: string) : Promise<Result<number | null, IpcError>> {
 }
 },
 /**
- * Editors and terminals installed on this machine.
+ * Editors, terminals and diff tools installed on this machine.
  */
 async externalTools() : Promise<Result<ExternalTool[], IpcError>> {
     try {
@@ -364,6 +364,18 @@ async externalTools() : Promise<Result<ExternalTool[], IpcError>> {
 async openInTool(path: string, tool: string, file: string | null) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("open_in_tool", { path, tool, file }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens both versions of a file in an installed diff tool, chosen by id. Committed versions
+ * are written to temporary files; an unstaged file is opened in place, so it can be edited.
+ */
+async openDiffInTool(path: string, target: DiffTarget, file: string, oldPath: string | null, tool: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_diff_in_tool", { path, target, file, oldPath, tool }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -975,7 +987,11 @@ export type SubmoduleState =
  * Merge conflict on the submodule entry.
  */
 "conflict"
-export type ToolKind = "editor" | "terminal"
+export type ToolKind = "editor" | "terminal" | 
+/**
+ * Compares two files side by side.
+ */
+"diff"
 export type WorkingStatus = { 
 /**
  * `None` on an unborn branch.

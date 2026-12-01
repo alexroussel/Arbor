@@ -550,7 +550,8 @@
     "resetAll": "Restore all default shortcuts",
     "defaultEditor": "Editor",
     "defaultTerminal": "Terminal",
-    "noneDetected": "None detected"
+    "noneDetected": "None detected",
+    "defaultDiffTool": "Diff tool"
   },
   "remotes": {
     "fetch": "Fetch {{name}}",
@@ -577,7 +578,9 @@
     "noEditor": "No editor detected",
     "copyPath": "Copy relative path",
     "copyFullPath": "Copy full path",
-    "failed": "Could not start {{name}}: {{detail}}"
+    "failed": "Could not start {{name}}: {{detail}}",
+    "openDiffIn": "Open diff in {{name}}",
+    "noDiffTool": "No diff tool detected"
   },
   "repos": {
     "title": "Repositories",

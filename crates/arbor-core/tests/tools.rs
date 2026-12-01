@@ -24,14 +24,14 @@ fn detects_tools_on_path_and_mac_apps() {
     std::fs::create_dir_all(apps.path().join("iTerm.app")).unwrap();
 
     let path = OsString::from(bin.path());
-    let found = tools::detect_in(&path, Some(apps.path()));
+    let found = tools::detect_in(&path, Some(apps.path()), &[]);
     let ids: Vec<&str> = found.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(ids, ["vscode", "iterm", "konsole"]);
+    assert_eq!(ids, ["vscode", "iterm", "konsole", "vscode-diff"]);
     assert_eq!(found[0].program, code);
     assert_eq!(found[0].kind, ToolKind::Editor);
     assert_eq!(found[1].kind, ToolKind::Terminal);
 
-    assert!(tools::detect_in(&OsString::new(), None).is_empty());
+    assert!(tools::detect_in(&OsString::new(), None, &[]).is_empty());
 }
 
 fn tool(id: &str, kind: ToolKind, program: &str) -> ExternalTool {
@@ -115,4 +115,90 @@ fn rejects_paths_outside_the_repository_and_unknown_tools() {
         );
     }
     assert!(tools::launch_command(&tool("evil", ToolKind::Editor, "/bin/sh"), repo, None).is_err());
+}
+
+#[test]
+fn detects_diff_tools_in_program_folders() {
+    let programs = tempfile::tempdir().unwrap();
+    let winmerge = programs.path().join("WinMerge").join("WinMergeU.exe");
+    std::fs::create_dir_all(winmerge.parent().unwrap()).unwrap();
+    std::fs::write(&winmerge, "").unwrap();
+
+    let found = tools::detect_in(&OsString::new(), None, &[programs.path().to_path_buf()]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].id, "winmerge");
+    assert_eq!(found[0].kind, ToolKind::Diff);
+    assert_eq!(found[0].program, winmerge);
+}
+
+#[test]
+fn builds_diff_commands() {
+    let repo = Path::new("/work/repo");
+    let (old, new) = (Path::new("/tmp/old/a.ts"), Path::new("/work/repo/a.ts"));
+    let paths = [
+        old.to_string_lossy().into_owned(),
+        new.to_string_lossy().into_owned(),
+    ];
+
+    let meld =
+        tools::diff_command(&tool("meld", ToolKind::Diff, "/bin/meld"), repo, old, new).unwrap();
+    assert_eq!(meld.get_program(), "/bin/meld");
+    assert_eq!(args(&meld), paths);
+    assert_eq!(meld.get_current_dir(), Some(repo));
+
+    let code = tools::diff_command(
+        &tool("vscode-diff", ToolKind::Diff, "/bin/code"),
+        repo,
+        old,
+        new,
+    )
+    .unwrap();
+    assert_eq!(args(&code), ["--diff", &paths[0], &paths[1]]);
+
+    let mac = tools::diff_command(
+        &tool("meld", ToolKind::Diff, "/Applications/Meld.app"),
+        repo,
+        old,
+        new,
+    )
+    .unwrap();
+    assert_eq!(mac.get_program(), "open");
+    assert_eq!(
+        &args(&mac)[..4],
+        ["-n", "-a", "/Applications/Meld.app", "--args"]
+    );
+
+    // Editors are not diff tools, and diff tools do not open a repository.
+    let editor = tool("vscode", ToolKind::Editor, "/bin/code");
+    assert!(tools::diff_command(&editor, repo, old, new).is_err());
+    let diff = tool("meld", ToolKind::Diff, "/bin/meld");
+    assert!(tools::launch_command(&diff, repo, None).is_err());
+}
+
+#[test]
+fn writes_both_versions_for_a_diff_tool() {
+    let root = tempfile::tempdir().unwrap();
+    let (old, new) =
+        tools::write_diff_files(root.path(), "src/app.ts", Some(b"a\n"), Some(b"b\n"), None)
+            .unwrap();
+    assert_eq!(old.file_name().unwrap(), "app.ts");
+    assert_eq!(std::fs::read(&old).unwrap(), b"a\n");
+    assert_eq!(std::fs::read(&new).unwrap(), b"b\n");
+    assert_ne!(old.parent(), new.parent());
+
+    // An added file has an empty old side; the working tree file is used in place.
+    let on_disk = root.path().join("worktree.txt");
+    std::fs::write(&on_disk, "edit me").unwrap();
+    let (old, new) = tools::write_diff_files(
+        root.path(),
+        "worktree.txt",
+        None,
+        None,
+        Some(on_disk.clone()),
+    )
+    .unwrap();
+    assert_eq!(std::fs::read(&old).unwrap(), b"");
+    assert_eq!(new, on_disk);
+
+    assert!(tools::write_diff_files(root.path(), "dir/", None, None, None).is_err());
 }

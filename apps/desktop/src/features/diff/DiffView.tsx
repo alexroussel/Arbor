@@ -12,6 +12,7 @@ import {
   Save,
   Trash2,
   WrapText,
+  GitCompare,
   X,
 } from "lucide-react";
 import { Button } from "@arbor/ui";
@@ -22,6 +23,7 @@ import { toast } from "../../components/Toaster";
 import { formatKeys } from "../../lib/keys";
 import { formatBytes, isImagePath } from "../../lib/files";
 import { ImageDiff } from "./ImageDiff";
+import { openDiffInTool, useDefaultTool } from "../tools/useExternalTools";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useRepoMutation } from "../repo/useRepoData";
 import { StatusBadge } from "../repo/FileList";
@@ -80,6 +82,7 @@ export default function DiffView({
   const mode = useUi((s) => s.diffMode);
   const wrap = useUi((s) => s.diffWrap);
   const minimap = useUi((s) => s.diffMinimap);
+  const diffTool = useDefaultTool("diff");
   const ignoreWhitespace = useUi((s) => s.diffIgnoreWhitespace);
   const setDiffPref = useUi((s) => s.setDiffPref);
 
@@ -413,6 +416,15 @@ export default function DiffView({
               <MapIcon size={15} />
             </Toggle>
           </>
+        )}
+        {diffTool && file.status !== "conflicted" && (
+          <Toggle
+            label={t("tools.openDiffIn", { name: diffTool.name })}
+            active={false}
+            onClick={() => void openDiffInTool(repoPath, diffTool, file)}
+          >
+            <GitCompare size={15} />
+          </Toggle>
         )}
         <Toggle label={t("diff.close")} active={false} onClick={onClose}>
           <X size={15} />

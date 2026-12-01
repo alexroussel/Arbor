@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { PullMode, RepoInfo } from "../ipc";
+import type { PullMode, RepoInfo, ToolKind } from "../ipc";
 
 export const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3] as const;
 export type Theme = "dark" | "light" | "high-contrast";
@@ -121,7 +121,8 @@ interface UiState extends DiffPrefs {
   /** Chosen external editor / terminal ids; null picks the first one detected. */
   externalEditor: string | null;
   externalTerminal: string | null;
-  setExternalTool: (kind: "editor" | "terminal", id: string | null) => void;
+  externalDiffTool: string | null;
+  setExternalTool: (kind: ToolKind, id: string | null) => void;
   language: LanguagePref;
   setLanguage: (l: LanguagePref) => void;
   /** Open preferences section, or null when the screen is closed. */
@@ -236,8 +237,15 @@ export const useUi = create<UiState>()(
         set((s) => ({ collapsedRefs: { ...s.collapsedRefs, [repo]: keys } })),
       externalEditor: null,
       externalTerminal: null,
+      externalDiffTool: null,
       setExternalTool: (kind, id) =>
-        set(kind === "editor" ? { externalEditor: id } : { externalTerminal: id }),
+        set(
+          kind === "editor"
+            ? { externalEditor: id }
+            : kind === "terminal"
+              ? { externalTerminal: id }
+              : { externalDiffTool: id },
+        ),
       language: "system",
       setLanguage: (language) => set({ language }),
       prefs: null,
@@ -369,6 +377,7 @@ export const useUi = create<UiState>()(
         graphColumns: s.graphColumns,
         repoManager: s.repoManager,
         externalTerminal: s.externalTerminal,
+        externalDiffTool: s.externalDiffTool,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,
         diffMinimap: s.diffMinimap,

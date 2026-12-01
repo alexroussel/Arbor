@@ -550,7 +550,8 @@
     "resetAll": "Rétablir tous les raccourcis par défaut",
     "defaultEditor": "Éditeur",
     "defaultTerminal": "Terminal",
-    "noneDetected": "Aucun détecté"
+    "noneDetected": "Aucun détecté",
+    "defaultDiffTool": "Outil de diff"
   },
   "remotes": {
     "fetch": "Fetch {{name}}",
@@ -577,7 +578,9 @@
     "noEditor": "Aucun éditeur détecté",
     "copyPath": "Copier le chemin relatif",
     "copyFullPath": "Copier le chemin complet",
-    "failed": "Impossible de lancer {{name}} : {{detail}}"
+    "failed": "Impossible de lancer {{name}} : {{detail}}",
+    "openDiffIn": "Ouvrir le diff dans {{name}}",
+    "noDiffTool": "Aucun outil de diff détecté"
   },
   "repos": {
     "title": "Dépôts",

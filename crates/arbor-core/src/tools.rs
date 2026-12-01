@@ -1,5 +1,6 @@
-//! External tools: code editors and terminals found on this machine, and launching them on
-//! a repository (or a file in it). Programs are run directly, never through a shell.
+//! External tools: code editors, terminals and diff tools found on this machine, and launching
+//! them on a repository, a file in it, or two versions of a file. Programs are run directly,
+//! never through a shell.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,8 @@ use crate::{Error, Result};
 pub enum ToolKind {
     Editor,
     Terminal,
+    /// Compares two files side by side.
+    Diff,
 }
 
 /// A tool found on this machine.
@@ -44,6 +47,10 @@ enum Launch {
     WorkdirFlag,
     /// macOS app bundle: `open -a <bundle> <repo> [<file>]`.
     MacApp,
+    /// Diff tool: `program <old> <new>`.
+    DiffArgs,
+    /// Editor used as a diff tool: `program --diff <old> <new>`.
+    DiffFlag,
 }
 
 struct Known {
@@ -55,6 +62,9 @@ struct Known {
     bins: &'static [&'static str],
     /// macOS app bundle names in /Applications.
     mac_apps: &'static [&'static str],
+    /// Executables relative to the Windows program folders (Program Files…), for tools
+    /// whose installer does not add them to `PATH`.
+    win_paths: &'static [&'static str],
 }
 
 const KNOWN: &[Known] = &[
@@ -65,6 +75,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::Editor,
         bins: &["code"],
         mac_apps: &["Visual Studio Code.app"],
+        win_paths: &[],
     },
     Known {
         id: "cursor",
@@ -73,6 +84,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::Editor,
         bins: &["cursor"],
         mac_apps: &["Cursor.app"],
+        win_paths: &[],
     },
     Known {
         id: "zed",
@@ -81,6 +93,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::Editor,
         bins: &["zed", "zeditor"],
         mac_apps: &["Zed.app"],
+        win_paths: &[],
     },
     Known {
         id: "sublime",
@@ -89,6 +102,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::Editor,
         bins: &["subl"],
         mac_apps: &["Sublime Text.app"],
+        win_paths: &[],
     },
     Known {
         id: "idea",
@@ -97,6 +111,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::Editor,
         bins: &["idea", "idea64"],
         mac_apps: &["IntelliJ IDEA.app", "IntelliJ IDEA CE.app"],
+        win_paths: &[],
     },
     Known {
         id: "webstorm",
@@ -105,6 +120,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::Editor,
         bins: &["webstorm", "webstorm64"],
         mac_apps: &["WebStorm.app"],
+        win_paths: &[],
     },
     Known {
         id: "notepadpp",
@@ -113,6 +129,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::Editor,
         bins: &["notepad++"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "windows-terminal",
@@ -121,6 +138,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::WindowsTerminal,
         bins: &["wt"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "pwsh",
@@ -129,6 +147,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::ShellInDir,
         bins: &["pwsh", "powershell"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "macos-terminal",
@@ -137,6 +156,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::MacApp,
         bins: &[],
         mac_apps: &["Utilities/Terminal.app"],
+        win_paths: &[],
     },
     Known {
         id: "iterm",
@@ -145,6 +165,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::MacApp,
         bins: &[],
         mac_apps: &["iTerm.app"],
+        win_paths: &[],
     },
     Known {
         id: "gnome-terminal",
@@ -153,6 +174,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::WorkingDirectoryFlag,
         bins: &["gnome-terminal"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "konsole",
@@ -161,6 +183,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::WorkdirFlag,
         bins: &["konsole"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "xfce4-terminal",
@@ -169,6 +192,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::WorkingDirectoryFlag,
         bins: &["xfce4-terminal"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "alacritty",
@@ -177,6 +201,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::ShellInDir,
         bins: &["alacritty"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "kitty",
@@ -185,6 +210,7 @@ const KNOWN: &[Known] = &[
         launch: Launch::ShellInDir,
         bins: &["kitty"],
         mac_apps: &[],
+        win_paths: &[],
     },
     Known {
         id: "wezterm",
@@ -193,6 +219,79 @@ const KNOWN: &[Known] = &[
         launch: Launch::ShellInDir,
         bins: &["wezterm"],
         mac_apps: &[],
+        win_paths: &[],
+    },
+    Known {
+        id: "vscode-diff",
+        name: "Visual Studio Code",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffFlag,
+        bins: &["code"],
+        mac_apps: &[],
+        win_paths: &[],
+    },
+    Known {
+        id: "cursor-diff",
+        name: "Cursor",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffFlag,
+        bins: &["cursor"],
+        mac_apps: &[],
+        win_paths: &[],
+    },
+    Known {
+        id: "meld",
+        name: "Meld",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffArgs,
+        bins: &["meld"],
+        mac_apps: &["Meld.app"],
+        win_paths: &["Meld/Meld.exe"],
+    },
+    Known {
+        id: "beyond-compare",
+        name: "Beyond Compare",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffArgs,
+        bins: &["bcompare", "bcomp"],
+        mac_apps: &["Beyond Compare.app"],
+        win_paths: &["Beyond Compare 5/BComp.exe", "Beyond Compare 4/BComp.exe"],
+    },
+    Known {
+        id: "winmerge",
+        name: "WinMerge",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffArgs,
+        bins: &["WinMergeU"],
+        mac_apps: &[],
+        win_paths: &["WinMerge/WinMergeU.exe"],
+    },
+    Known {
+        id: "kdiff3",
+        name: "KDiff3",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffArgs,
+        bins: &["kdiff3"],
+        mac_apps: &["kdiff3.app"],
+        win_paths: &["KDiff3/kdiff3.exe", "KDiff3/bin/kdiff3.exe"],
+    },
+    Known {
+        id: "p4merge",
+        name: "P4Merge",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffArgs,
+        bins: &["p4merge"],
+        mac_apps: &["p4merge.app"],
+        win_paths: &["Perforce/p4merge.exe"],
+    },
+    Known {
+        id: "kaleidoscope",
+        name: "Kaleidoscope",
+        kind: ToolKind::Diff,
+        launch: Launch::DiffArgs,
+        bins: &["ksdiff"],
+        mac_apps: &[],
+        win_paths: &[],
     },
 ];
 
@@ -222,8 +321,13 @@ fn path_exts() -> Vec<String> {
         .collect()
 }
 
-/// Tools found with `path_var` as `PATH` and `applications` as the macOS apps folder.
-pub fn detect_in(path_var: &OsString, applications: Option<&Path>) -> Vec<ExternalTool> {
+/// Tools found with `path_var` as `PATH`, `applications` as the macOS apps folder and
+/// `program_dirs` as the Windows program folders.
+pub fn detect_in(
+    path_var: &OsString,
+    applications: Option<&Path>,
+    program_dirs: &[PathBuf],
+) -> Vec<ExternalTool> {
     let exts = path_exts();
     KNOWN
         .iter()
@@ -232,6 +336,14 @@ pub fn detect_in(path_var: &OsString, applications: Option<&Path>) -> Vec<Extern
                 .bins
                 .iter()
                 .find_map(|b| find_on_path(b, path_var, &exts))
+                .or_else(|| {
+                    k.win_paths.iter().find_map(|rel| {
+                        program_dirs
+                            .iter()
+                            .map(|d| d.join(rel))
+                            .find(|p| p.is_file())
+                    })
+                })
                 .or_else(|| {
                     let apps = applications?;
                     k.mac_apps.iter().map(|a| apps.join(a)).find(|p| p.is_dir())
@@ -246,19 +358,39 @@ pub fn detect_in(path_var: &OsString, applications: Option<&Path>) -> Vec<Extern
         .collect()
 }
 
-/// Editors and terminals installed on this machine, in a stable order.
+/// Editors, terminals and diff tools installed on this machine, in a stable order.
 pub fn detect() -> Vec<ExternalTool> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let apps = cfg!(target_os = "macos").then(|| Path::new("/Applications"));
-    detect_in(&path, apps)
+    let mut program_dirs: Vec<PathBuf> = Vec::new();
+    if cfg!(windows) {
+        for var in ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"] {
+            if let Some(dir) = std::env::var_os(var).map(PathBuf::from) {
+                if !program_dirs.contains(&dir) {
+                    program_dirs.push(dir);
+                }
+            }
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            program_dirs.push(PathBuf::from(local).join("Programs"));
+        }
+    }
+    detect_in(&path, apps, &program_dirs)
+}
+
+fn known(tool: &ExternalTool) -> Result<&'static Known> {
+    KNOWN
+        .iter()
+        .find(|k| k.id == tool.id)
+        .ok_or_else(|| Error::InvalidInput(format!("unknown tool: {}", tool.id)))
 }
 
 /// The command that opens `tool` on `repo` (and `file`, a path relative to it, for editors).
 pub fn launch_command(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> Result<Command> {
-    let known = KNOWN
-        .iter()
-        .find(|k| k.id == tool.id)
-        .ok_or_else(|| Error::InvalidInput(format!("unknown tool: {}", tool.id)))?;
+    let known = known(tool)?;
+    if known.kind == ToolKind::Diff {
+        return Err(Error::InvalidInput(format!("not an editor: {}", tool.id)));
+    }
     let file_path = match file {
         Some(f) => {
             let rel = Path::new(f);
@@ -309,6 +441,9 @@ pub fn launch_command(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> R
             c.arg("--workdir").arg(repo);
             c
         }
+        Launch::DiffArgs | Launch::DiffFlag => {
+            return Err(Error::InvalidInput(format!("not an editor: {}", tool.id)))
+        }
         Launch::ShellInDir => {
             let mut c = Command::new(&tool.program);
             if tool.id == "pwsh" {
@@ -321,9 +456,37 @@ pub fn launch_command(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> R
     Ok(cmd)
 }
 
+/// The command that compares `old` with `new` in the diff tool `tool`.
+pub fn diff_command(tool: &ExternalTool, repo: &Path, old: &Path, new: &Path) -> Result<Command> {
+    let known = known(tool)?;
+    let flag = match known.launch {
+        Launch::DiffArgs => None,
+        Launch::DiffFlag => Some("--diff"),
+        _ => return Err(Error::InvalidInput(format!("not a diff tool: {}", tool.id))),
+    };
+    let mut cmd = if tool.program.extension().is_some_and(|e| e == "app") {
+        // A new instance, so the arguments reach the app even when it is already running.
+        let mut c = Command::new("open");
+        c.arg("-n").arg("-a").arg(&tool.program).arg("--args");
+        c
+    } else {
+        Command::new(&tool.program)
+    };
+    cmd.args(flag).arg(old).arg(new).current_dir(repo);
+    Ok(cmd)
+}
+
 /// Starts `tool` on `repo` without waiting for it.
 pub fn launch(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> Result<()> {
-    let mut cmd = launch_command(tool, repo, file)?;
+    spawn(tool, launch_command(tool, repo, file)?)
+}
+
+/// Opens `old` and `new` in the diff tool `tool` without waiting for it.
+pub fn launch_diff(tool: &ExternalTool, repo: &Path, old: &Path, new: &Path) -> Result<()> {
+    spawn(tool, diff_command(tool, repo, old, new)?)
+}
+
+fn spawn(tool: &ExternalTool, mut cmd: Command) -> Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -348,4 +511,64 @@ pub fn launch(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> Result<()
         .stderr(std::process::Stdio::null());
     cmd.spawn()?;
     Ok(())
+}
+
+/// Temporary copies older than this are deleted the next time a diff is opened.
+const DIFF_FILES_TTL: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+
+/// Writes both versions of `path` under a fresh folder of `root` for an external diff tool,
+/// and returns `(old, new)`. A missing side is an empty file. When `new_on_disk` is given
+/// (the working tree file) and exists, it is used as is, so edits made in the tool are kept.
+pub fn write_diff_files(
+    root: &Path,
+    path: &str,
+    old: Option<&[u8]>,
+    new: Option<&[u8]>,
+    new_on_disk: Option<PathBuf>,
+) -> Result<(PathBuf, PathBuf)> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|n| !n.is_empty() && *n != "." && *n != "..")
+        .ok_or_else(|| Error::InvalidInput(format!("invalid path: {path}")))?;
+    std::fs::create_dir_all(root)?;
+    // Best effort: copies old enough that no tool is still showing them.
+    if let Ok(entries) = std::fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let stale = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age > DIFF_FILES_TTL);
+            if stale {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let dir = root.join(format!(
+        "{stamp}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let write = |side: &str, content: Option<&[u8]>| -> Result<PathBuf> {
+        let folder = dir.join(side);
+        std::fs::create_dir_all(&folder)?;
+        let file = folder.join(name);
+        std::fs::write(&file, content.unwrap_or_default())?;
+        Ok(file)
+    };
+    let old_file = write("old", old)?;
+    let new_file = match new_on_disk.filter(|p| p.is_file()) {
+        Some(p) => p,
+        None => write("new", new)?,
+    };
+    Ok((old_file, new_file))
 }

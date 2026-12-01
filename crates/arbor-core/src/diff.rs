@@ -85,7 +85,11 @@ pub enum PartialOp {
 }
 
 fn validate_path(path: &str) -> Result<()> {
-    if path.is_empty() || path.starts_with('-') {
+    // Repository paths are relative and never step out of the working tree.
+    let escapes = Path::new(path).is_absolute()
+        || path.starts_with(['/', '\\'])
+        || path.split(['/', '\\']).any(|c| c == "..");
+    if path.is_empty() || path.starts_with('-') || escapes {
         return Err(Error::InvalidInput(format!("invalid path: {path}")));
     }
     Ok(())
@@ -207,6 +211,28 @@ fn sides(
             (old, new, vec!["diff".into(), from.clone(), to.clone()])
         }
     })
+}
+
+/// Both versions of a file, for an external diff tool.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileVersions {
+    /// `None` for a missing side.
+    pub old: Option<Vec<u8>>,
+    pub new: Option<Vec<u8>>,
+    /// For unstaged changes, the working tree file itself, which the tool may edit in place.
+    pub on_disk: Option<std::path::PathBuf>,
+}
+
+pub fn file_versions(
+    git: &Git,
+    repo: &Path,
+    target: &DiffTarget,
+    path: &str,
+    old_path: Option<&str>,
+) -> Result<FileVersions> {
+    let (old, new, _) = sides(git, repo, target, path, old_path)?;
+    let on_disk = matches!(target, DiffTarget::Unstaged).then(|| repo.join(path));
+    Ok(FileVersions { old, new, on_disk })
 }
 
 /// Largest image sent to the image viewer, per side.

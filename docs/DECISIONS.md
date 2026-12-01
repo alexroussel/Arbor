@@ -150,3 +150,17 @@ Short ADRs. Format: context → decision → consequences.
 - **Consequences**: a scan of a home folder stays fast and never loops; submodules and nested
   repositories are not listed (they open from their parent). Bare repositories must be opened
   directly.
+
+## ADR-016 — External diff tools
+
+- **Context**: a changed file can be opened in an external diff tool. Arbor must decide which
+  tools it knows, how it hands them two versions, and what happens to edits made there.
+- **Decision**: Arbor detects a fixed list of diff tools (VS Code and Cursor with `--diff`,
+  Meld, Beyond Compare, WinMerge, KDiff3, P4Merge, Kaleidoscope) on `PATH`, in the Windows
+  program folders and in `/Applications`, like editors and terminals; Preferences picks one.
+  It does not read git's `diff.tool` setting. Committed and staged versions are written to
+  `<temp>/arbor-diff/<unique>/{old,new}/<file name>`; for unstaged changes the new side is the
+  working tree file itself. Copies older than a day are deleted when the next diff opens.
+- **Consequences**: edits saved in the tool on an unstaged file land in the working tree and
+  show in Arbor; edits to a temporary copy are discarded. Tools installed elsewhere are not
+  found until a setting for a custom command exists.

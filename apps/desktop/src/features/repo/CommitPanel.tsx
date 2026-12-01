@@ -156,7 +156,13 @@ export function WipPanel({
   });
 
   const row = (f: FileChange, list: "staged" | "unstaged") => (
-    <FileMenu key={`${list}:${f.path}`} repo={path} path={f.path} exists={f.status !== "deleted"}>
+    <FileMenu
+      key={`${list}:${f.path}`}
+      repo={path}
+      path={f.path}
+      exists={f.status !== "deleted"}
+      diff={{ oldPath: f.oldPath, target: { kind: list } }}
+    >
       <FileRow
         path={f.path}
         oldPath={f.oldPath}
@@ -462,7 +468,13 @@ export function CommitInfoPanel({
           {isLoading &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
           {data?.files.map((f) => (
-            <FileMenu key={f.path} repo={path} path={f.path} exists={f.status !== "deleted"}>
+            <FileMenu
+              key={f.path}
+              repo={path}
+              path={f.path}
+              exists={f.status !== "deleted"}
+              diff={{ oldPath: f.oldPath, target: { kind: "commit", sha: row.sha } }}
+            >
               <FileRow
                 path={f.path}
                 oldPath={f.oldPath}

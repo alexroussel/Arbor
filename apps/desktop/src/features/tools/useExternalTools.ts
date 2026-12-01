@@ -1,14 +1,21 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import i18n from "../../i18n";
-import { getBackend, IpcFailure, unwrap, type ExternalTool, type ToolKind } from "../../ipc";
+import {
+  getBackend,
+  IpcFailure,
+  unwrap,
+  type DiffTarget,
+  type ExternalTool,
+  type ToolKind,
+} from "../../ipc";
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
 import { registerPaletteSource } from "../../lib/commands";
 
 export const externalToolsKey = ["external-tools"] as const;
 
-/** Editors and terminals installed on this machine (detected once per session). */
+/** Editors, terminals and diff tools installed on this machine (detected once per session). */
 export function useExternalTools() {
   return useQuery({
     queryKey: externalToolsKey,
@@ -29,7 +36,13 @@ export function pickTool(
 
 export function useDefaultTool(kind: ToolKind): ExternalTool | null {
   const tools = useExternalTools();
-  const chosen = useUi((s) => (kind === "editor" ? s.externalEditor : s.externalTerminal));
+  const chosen = useUi((s) =>
+    kind === "editor"
+      ? s.externalEditor
+      : kind === "terminal"
+        ? s.externalTerminal
+        : s.externalDiffTool,
+  );
   return pickTool(tools.data, kind, chosen);
 }
 
@@ -37,6 +50,24 @@ export function useDefaultTool(kind: ToolKind): ExternalTool | null {
 export async function openInTool(repo: string, tool: ExternalTool, file?: string) {
   try {
     unwrap(await (await getBackend()).commands.openInTool(repo, tool.id, file ?? null));
+  } catch (e) {
+    const detail = e instanceof IpcFailure ? e.message : String(e);
+    toast.error(i18n.t("tools.failed", { name: tool.name, detail }));
+  }
+}
+
+/** Opens both versions of `file` in the diff tool `tool`; failures become a toast. */
+export async function openDiffInTool(
+  repo: string,
+  tool: ExternalTool,
+  file: { path: string; oldPath: string | null; target: DiffTarget },
+) {
+  try {
+    unwrap(
+      await (
+        await getBackend()
+      ).commands.openDiffInTool(repo, file.target, file.path, file.oldPath, tool.id),
+    );
   } catch (e) {
     const detail = e instanceof IpcFailure ? e.message : String(e);
     toast.error(i18n.t("tools.failed", { name: tool.name, detail }));
@@ -53,15 +84,18 @@ export function useOpenInPalette(repo: string) {
   useEffect(
     () =>
       registerPaletteSource("openIn", () =>
-        (latest.current.tools ?? []).map((tool) => ({
-          id: `open-in:${tool.id}`,
-          title: i18n.t(tool.kind === "editor" ? "tools.openIn" : "tools.openTerminalIn", {
-            name: tool.name,
-          }),
-          subtitle: latest.current.repo,
-          group: "openIn",
-          run: () => void openInTool(latest.current.repo, tool),
-        })),
+        // Diff tools compare files, they do not open a repository.
+        (latest.current.tools ?? [])
+          .filter((tool) => tool.kind !== "diff")
+          .map((tool) => ({
+            id: `open-in:${tool.id}`,
+            title: i18n.t(tool.kind === "editor" ? "tools.openIn" : "tools.openTerminalIn", {
+              name: tool.name,
+            }),
+            subtitle: latest.current.repo,
+            group: "openIn",
+            run: () => void openInTool(latest.current.repo, tool),
+          })),
       ),
     [],
   );

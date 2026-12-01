@@ -1,29 +1,37 @@
 import type { ReactNode } from "react";
 import * as Menu from "@radix-ui/react-context-menu";
 import { useTranslation } from "react-i18next";
-import { Code, Copy, FolderOpen } from "lucide-react";
-import { openInTool, useDefaultTool } from "../tools/useExternalTools";
+import { Code, Copy, FolderOpen, GitCompare } from "lucide-react";
+import type { DiffTarget } from "../../ipc";
+import { openDiffInTool, openInTool, useDefaultTool } from "../tools/useExternalTools";
 import { revealInFileManager } from "../../lib/openUrl";
 import { toast } from "../../components/Toaster";
 
 const itemClass =
   "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 text-fg-0 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
 
-/** Context menu of a changed file: open in the editor, show in the file manager, copy. */
+/**
+ * Context menu of a changed file: open in the editor or the diff tool, show in the file
+ * manager, copy.
+ */
 export function FileMenu({
   repo,
   path,
   exists = true,
+  diff,
   children,
 }: {
   repo: string;
   path: string;
   /** False for a deleted file: nothing to open or show. */
   exists?: boolean;
+  /** The change this row shows, for "Open diff in <tool>". */
+  diff?: { oldPath: string | null; target: DiffTarget };
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const editor = useDefaultTool("editor");
+  const diffTool = useDefaultTool("diff");
   const sep = repo.includes("\\") ? "\\" : "/";
   const absolute = `${repo}${sep}${path.split("/").join(sep)}`;
   const copy = (text: string) =>
@@ -44,6 +52,16 @@ export function FileMenu({
             <Code size={13} />
             {editor ? t("tools.openIn", { name: editor.name }) : t("tools.noEditor")}
           </Menu.Item>
+          {diff && (
+            <Menu.Item
+              className={itemClass}
+              disabled={!diffTool}
+              onSelect={() => diffTool && void openDiffInTool(repo, diffTool, { path, ...diff })}
+            >
+              <GitCompare size={13} />
+              {diffTool ? t("tools.openDiffIn", { name: diffTool.name }) : t("tools.noDiffTool")}
+            </Menu.Item>
+          )}
           <Menu.Item
             className={itemClass}
             disabled={!exists}

@@ -101,7 +101,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       prev/next change, search, ignore whitespace
 - [x] Stage / unstage / discard per hunk and per line
 - [x] Images: side-by-side, slider, difference; binaries: metadata (SVG can switch between the image and text views)
-- [~] Edit in built-in editor (`Ctrl/Cmd + S`); open in external editor / diff tool > Note: external editor from the file context menu; external diff tools pending.
+- [x] Edit in built-in editor (`Ctrl/Cmd + S`); open in external editor / diff tool > Note: from the file context menu and the diff header; the diff tool is chosen in
+      Preferences (see ADR-016).
 
 ### 1.6 Sync and branches
 

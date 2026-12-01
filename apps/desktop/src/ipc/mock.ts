@@ -733,7 +733,12 @@ This change keeps the **task list** responsive and adds tests.
           kind: "terminal" as const,
           program: "/usr/local/bin/wt",
         },
+        { id: "meld", name: "Meld", kind: "diff" as const, program: "/usr/bin/meld" },
       ]);
+    },
+    async openDiffInTool(path, target, file, _oldPath, tool) {
+      console.info(`diff in ${tool}: ${path} ${file} (${target.kind})`);
+      return ok(null);
     },
     async openInTool(path, tool, file) {
       console.info(`open in ${tool}: ${path}${file ? ` (${file})` : ""}`);

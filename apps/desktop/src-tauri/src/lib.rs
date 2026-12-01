@@ -52,6 +52,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::last_fetch,
             commands::external_tools,
             commands::open_in_tool,
+            commands::open_diff_in_tool,
             commands::watch_repository,
             commands::unwatch_repository,
             commands::pull,
