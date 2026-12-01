@@ -159,7 +159,7 @@ Short ADRs. Format: context → decision → consequences.
   Meld, Beyond Compare, WinMerge, KDiff3, P4Merge, Kaleidoscope) on `PATH`, in the Windows
   program folders and in `/Applications`, like editors and terminals; Preferences picks one.
   It does not read git's `diff.tool` setting. Committed and staged versions are written to
-  `<temp>/arbor-diff/<unique>/{old,new}/<file name>`; for unstaged changes the new side is the
+  `<app cache>/diff/<unique>/{old,new}/<file name>` (per user, never the shared temp folder); for unstaged changes the new side is the
   working tree file itself. Copies older than a day are deleted when the next diff opens.
 - **Consequences**: edits saved in the tool on an unstaged file land in the working tree and
   show in Arbor; edits to a temporary copy are discarded. Tools installed elsewhere are not

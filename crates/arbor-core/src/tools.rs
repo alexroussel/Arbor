@@ -516,7 +516,8 @@ fn spawn(tool: &ExternalTool, mut cmd: Command) -> Result<()> {
 /// Temporary copies older than this are deleted the next time a diff is opened.
 const DIFF_FILES_TTL: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
 
-/// Writes both versions of `path` under a fresh folder of `root` for an external diff tool,
+/// Writes both versions of `path` under a fresh folder of `root` (a per-user folder, such as
+/// the app cache) for an external diff tool,
 /// and returns `(old, new)`. A missing side is an empty file. When `new_on_disk` is given
 /// (the working tree file) and exists, it is used as is, so edits made in the tool are kept.
 pub fn write_diff_files(
@@ -558,11 +559,19 @@ pub fn write_diff_files(
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
+    // The fresh folder must not exist yet, and files are created new: nothing already there
+    // (a file or a symbolic link) is ever followed or overwritten.
+    std::fs::create_dir(&dir)?;
     let write = |side: &str, content: Option<&[u8]>| -> Result<PathBuf> {
+        use std::io::Write;
         let folder = dir.join(side);
-        std::fs::create_dir_all(&folder)?;
+        std::fs::create_dir(&folder)?;
         let file = folder.join(name);
-        std::fs::write(&file, content.unwrap_or_default())?;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&file)?
+            .write_all(content.unwrap_or_default())?;
         Ok(file)
     };
     let old_file = write("old", old)?;

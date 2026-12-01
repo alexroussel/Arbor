@@ -943,6 +943,7 @@ pub async fn open_in_tool(path: String, tool: String, file: Option<String>) -> I
 #[tauri::command]
 #[specta::specta]
 pub async fn open_diff_in_tool(
+    app: AppHandle,
     state: State<'_, AppState>,
     path: String,
     target: DiffTarget,
@@ -950,6 +951,13 @@ pub async fn open_diff_in_tool(
     old_path: Option<String>,
     tool: String,
 ) -> IpcResult<()> {
+    use tauri::Manager;
+    // The per-user cache folder, never a temp folder shared with other accounts.
+    let root = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| arbor_core::Error::InvalidInput(format!("no cache folder: {e}")))?
+        .join("diff");
     let git = state.git.clone();
     blocking(move || {
         let found = arbor_core::tools::detect()
@@ -959,7 +967,7 @@ pub async fn open_diff_in_tool(
         let repo = PathBuf::from(path);
         let versions = diff::file_versions(&git, &repo, &target, &file, old_path.as_deref())?;
         let (old, new) = arbor_core::tools::write_diff_files(
-            &std::env::temp_dir().join("arbor-diff"),
+            &root,
             &file,
             versions.old.as_deref(),
             versions.new.as_deref(),
