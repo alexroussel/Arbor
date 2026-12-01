@@ -53,6 +53,22 @@ export type PrefsSection =
   | "integrations"
   | "ai";
 
+/** Sortable columns of the repository manager. */
+export type RepoColumn = "name" | "path" | "opened";
+export interface RepoManagerLayout {
+  widths: Record<RepoColumn, number>;
+  sort: { column: RepoColumn; desc: boolean };
+  /** Project folders created empty (folders holding repositories come from the store). */
+  folders: string[];
+  collapsed: string[];
+}
+export const DEFAULT_REPO_MANAGER: RepoManagerLayout = {
+  widths: { name: 220, path: 340, opened: 130 },
+  sort: { column: "opened", desc: true },
+  folders: [],
+  collapsed: [],
+};
+
 export interface DiffPrefs {
   diffMode: DiffMode;
   diffWrap: boolean;
@@ -108,6 +124,10 @@ interface UiState extends DiffPrefs {
   prefs: PrefsSection | null;
   openPrefs: (section?: PrefsSection) => void;
   closePrefs: () => void;
+  repoManagerOpen: boolean;
+  setRepoManagerOpen: (open: boolean) => void;
+  repoManager: RepoManagerLayout;
+  setRepoManager: (patch: Partial<RepoManagerLayout>) => void;
   setDiffPref: (prefs: Partial<DiffPrefs>) => void;
   tabs: Tab[];
   activeTabId: string;
@@ -217,6 +237,10 @@ export const useUi = create<UiState>()(
       prefs: null,
       openPrefs: (section = "general") => set({ prefs: section }),
       closePrefs: () => set({ prefs: null }),
+      repoManagerOpen: false,
+      setRepoManagerOpen: (repoManagerOpen) => set({ repoManagerOpen }),
+      repoManager: DEFAULT_REPO_MANAGER,
+      setRepoManager: (patch) => set((s) => ({ repoManager: { ...s.repoManager, ...patch } })),
       diffMode: "hunk",
       diffWrap: false,
       diffMinimap: false,
@@ -336,6 +360,7 @@ export const useUi = create<UiState>()(
         collapsedRefs: s.collapsedRefs,
         graphLayouts: s.graphLayouts,
         graphColumns: s.graphColumns,
+        repoManager: s.repoManager,
         externalTerminal: s.externalTerminal,
         diffMode: s.diffMode,
         diffWrap: s.diffWrap,

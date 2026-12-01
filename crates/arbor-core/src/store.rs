@@ -22,6 +22,9 @@ const MIGRATIONS: &[&str] = &[
         key   TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
     );",
+    // v3: project folders group repositories in the repository manager. Repositories found
+    // by a folder scan but never opened have `last_opened = 0`.
+    "ALTER TABLE recent_repos ADD COLUMN folder TEXT;",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -33,6 +36,20 @@ pub struct RecentRepo {
     pub pinned: bool,
     /// `false` when the folder no longer exists on disk.
     pub exists: bool,
+    /// Project folder in the repository manager, if any.
+    pub folder: Option<String>,
+}
+
+fn recent_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<RecentRepo> {
+    let path: String = r.get(0)?;
+    Ok(RecentRepo {
+        exists: Path::new(&path).exists(),
+        path: PathBuf::from(path),
+        name: r.get(1)?,
+        last_opened: r.get(2)?,
+        pinned: r.get::<_, i64>(3)? != 0,
+        folder: r.get(4)?,
+    })
 }
 
 pub struct Store {
@@ -109,20 +126,40 @@ impl Store {
     /// Pinned first, then most recently opened.
     pub fn list_recent(&self, limit: usize) -> Result<Vec<RecentRepo>> {
         let mut stmt = self.conn.prepare(
-            "SELECT path, name, last_opened, pinned FROM recent_repos
+            "SELECT path, name, last_opened, pinned, folder FROM recent_repos
              ORDER BY pinned DESC, last_opened DESC LIMIT ?1",
         )?;
-        let rows = stmt.query_map(params![limit as i64], |r| {
-            let path: String = r.get(0)?;
-            Ok(RecentRepo {
-                exists: Path::new(&path).exists(),
-                path: PathBuf::from(path),
-                name: r.get(1)?,
-                last_opened: r.get(2)?,
-                pinned: r.get::<_, i64>(3)? != 0,
-            })
-        })?;
+        let rows = stmt.query_map(params![limit as i64], recent_from_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Records a repository without marking it as opened (e.g. found by a folder scan).
+    /// Returns `false` when it was already known.
+    pub fn add_known(&self, path: &Path, name: &str, folder: Option<&str>) -> Result<bool> {
+        let n = self.conn.execute(
+            "INSERT INTO recent_repos (path, name, last_opened, folder) VALUES (?1, ?2, 0, ?3)
+             ON CONFLICT(path) DO NOTHING",
+            params![path.to_string_lossy(), name, folder],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Moves a repository into a project folder (`None` takes it out).
+    pub fn set_folder(&self, path: &Path, folder: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE recent_repos SET folder = ?2 WHERE path = ?1",
+            params![path.to_string_lossy(), folder],
+        )?;
+        Ok(())
+    }
+
+    /// Renames a project folder, or dissolves it when `to` is `None`.
+    pub fn rename_folder(&self, from: &str, to: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE recent_repos SET folder = ?2 WHERE folder = ?1",
+            params![from, to],
+        )?;
+        Ok(())
     }
 
     pub fn remove_recent(&self, path: &Path) -> Result<bool> {
@@ -145,18 +182,9 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT path, name, last_opened, pinned FROM recent_repos WHERE path = ?1",
+                "SELECT path, name, last_opened, pinned, folder FROM recent_repos WHERE path = ?1",
                 params![path.to_string_lossy()],
-                |r| {
-                    let path: String = r.get(0)?;
-                    Ok(RecentRepo {
-                        exists: Path::new(&path).exists(),
-                        path: PathBuf::from(path),
-                        name: r.get(1)?,
-                        last_opened: r.get(2)?,
-                        pinned: r.get::<_, i64>(3)? != 0,
-                    })
-                },
+                recent_from_row,
             )
             .optional()?)
     }
@@ -207,6 +235,38 @@ mod tests {
         assert!(store.remove_recent(Path::new("/a")).unwrap());
         assert_eq!(store.list_recent(10).unwrap().len(), 1);
         assert!(store.get_recent(Path::new("/a")).unwrap().is_none());
+    }
+
+    #[test]
+    fn project_folders_and_scanned_repositories() {
+        let store = Store::open_in_memory().unwrap();
+        store.touch_recent(Path::new("/a"), "a").unwrap();
+        // A scanned repository is listed, never opened, and not duplicated.
+        assert!(store.add_known(Path::new("/b"), "b", Some("work")).unwrap());
+        assert!(!store.add_known(Path::new("/a"), "a", None).unwrap());
+        let b = store.get_recent(Path::new("/b")).unwrap().unwrap();
+        assert_eq!((b.last_opened, b.folder.as_deref()), (0, Some("work")));
+        assert_eq!(
+            store.list_recent(10).unwrap()[0].name,
+            "a",
+            "opened ones first"
+        );
+
+        store.set_folder(Path::new("/a"), Some("work")).unwrap();
+        store.rename_folder("work", Some("job")).unwrap();
+        let folders: Vec<_> = store
+            .list_recent(10)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.folder)
+            .collect();
+        assert_eq!(folders, [Some("job".to_string()), Some("job".to_string())]);
+        store.rename_folder("job", None).unwrap();
+        assert!(store
+            .list_recent(10)
+            .unwrap()
+            .iter()
+            .all(|r| r.folder.is_none()));
     }
 
     #[test]

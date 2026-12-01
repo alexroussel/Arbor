@@ -17,6 +17,7 @@ import { useTabSession } from "./useTabSession";
 import { AuthHelpDialog } from "../features/repo/AuthHelp";
 import { PreferencesDialog } from "../features/preferences/PreferencesDialog";
 import { FolderDrop } from "./FolderDrop";
+import { RepoManager } from "../features/welcome/RepoManager";
 import { detectLanguage } from "../i18n";
 import { setKeyOverrides } from "../lib/commands";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
@@ -116,6 +117,7 @@ export function App() {
         <AuthHelpDialog />
         <PreferencesDialog />
         <FolderDrop />
+        <RepoManager />
       </div>
     </TooltipProvider>
   );

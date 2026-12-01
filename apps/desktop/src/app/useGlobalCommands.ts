@@ -43,6 +43,13 @@ export function useGlobalCommands() {
         run: () => (ui().prefs ? ui().closePrefs() : ui().openPrefs()),
       }),
       registerCommand({
+        id: "repos.manage",
+        titleKey: "commands.manageRepositories",
+        keys: ["$mod+Shift+KeyO"],
+        allowInInput: true,
+        run: () => ui().setRepoManagerOpen(!ui().repoManagerOpen),
+      }),
+      registerCommand({
         id: "prefs.shortcuts",
         titleKey: "commands.shortcuts",
         keys: ["$mod+Slash"],

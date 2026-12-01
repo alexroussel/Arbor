@@ -34,6 +34,37 @@ async setRecentRepoPinned(path: string, pinned: boolean) : Promise<Result<null, 
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Adds every repository found under `path` (4 levels deep at most) to the repository
+ * list, in project folder `folder` when given (repositories already listed keep theirs).
+ */
+async scanForRepositories(path: string, folder: string | null) : Promise<Result<ScanResult, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("scan_for_repositories", { path, folder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setRecentRepoFolder(path: string, folder: string | null) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_recent_repo_folder", { path, folder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Renames a project folder, or dissolves it (its repositories stay listed) when `to` is null.
+ */
+async renameProjectFolder(from: string, to: string | null) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_project_folder", { from, to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async openRepository(path: string) : Promise<Result<RepoInfo, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("open_repository", { path }) };
@@ -789,9 +820,13 @@ setUpstream: boolean;
 force: boolean }
 export type RecentRepo = { path: string; name: string; 
 /**
- * Unix time in milliseconds.
+ * Unix time in milliseconds; 0 for a repository found by a scan and never opened.
  */
-lastOpened: number; pinned: boolean; exists: boolean }
+lastOpened: number; pinned: boolean; exists: boolean; 
+/**
+ * Project folder in the repository manager.
+ */
+folder: string | null }
 export type RefKind = "local" | "remote" | "tag" | "stash"
 export type RemoteInfo = { name: string; fetchUrl: string; pushUrl: string }
 /**
@@ -811,6 +846,14 @@ refs: boolean }
  */
 export type RepoChanged = { path: string; change: RepoChange }
 export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean }
+/**
+ * Outcome of a folder scan.
+ */
+export type ScanResult = { found: number; 
+/**
+ * Repositories not known before the scan.
+ */
+added: number }
 export type ToolKind = "editor" | "terminal"
 export type WorkingStatus = { 
 /**

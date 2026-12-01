@@ -74,10 +74,21 @@ impl From<repo::RepoInfo> for RepoInfo {
 pub struct RecentRepo {
     pub path: String,
     pub name: String,
-    /// Unix time in milliseconds.
+    /// Unix time in milliseconds; 0 for a repository found by a scan and never opened.
     pub last_opened: i64,
     pub pinned: bool,
     pub exists: bool,
+    /// Project folder in the repository manager.
+    pub folder: Option<String>,
+}
+
+/// Outcome of a folder scan.
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanResult {
+    pub found: u32,
+    /// Repositories not known before the scan.
+    pub added: u32,
 }
 
 #[derive(Debug, Deserialize, Type)]
@@ -199,7 +210,7 @@ pub fn git_info(state: State<'_, AppState>) -> GitInfo {
 pub fn list_recent_repos(state: State<'_, AppState>) -> IpcResult<Vec<RecentRepo>> {
     let store = state.store.lock().expect("store poisoned");
     Ok(store
-        .list_recent(200)?
+        .list_recent(2000)?
         .into_iter()
         .map(|r| RecentRepo {
             path: r.path.to_string_lossy().into_owned(),
@@ -207,8 +218,55 @@ pub fn list_recent_repos(state: State<'_, AppState>) -> IpcResult<Vec<RecentRepo
             last_opened: r.last_opened,
             pinned: r.pinned,
             exists: r.exists,
+            folder: r.folder,
         })
         .collect())
+}
+
+/// Adds every repository found under `path` (4 levels deep at most) to the repository
+/// list, in project folder `folder` when given (repositories already listed keep theirs).
+#[tauri::command]
+#[specta::specta]
+pub async fn scan_for_repositories(
+    state: State<'_, AppState>,
+    path: String,
+    folder: Option<String>,
+) -> IpcResult<ScanResult> {
+    let found = blocking(move || repo::scan(&PathBuf::from(path), 4, 1000)).await?;
+    let store = state.store.lock().expect("store poisoned");
+    let mut added = 0;
+    for r in &found {
+        if store.add_known(&r.path, &r.name, folder.as_deref())? {
+            added += 1;
+        }
+    }
+    Ok(ScanResult {
+        found: found.len() as u32,
+        added,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_recent_repo_folder(
+    state: State<'_, AppState>,
+    path: String,
+    folder: Option<String>,
+) -> IpcResult<()> {
+    let store = state.store.lock().expect("store poisoned");
+    Ok(store.set_folder(&PathBuf::from(path), folder.as_deref())?)
+}
+
+/// Renames a project folder, or dissolves it (its repositories stay listed) when `to` is null.
+#[tauri::command]
+#[specta::specta]
+pub fn rename_project_folder(
+    state: State<'_, AppState>,
+    from: String,
+    to: Option<String>,
+) -> IpcResult<()> {
+    let store = state.store.lock().expect("store poisoned");
+    Ok(store.rename_folder(&from, to.as_deref())?)
 }
 
 #[tauri::command]

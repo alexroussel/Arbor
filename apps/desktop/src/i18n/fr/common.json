@@ -133,7 +133,8 @@
     "goToHead": "Aller à HEAD",
     "searchCommits": "Chercher des commits",
     "openPreferences": "Ouvrir les préférences",
-    "shortcuts": "Raccourcis clavier"
+    "shortcuts": "Raccourcis clavier",
+    "manageRepositories": "Gérer les dépôts"
   },
   "graph": {
     "label": "Graphe des commits",
@@ -557,5 +558,38 @@
     "copyPath": "Copier le chemin relatif",
     "copyFullPath": "Copier le chemin complet",
     "failed": "Impossible de lancer {{name}} : {{detail}}"
+  },
+  "repos": {
+    "title": "Dépôts",
+    "manage": "Gérer les dépôts",
+    "filter": "Filtrer les dépôts",
+    "scan": "Analyser un dossier…",
+    "scanTitle": "Dossier où chercher des dépôts",
+    "scanInto": "Analyser un dossier vers {{name}}",
+    "scanDone_one": "{{count}} dépôt trouvé ({{added}} nouveau)",
+    "scanDone_other": "{{count}} dépôts trouvés ({{added}} nouveaux)",
+    "scanNone": "Aucun dépôt trouvé dans ce dossier",
+    "newFolder": "Nouveau dossier de projet",
+    "newFolderEllipsis": "Nouveau dossier de projet…",
+    "folderName": "Nom du dossier",
+    "folderExists": "Un dossier de projet porte déjà ce nom",
+    "save": "Enregistrer",
+    "renameFolder": "Renommer {{name}}",
+    "deleteFolder": "Supprimer le dossier {{name}} (ses dépôts restent listés)",
+    "noFolder": "Sans dossier",
+    "emptyFolder": "Vide — déplacez-y des dépôts depuis leur menu « … »",
+    "moveTo": "Déplacer vers un dossier",
+    "open": "Ouvrir",
+    "remove": "Retirer de la liste",
+    "actions": "Actions pour {{name}}",
+    "openHint": "Double-clic ou Entrée pour ouvrir",
+    "neverOpened": "Jamais ouvert",
+    "resize": "Redimensionner la colonne",
+    "empty": "Aucun dépôt pour l’instant. Analysez un dossier pour lister les dépôts qu’il contient.",
+    "columns": {
+      "name": "Nom",
+      "path": "Emplacement",
+      "opened": "Dernière ouverture"
+    }
   }
 }

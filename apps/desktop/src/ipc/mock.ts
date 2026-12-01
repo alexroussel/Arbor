@@ -94,22 +94,32 @@ export function createMockBackend(
   ];
   const stashMessages = new Map<string, string>();
   let lastFetchSec: number | null = Math.floor(now / 1000) - 17 * 60;
+  /** Demo project folders of the repository manager. */
+  const demoFolders: Record<string, string> = {
+    "aurora-web": "Aurora",
+    "fern-ui": "Aurora",
+    "lumen-api": "Client work",
+    "orbit-mobile": "Client work",
+  };
   let recent: RecentRepo[] = recentFixture.map(({ lastOpenedAgoMin, ...r }) => ({
     ...r,
     lastOpened: now - lastOpenedAgoMin * 60_000,
+    folder: demoFolders[r.name] ?? null,
   }));
 
   const emit = (opId: string, event: Parameters<OpEventListener>[0]["event"]) =>
     listeners.forEach((l) => l({ opId, event }));
 
   const remember = (info: RepoInfo) => {
+    const known = recent.find((r) => r.path === info.path);
     recent = recent.filter((r) => r.path !== info.path);
     recent.unshift({
       path: info.path,
       name: info.name,
       lastOpened: Date.now(),
-      pinned: false,
+      pinned: known?.pinned ?? false,
       exists: true,
+      folder: known?.folder ?? null,
     });
   };
 
@@ -211,6 +221,26 @@ export function createMockBackend(
       const before = recent.length;
       recent = recent.filter((r) => r.path !== path);
       return ok(recent.length < before);
+    },
+    async scanForRepositories(path, folder) {
+      await delay(latency * 2);
+      const names = ["atlas", "beacon", "cinder"];
+      let added = 0;
+      for (const name of names) {
+        const repoPath = `${path}/${name}`;
+        if (recent.some((r) => r.path === repoPath)) continue;
+        recent.push({ path: repoPath, name, lastOpened: 0, pinned: false, exists: true, folder });
+        added++;
+      }
+      return ok({ found: names.length, added });
+    },
+    async setRecentRepoFolder(path, folder) {
+      recent = recent.map((r) => (r.path === path ? { ...r, folder } : r));
+      return ok(null);
+    },
+    async renameProjectFolder(from, to) {
+      recent = recent.map((r) => (r.folder === from ? { ...r, folder: to } : r));
+      return ok(null);
     },
     async setRecentRepoPinned(path, pinned) {
       recent = recent.map((r) => (r.path === path ? { ...r, pinned } : r));

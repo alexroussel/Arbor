@@ -135,3 +135,18 @@ Short ADRs. Format: context → decision → consequences.
   reordering now, branches and commits in phase 2) with pointer events and pointer capture.
 - **Consequences**: dropped folders open on every platform; in-app drags behave the same on
   all three webviews. Never use the HTML5 `draggable` attribute in the app.
+
+## ADR-015 — Repository manager: project folders and folder scans
+
+- **Context**: the repository manager groups repositories into project folders and can scan a
+  parent folder. Both need rules: where folders live, how deep a scan goes, what it skips.
+- **Decision**: a project folder is a nullable `folder` column on `recent_repos` (one level,
+  no nesting); empty folders live in the persisted UI state until a repository moves in. A
+  scan walks at most 4 levels below the picked folder, stops at the first 1000 repositories,
+  never descends into a repository, a hidden folder, `node_modules`, `target`, `vendor`,
+  `bower_components` or a symbolic link, and lists only working-tree repositories. Scanned
+  repositories are stored with `last_opened = 0`: they show in the manager, not in the
+  welcome screen's recent list, until opened once.
+- **Consequences**: a scan of a home folder stays fast and never loops; submodules and nested
+  repositories are not listed (they open from their parent). Bare repositories must be opened
+  directly.

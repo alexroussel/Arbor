@@ -196,3 +196,39 @@ fn timeout_is_enforced() {
         .unwrap_err();
     assert!(matches!(err, Error::TimedOut), "{err:?}");
 }
+
+#[test]
+fn scan_finds_repositories_under_a_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let init = |rel: &str| {
+        let dir = root.join(rel);
+        std::fs::create_dir_all(&dir).unwrap();
+        git().command(["init", "-q"]).cwd(&dir).run().unwrap();
+    };
+    init("alpha");
+    init("work/beta");
+    init("work/beta/nested"); // inside another repository: not listed
+    init("a/b/c/too-deep");
+    init("node_modules/dep");
+    init(".hidden/secret");
+    std::fs::create_dir_all(root.join("empty")).unwrap();
+
+    let names = |found: Vec<repo::FoundRepo>| -> Vec<String> {
+        found.into_iter().map(|r| r.name).collect()
+    };
+    let found = repo::scan(root, 3, 100).unwrap();
+    assert_eq!(names(found.clone()), ["alpha", "beta"]);
+    assert!(found[1].path.ends_with(Path::new("work").join("beta")));
+    assert_eq!(
+        names(repo::scan(root, 4, 100).unwrap()),
+        ["too-deep", "alpha", "beta"]
+    );
+    assert_eq!(repo::scan(root, 4, 1).unwrap().len(), 1);
+    // A repository picked directly is found as itself.
+    assert_eq!(
+        names(repo::scan(&root.join("alpha"), 3, 100).unwrap()),
+        ["alpha"]
+    );
+    assert!(repo::scan(&root.join("missing"), 3, 100).is_err());
+}

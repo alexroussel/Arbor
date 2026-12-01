@@ -133,7 +133,8 @@
     "goToHead": "Go to HEAD",
     "searchCommits": "Search commits",
     "openPreferences": "Open preferences",
-    "shortcuts": "Keyboard shortcuts"
+    "shortcuts": "Keyboard shortcuts",
+    "manageRepositories": "Manage repositories"
   },
   "graph": {
     "label": "Commit graph",
@@ -557,5 +558,38 @@
     "copyPath": "Copy relative path",
     "copyFullPath": "Copy full path",
     "failed": "Could not start {{name}}: {{detail}}"
+  },
+  "repos": {
+    "title": "Repositories",
+    "manage": "Manage repositories",
+    "filter": "Filter repositories",
+    "scan": "Scan a folder…",
+    "scanTitle": "Folder to scan for repositories",
+    "scanInto": "Scan a folder into {{name}}",
+    "scanDone_one": "Found {{count}} repository ({{added}} new)",
+    "scanDone_other": "Found {{count}} repositories ({{added}} new)",
+    "scanNone": "No repository found in this folder",
+    "newFolder": "New project folder",
+    "newFolderEllipsis": "New project folder…",
+    "folderName": "Folder name",
+    "folderExists": "A project folder with this name already exists",
+    "save": "Save",
+    "renameFolder": "Rename {{name}}",
+    "deleteFolder": "Delete folder {{name}} (its repositories stay listed)",
+    "noFolder": "No folder",
+    "emptyFolder": "Empty — move repositories here from their “…” menu",
+    "moveTo": "Move to folder",
+    "open": "Open",
+    "remove": "Remove from the list",
+    "actions": "Actions for {{name}}",
+    "openHint": "Double-click or Enter to open",
+    "neverOpened": "Never opened",
+    "resize": "Resize column",
+    "empty": "No repository yet. Scan a folder to list the repositories it holds.",
+    "columns": {
+      "name": "Name",
+      "path": "Location",
+      "opened": "Last opened"
+    }
   }
 }

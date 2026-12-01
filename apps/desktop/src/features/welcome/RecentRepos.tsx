@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { FolderX, Pin, PinOff, Search, X } from "lucide-react";
+import { FolderX, LayoutList, Pin, PinOff, Search, X } from "lucide-react";
 import { Kbd, Skeleton, laneColor } from "@arbor/ui";
 import { getBackend, unwrap, type RecentRepo } from "../../ipc";
 import { fuzzyFilter } from "../../lib/fuzzy";
@@ -58,6 +58,7 @@ function EmptyIllustration() {
 export function RecentRepos() {
   const { t, i18n } = useTranslation();
   const searchKeys = useShortcut("welcome.focusSearch");
+  const manageKeys = useShortcut("repos.manage");
   const qc = useQueryClient();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -97,7 +98,13 @@ export function RecentRepos() {
   );
 
   const results = useMemo(
-    () => fuzzyFilter(recent.data ?? [], query, (r) => [r.name, r.path]),
+    // Repositories found by a folder scan but never opened only show in the manager.
+    () =>
+      fuzzyFilter(
+        (recent.data ?? []).filter((r) => r.lastOpened > 0),
+        query,
+        (r) => [r.name, r.path],
+      ),
     [recent.data, query],
   );
 
@@ -117,9 +124,17 @@ export function RecentRepos() {
         </h2>
         {recent.data && (
           <span className="rounded-full bg-bg-3 px-1.5 font-mono text-[0.769rem] text-fg-2">
-            {recent.data.length}
+            {recent.data.filter((r) => r.lastOpened > 0).length}
           </span>
         )}
+        <Tip label={manageKeys ? `${t("repos.manage")} (${manageKeys})` : t("repos.manage")}>
+          <button
+            onClick={() => useUi.getState().setRepoManagerOpen(true)}
+            className="flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[0.885rem] text-fg-2 hover:bg-bg-3 hover:text-fg-0"
+          >
+            <LayoutList size={13} /> {t("repos.manage")}
+          </button>
+        </Tip>
         <div className="relative ml-auto w-[min(340px,50%)]">
           <Search size={14} className="absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-3" />
           <input

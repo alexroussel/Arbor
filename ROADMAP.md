@@ -42,7 +42,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Tab context menu: rename (alias), close others, open in file manager / terminal / editor
 - [x] `Ctrl/Cmd + T` new tab, `Ctrl/Cmd + W` close, `Ctrl/Cmd + 1…9` go to tab
 - [x] Restore tabs on relaunch
-- [ ] Repository manager: sortable list (resizable columns), project folders, scan a parent folder
+- [x] Repository manager: sortable list (resizable columns), project folders, scan a parent folder (`Ctrl/Cmd + Shift + O`)
 
 ### 1.2 Commit graph
 

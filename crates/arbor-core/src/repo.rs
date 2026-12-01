@@ -32,6 +32,60 @@ fn display_name(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
+/// A repository found by [`scan`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundRepo {
+    pub path: PathBuf,
+    pub name: String,
+}
+
+/// Folders never worth descending into when looking for repositories.
+const SCAN_SKIP: &[&str] = &["node_modules", "target", "vendor", "bower_components"];
+
+/// Finds working-tree repositories under `root`, at most `max_depth` levels down (the root
+/// itself is level 0), stopping after `limit` results. It does not descend into a
+/// repository, hidden folders, [`SCAN_SKIP`] folders or symbolic links. Sorted by path.
+pub fn scan(root: &Path, max_depth: usize, limit: usize) -> Result<Vec<FoundRepo>> {
+    let root = canonical(root)?;
+    if !root.is_dir() {
+        return Err(Error::InvalidInput(format!(
+            "not a folder: {}",
+            root.display()
+        )));
+    }
+    let mut found = Vec::new();
+    let mut pending = vec![(root, 0usize)];
+    while let Some((dir, depth)) = pending.pop() {
+        if found.len() >= limit {
+            break;
+        }
+        if dir.join(".git").exists() {
+            found.push(FoundRepo {
+                name: display_name(&dir),
+                path: dir,
+            });
+            continue;
+        }
+        if depth >= max_depth {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue; // unreadable folders are skipped, not fatal
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            // `file_type` does not follow symbolic links, which avoids cycles.
+            let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
+            if is_dir && !name.starts_with('.') && !SCAN_SKIP.contains(&name.as_ref()) {
+                pending.push((entry.path(), depth + 1));
+            }
+        }
+    }
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(found)
+}
+
 /// Opens the repository containing `path` (walking up like `git` does).
 pub fn discover(path: &Path) -> Result<RepoInfo> {
     let path = canonical(path)?;
