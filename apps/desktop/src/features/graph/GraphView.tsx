@@ -13,17 +13,27 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Skeleton, laneColor } from "@arbor/ui";
-import type { GraphMeta, GraphRef, GraphRow } from "../../ipc";
+import type { CommitStats, GraphMeta, GraphRef, GraphRow } from "../../ipc";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { Check } from "lucide-react";
 import { DEFAULT_COLUMNS, useUi, type ColumnId } from "../../app/store";
 import { drawGraph, drawWip, graphWidth, type GraphGeometry } from "./drawGraph";
 import { RefPills, groupRefs } from "./RefPills";
+import { useCommitStats } from "./useCommitStats";
+import { GhostBranch } from "./GhostBranch";
 
 export const ROW_HEIGHT = { comfortable: 28, compact: 22 } as const;
 
 export type { ColumnId };
-export const COLUMN_IDS: ColumnId[] = ["refs", "graph", "message", "author", "date", "sha"];
+export const COLUMN_IDS: ColumnId[] = [
+  "refs",
+  "graph",
+  "message",
+  "author",
+  "date",
+  "sha",
+  "changes",
+];
 /** Columns that cannot be hidden. */
 const REQUIRED: ColumnId[] = ["graph", "message"];
 const DEFAULT_WIDTHS: Record<ColumnId, number> = {
@@ -33,6 +43,7 @@ const DEFAULT_WIDTHS: Record<ColumnId, number> = {
   author: 150,
   date: 130,
   sha: 80,
+  changes: 120,
 };
 
 export interface WipInfo {
@@ -60,6 +71,8 @@ interface Props {
   highlight?: ReadonlySet<number> | null;
   /** Filter mode: only these rows are listed (graph lines hidden). */
   rowMap?: number[] | null;
+  /** Inline branch creation from the ghost label of a hovered row; resolves `true` on success. */
+  onCreateBranch?: (sha: string, name: string) => Promise<boolean>;
 }
 
 function useElementSize<T extends HTMLElement>() {
@@ -93,6 +106,7 @@ export function GraphView(props: Props) {
     onActivate,
     highlight,
     rowMap,
+    onCreateBranch,
   } = props;
   const { t, i18n } = useTranslation();
   const uiTheme = useUi((s) => s.theme);
@@ -113,10 +127,16 @@ export function GraphView(props: Props) {
   // Widths follow the pointer locally while resizing, and are saved when it is released.
   const [resizing, setResizing] = useState<Partial<Record<ColumnId, number>> | null>(null);
   const widths = { ...DEFAULT_WIDTHS, ...saved.widths, ...resizing };
+  // A column added after the layout was saved starts with its default visibility.
+  const isHidden = useCallback(
+    (c: ColumnId) =>
+      saved.hidden.includes(c) || (!saved.order.includes(c) && DEFAULT_COLUMNS.hidden.includes(c)),
+    [saved.order, saved.hidden],
+  );
   const columns = useMemo(() => {
     const order = [...saved.order, ...COLUMN_IDS.filter((c) => !saved.order.includes(c))];
-    return order.filter((c) => REQUIRED.includes(c) || !saved.hidden.includes(c));
-  }, [saved.order, saved.hidden]);
+    return order.filter((c) => REQUIRED.includes(c) || !isHidden(c));
+  }, [saved.order, isHidden]);
   const graphCol = widths.graph || Math.min(320, Math.max(72, graphWidth(meta.maxLanes, geometry)));
   const template = columns
     .map((c) =>
@@ -128,6 +148,8 @@ export function GraphView(props: Props) {
   const [scrollTop, setScrollTop] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverColor, setHoverColor] = useState<number | null>(null);
+  const [hoverRow, setHoverRow] = useState<number | null>(null);
+  const [creatingAt, setCreatingAt] = useState<number | null>(null);
 
   // Rows are positioned by their visible index; in filter mode it maps to a graph row.
   const filtered = rowMap != null;
@@ -277,6 +299,19 @@ export function GraphView(props: Props) {
   const rows: number[] = [];
   for (let i = firstVisible; i <= lastVisible; i++) rows.push(i);
 
+  const showChanges = columns.includes("changes");
+  const visibleShas = useMemo(
+    () =>
+      rows.flatMap((v) => {
+        const sha = getRow(actualOf(v))?.sha;
+        return sha ? [sha] : [];
+      }),
+    // `version`: rows loaded since the last render have their ids now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [firstVisible, lastVisible, version, getRow, actualOf],
+  );
+  const statsOf = useCommitStats(layoutKey, visibleShas, showChanges);
+
   const startResize = (col: ColumnId, e: ReactPointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -399,7 +434,7 @@ export function GraphView(props: Props) {
               {t("graph.columnsMenu")}
             </ContextMenu.Label>
             {COLUMN_IDS.filter((c) => !REQUIRED.includes(c)).map((c) => {
-              const shown = !saved.hidden.includes(c);
+              const shown = !isHidden(c);
               return (
                 <ContextMenu.CheckboxItem
                   key={c}
@@ -407,6 +442,8 @@ export function GraphView(props: Props) {
                   onCheckedChange={(v) =>
                     setColumns({
                       hidden: v ? saved.hidden.filter((x) => x !== c) : [...saved.hidden, c],
+                      // Recording the order makes the choice stick for columns added later.
+                      order: saved.order.includes(c) ? saved.order : [...saved.order, c],
                     })
                   }
                   onSelect={(e) => e.preventDefault()}
@@ -522,14 +559,20 @@ export function GraphView(props: Props) {
                   onSelect(i, mode);
                 }}
                 onDoubleClick={() => onActivate?.(i, flatRefs)}
-                onMouseEnter={() => row && setHoverColor(refs ? row.color : null)}
-                onMouseLeave={() => setHoverColor(null)}
+                onMouseEnter={() => {
+                  setHoverRow(i);
+                  if (row) setHoverColor(refs ? row.color : null);
+                }}
+                onMouseLeave={() => {
+                  setHoverRow(null);
+                  setHoverColor(null);
+                }}
               >
                 {columns.map((c) => {
                   if (c === "graph") return <div key={c} />;
                   if (c === "refs") {
                     return (
-                      <div key={c} className="flex min-w-0 items-center px-1.5">
+                      <div key={c} className="flex min-w-0 items-center gap-1 px-1.5">
                         {refs && row && (
                           <RefPills
                             refs={refs}
@@ -537,6 +580,19 @@ export function GraphView(props: Props) {
                             rowHeight={rowHeight}
                           />
                         )}
+                        {onCreateBranch &&
+                          row &&
+                          row.kind !== "stash" &&
+                          !flatRefs.some((r) => r.kind === "local") &&
+                          (creatingAt === i || hoverRow === i) && (
+                            <GhostBranch
+                              editing={creatingAt === i}
+                              onEdit={() => setCreatingAt(i)}
+                              onCancel={() => setCreatingAt(null)}
+                              onCreate={(name) => onCreateBranch(row.sha, name)}
+                              rowHeight={rowHeight}
+                            />
+                          )}
                       </div>
                     );
                   }
@@ -578,6 +634,8 @@ export function GraphView(props: Props) {
                           {dateFormat.format(new Date(row.authorTime * 1000))}
                         </div>
                       );
+                    case "changes":
+                      return <ChangesCell key={c} stats={statsOf(row.sha)} />;
                     default:
                       return (
                         <div
@@ -595,6 +653,42 @@ export function GraphView(props: Props) {
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** "+12 −3" with a small bar whose length grows with the size of the change. */
+function ChangesCell({ stats }: { stats: CommitStats | undefined }) {
+  const { t } = useTranslation();
+  if (!stats) return <div className="px-2.5" />;
+  const total = stats.additions + stats.deletions;
+  // Logarithmic: one line still shows, a thousand lines fill the bar.
+  const fill = total ? Math.min(1, Math.log10(total + 1) / 3) : 0;
+  return (
+    <div
+      className="flex min-w-0 items-center gap-1.5 px-2.5 font-mono text-[0.846rem] tabular-nums"
+      title={t("graph.changesTitle", {
+        count: stats.files,
+        additions: stats.additions,
+        deletions: stats.deletions,
+      })}
+    >
+      <span className="text-[var(--file-added)]">+{stats.additions}</span>
+      <span className="text-[var(--file-deleted)]">−{stats.deletions}</span>
+      <span className="ml-auto flex h-1.5 w-10 shrink-0 overflow-hidden rounded-full bg-bg-3">
+        {total > 0 && (
+          <>
+            <span
+              className="bg-[var(--file-added)]"
+              style={{ width: `${(fill * 100 * stats.additions) / total}%` }}
+            />
+            <span
+              className="bg-[var(--file-deleted)]"
+              style={{ width: `${(fill * 100 * stats.deletions) / total}%` }}
+            />
+          </>
+        )}
+      </span>
     </div>
   );
 }

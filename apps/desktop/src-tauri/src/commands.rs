@@ -615,6 +615,18 @@ pub async fn unstage_all(state: State<'_, AppState>, path: String) -> IpcResult<
     write(&state, &path, status::unstage_all).await
 }
 
+/// Line and file counts of commits (graph Changes column).
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_stats(
+    state: State<'_, AppState>,
+    path: String,
+    shas: Vec<String>,
+) -> IpcResult<Vec<commit_info::CommitStats>> {
+    let git = state.git.clone();
+    blocking(move || commit_info::stats(&git, &PathBuf::from(path), &shas)).await
+}
+
 /// Combined changed files of the commits `from..=to` (`from` is the oldest one).
 #[tauri::command]
 #[specta::specta]

@@ -200,6 +200,17 @@ async rangeFiles(path: string, from: string, to: string) : Promise<Result<Commit
 }
 },
 /**
+ * Line and file counts of commits (graph Changes column).
+ */
+async commitStats(path: string, shas: string[]) : Promise<Result<CommitStats[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("commit_stats", { path, shas }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Files that differ between two commits (`from` → `to`).
  */
 async compareFiles(path: string, from: string, to: string) : Promise<Result<CommitFile[], IpcError>> {
@@ -659,6 +670,10 @@ export type CommitRequest = { summary: string; description: string | null; amend
  * `Name <email>` entries appended as `Co-authored-by:` trailers.
  */
 coAuthors: string[] }
+/**
+ * Size of a commit's change against its first parent, for the graph's Changes column.
+ */
+export type CommitStats = { sha: string; files: number; additions: number; deletions: number }
 /**
  * Which pair of versions to compare.
  */

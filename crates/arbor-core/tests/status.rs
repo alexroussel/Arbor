@@ -242,3 +242,39 @@ fn paths_are_literal_not_globs() {
     let staged: Vec<_> = st.staged.iter().map(|c| c.path.as_str()).collect();
     assert_eq!(staged, ["[ab].txt"], "a.txt must not match the glob");
 }
+
+#[test]
+fn commit_stats_for_a_batch_of_commits() {
+    let f = repo_with_history();
+    f.commit("a.txt", "one\ntwo\nthree\n", "Grow a");
+    f.git(&["checkout", "-q", "-b", "side", "HEAD~1"]);
+    f.commit("c.txt", "c\n", "Add c");
+    f.git(&["checkout", "-q", "main"]);
+    f.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
+    let merge = f.head();
+    let grow = f.git(&["rev-parse", "HEAD^1"]).trim().to_string();
+    let root = f
+        .git(&["rev-list", "--max-parents=0", "HEAD"])
+        .trim()
+        .to_string();
+    let missing = "0123456789abcdef0123456789abcdef01234567".to_string();
+
+    let shas = vec![merge.clone(), grow.clone(), root.clone(), missing];
+    let stats = commit::stats(&git(), f.path(), &shas).unwrap();
+    let get = |sha: &str| stats.iter().find(|s| s.sha == sha).unwrap();
+    assert_eq!(stats.len(), 3, "an unknown commit is skipped");
+    assert_eq!(
+        (get(&grow).files, get(&grow).additions, get(&grow).deletions),
+        (1, 2, 0)
+    );
+    // A merge counts what it brings into its first parent: the side branch's file.
+    assert_eq!((get(&merge).files, get(&merge).additions), (1, 1));
+    assert_eq!(
+        (get(&root).files, get(&root).additions),
+        (1, 1),
+        "root against empty"
+    );
+
+    assert!(commit::stats(&git(), f.path(), &[]).unwrap().is_empty());
+    assert!(commit::stats(&git(), f.path(), &["--evil".to_string()]).is_err());
+}

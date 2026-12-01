@@ -150,12 +150,19 @@
       "message": "Message de commit",
       "author": "Auteur",
       "date": "Date",
-      "sha": "SHA"
+      "sha": "SHA",
+      "changes": "Modifications"
     },
     "aheadBehind": "{{ahead}} en avance, {{behind}} en retard sur {{upstream}}",
     "upstreamGone": "{{upstream}} a été supprimée sur le remote",
     "columnsMenu": "Colonnes",
-    "resetColumns": "Réinitialiser les colonnes"
+    "resetColumns": "Réinitialiser les colonnes",
+    "changesTitle_one": "{{count}} fichier, +{{additions}} −{{deletions}} lignes",
+    "changesTitle_other": "{{count}} fichiers, +{{additions}} −{{deletions}} lignes",
+    "ghostBranch": "Créer une branche sur ce commit",
+    "ghostLabel": "Branche",
+    "ghostPlaceholder": "nouvelle-branche",
+    "ghostHint": "Entrée pour créer, Échap pour annuler"
   },
   "panel": {
     "label": "Branches et tags",
@@ -364,7 +371,8 @@
     "deleteMany_one": "Supprimer {{count}} branche",
     "deleteMany_other": "Supprimer {{count}} branches",
     "deletedMany_one": "{{count}} branche supprimée",
-    "deletedMany_other": "{{count}} branches supprimées"
+    "deletedMany_other": "{{count}} branches supprimées",
+    "branchCreatedHere": "Branche {{name}} créée"
   },
   "stash": {
     "title": "Remiser les modifications",

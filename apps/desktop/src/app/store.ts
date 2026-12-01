@@ -26,7 +26,7 @@ export interface GraphLayout {
 }
 export const DEFAULT_LAYOUT: GraphLayout = { pinned: null, hidden: [], solo: [] };
 
-export type ColumnId = "refs" | "graph" | "message" | "author" | "date" | "sha";
+export type ColumnId = "refs" | "graph" | "message" | "author" | "date" | "sha" | "changes";
 /** Graph columns per repository: order, hidden ones, custom widths. */
 export interface ColumnLayout {
   order: ColumnId[];
@@ -34,8 +34,9 @@ export interface ColumnLayout {
   widths: Partial<Record<ColumnId, number>>;
 }
 export const DEFAULT_COLUMNS: ColumnLayout = {
-  order: ["refs", "graph", "message", "author", "date", "sha"],
-  hidden: [],
+  order: ["refs", "graph", "message", "author", "date", "sha", "changes"],
+  // Opt-in: it asks git for line counts as rows scroll into view.
+  hidden: ["changes"],
   widths: {},
 };
 

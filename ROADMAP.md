@@ -51,15 +51,15 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Incremental load: first 2,000 commits immediately, rest in background > Note: the full layout is computed once in Rust (~360 ms for 100k commits), rows are > then streamed in chunks of 500 as the user scrolls.
 - [~] Nodes: commit with avatar (initials by default), smaller merge node, dashed WIP node with
   file counters, rounded-square stash node, one WIP node per dirty worktree > Note: done except one WIP node per extra worktree.
-- [~] Columns: Branch/Tag, Graph, Message (+ Author, Date, SHA, Changes); show/hide, reorder,
-  resize; persisted per repo; author filter > Note: all but the Changes column; the author filter
-  is "Show commits by …" in the commit menu.
+- [x] Columns: Branch/Tag, Graph, Message (+ Author, Date, SHA, Changes); show/hide, reorder,
+      resize; persisted per repo; author filter > Note: the author filter is "Show commits by …" in
+      the commit menu; Changes is off by default (it asks git for line counts of visible rows).
 - [~] Ref labels: lane-colored pills, local/remote icons, ✓ checked-out, ahead/behind badges,
   PR icon, tag icon, "+N" overflow on hover > Note: PR icon comes with phase 3 integrations.
-- [~] Interactions: click, Shift+click range (combined diff), Ctrl/Cmd+click compare,
-  double-click checkout, ghost branch on hover, branch highlight on hover,
-  hide/solo branch or remote, pin to lane 0, "Go to HEAD", dim merges,
-  hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav > Note: done: click, Shift/Ctrl selection, branch highlight on hover, Go to HEAD, > keyboard nav, density and dim-merges settings, hide/solo branch, pin to lane 0, Ctrl/Cmd+click compare, hiding all > tags/remotes/stashes. Pending: double-click checkout from a row, ghost branch on hover.
+- [x] Interactions: click, Shift+click range (combined diff), Ctrl/Cmd+click compare,
+      double-click checkout, ghost branch on hover, branch highlight on hover,
+      hide/solo branch or remote, pin to lane 0, "Go to HEAD", dim merges,
+      hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav > Note: done: click, Shift/Ctrl selection, branch highlight on hover, Go to HEAD, > keyboard nav, density and dim-merges settings, hide/solo branch, pin to lane 0, Ctrl/Cmd+click compare, hiding all > tags/remotes/stashes, double-click checkout, ghost branch on hover.
 - [x] Search `Ctrl/Cmd + F` with `@me`, `message:`, `author:`, `sha:`, `file:`, `change:`,
       `type:stash`, `after:`, `before:`; highlight + counter; filter mode
 - [~] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
@@ -103,7 +103,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 - [x] Pull menu (fetch all, ff if possible, ff only, rebase) — choice becomes default
 - [x] Push (offer upstream creation; force only with lease, double confirmation)
-- [~] Inline branch creation in the graph; Stash / Pop buttons > Note: branch creation uses a dialog (at HEAD or the selected commit), not inline yet.
+- [x] Inline branch creation in the graph; Stash / Pop buttons > Note: the ghost "+ Branch" label of a hovered commit opens an inline name field.
 - [x] Auto-fetch (off, 1, 5, 10, 30 min) + "last fetch X min ago" > Note: off by default (ADR-013).
 - [x] Remote branch checkout creates tracking branch; auto-stash on checkout
 - [x] Stash: create (message, include untracked), apply, pop, drop, diff, rename > Note: selecting a stash lists its changes, untracked files included.

@@ -7,6 +7,7 @@ import { confirmDialog, promptDialog } from "../../components/Prompt";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { remotesKey, statusKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
+import { isValidRefName } from "../../lib/refName";
 
 let opCounter = 0;
 const newOpId = (kind: string) => `${kind}-${Date.now().toString(36)}-${opCounter++}`;
@@ -54,8 +55,7 @@ export function useRepoOps(path: string) {
 
   const commands = async () => (await getBackend()).commands;
 
-  const validateRef = (v: string) =>
-    /(^[-/.])|(\.\.)|([\s~^:?*[\\])|(\/$)|(\.lock$)/.test(v) ? t("refs.invalidName") : null;
+  const validateRef = (v: string) => (isValidRefName(v) ? null : t("refs.invalidName"));
 
   const ops = {
     async stageAll() {
@@ -225,6 +225,15 @@ export function useRepoOps(path: string) {
         async () => unwrap(await (await commands()).createBranch(path, r.value, start, true)),
         t("refs.branchCreated", { name: r.value }),
       );
+    },
+
+    /** Creates a branch at `start` without checking it out (inline creation in the graph). */
+    async createBranchAt(name: string, start: string) {
+      const done = await act(
+        async () => unwrap(await (await commands()).createBranch(path, name, start, false)),
+        t("refs.branchCreatedHere", { name }),
+      );
+      return done !== undefined;
     },
 
     async checkout(target: string, kind: CheckoutKind) {

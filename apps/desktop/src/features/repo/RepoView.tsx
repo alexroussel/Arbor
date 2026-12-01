@@ -486,6 +486,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                           {el}
                         </CommitMenu>
                       )}
+                      onCreateBranch={(sha, name) => ops.createBranchAt(name, sha)}
                       onActivate={(i, refs) => {
                         const local = refs.find((r) => r.kind === "local");
                         const remote = refs.find((r) => r.kind === "remote");

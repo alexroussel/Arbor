@@ -23,6 +23,8 @@ const demoRows = graphFixture.rows as GraphRow[];
 const demoRefs = graphFixture.refs as GraphRef[];
 /** Local branches deleted during the session. */
 const deletedBranches = new Set<string>();
+/** Local branches created during the session. */
+const createdBranches: GraphRef[] = [];
 
 const ok = <T>(data: T): Result<T, never> => ({ status: "ok", data });
 const err = (code: string, message: string) =>
@@ -325,7 +327,7 @@ export function createMockBackend(
         maxLanes: graphFixture.maxLanes,
         headRow: graphFixture.headRow,
         headBranch: graphFixture.headBranch,
-        refs: demoRefs
+        refs: [...demoRefs, ...createdBranches]
           .filter((r) => !deletedBranches.has(r.short) || r.kind !== "local")
           .map((r) => ({
             ...r,
@@ -387,6 +389,21 @@ export function createMockBackend(
       wt.staged = [];
       journaled(request.amend ? "amend" : "commit", request.summary);
       return ok("f".repeat(40));
+    },
+    async commitStats(_path, shas) {
+      await delay(latency / 4);
+      // Deterministic pseudo-random sizes from the commit id.
+      return ok(
+        shas.map((sha) => {
+          const n = parseInt(sha.slice(0, 6), 16) || 1;
+          return {
+            sha,
+            files: 1 + (n % 7),
+            additions: (n >> 3) % 240,
+            deletions: (n >> 11) % 90,
+          };
+        }),
+      );
     },
     async rangeFiles(_path, from, to) {
       await delay(latency / 2);
@@ -649,8 +666,19 @@ This change keeps the **task list** responsive and adds tests.
     async deleteRemoteBranch(opId, _path, name) {
       return simulateOp(opId, `delete ${name}`, ["Writing objects"]);
     },
-    async createBranch(_path, name) {
+    async createBranch(_path, name, start) {
       await delay(latency / 2);
+      const row = start ? demoRows.findIndex((r) => r.sha === start) : graphFixture.headRow;
+      createdBranches.push({
+        name: `refs/heads/${name}`,
+        short: name,
+        kind: "local",
+        row: Math.max(0, row ?? 0),
+        isHead: false,
+        remote: null,
+        message: null,
+        hidden: false,
+      });
       journaled("branchCreated", name);
       return ok(null);
     },

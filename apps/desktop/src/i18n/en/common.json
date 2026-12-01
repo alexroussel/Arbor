@@ -150,12 +150,19 @@
       "message": "Commit message",
       "author": "Author",
       "date": "Date",
-      "sha": "SHA"
+      "sha": "SHA",
+      "changes": "Changes"
     },
     "aheadBehind": "{{ahead}} ahead, {{behind}} behind {{upstream}}",
     "upstreamGone": "{{upstream}} was deleted on the remote",
     "columnsMenu": "Columns",
-    "resetColumns": "Reset columns"
+    "resetColumns": "Reset columns",
+    "changesTitle_one": "{{count}} file, +{{additions}} −{{deletions}} lines",
+    "changesTitle_other": "{{count}} files, +{{additions}} −{{deletions}} lines",
+    "ghostBranch": "Create a branch at this commit",
+    "ghostLabel": "Branch",
+    "ghostPlaceholder": "new-branch",
+    "ghostHint": "Enter to create, Esc to cancel"
   },
   "panel": {
     "label": "Branches and tags",
@@ -364,7 +371,8 @@
     "deleteMany_one": "Delete {{count}} branch",
     "deleteMany_other": "Delete {{count}} branches",
     "deletedMany_one": "Deleted {{count}} branch",
-    "deletedMany_other": "Deleted {{count}} branches"
+    "deletedMany_other": "Deleted {{count}} branches",
+    "branchCreatedHere": "Created branch {{name}}"
   },
   "stash": {
     "title": "Stash changes",

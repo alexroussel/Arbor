@@ -82,6 +82,74 @@ pub fn details(git: &Git, repo: &Path, sha: &str) -> Result<CommitDetails> {
     })
 }
 
+/// Size of a commit's change against its first parent, for the graph's Changes column.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct CommitStats {
+    pub sha: String,
+    pub files: u32,
+    pub additions: u32,
+    pub deletions: u32,
+}
+
+/// Most commits read by one [`stats`] call.
+pub const MAX_STATS_BATCH: usize = 500;
+
+/// Line and file counts of each commit in `shas` (full ids) against its first parent, in
+/// one git call. Unknown commits are left out of the result.
+pub fn stats(git: &Git, repo: &Path, shas: &[String]) -> Result<Vec<CommitStats>> {
+    if shas.len() > MAX_STATS_BATCH {
+        return Err(Error::InvalidInput(format!(
+            "at most {MAX_STATS_BATCH} commits per call"
+        )));
+    }
+    if let Some(bad) = shas
+        .iter()
+        .find(|s| s.len() < 7 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return Err(Error::InvalidInput(format!("invalid commit id: {bad}")));
+    }
+    if shas.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args: Vec<&str> = vec![
+        "log",
+        "--no-walk=unsorted",
+        "--diff-merges=first-parent",
+        "--format=%x01%H",
+        "--numstat",
+        "--no-renames",
+        "--ignore-missing",
+    ];
+    args.extend(shas.iter().map(String::as_str));
+    args.push("--");
+    let out = git.command(args).cwd(repo).run()?.stdout;
+    let mut result = Vec::with_capacity(shas.len());
+    for block in out.split('\u{1}').filter(|b| !b.trim().is_empty()) {
+        let mut lines = block.lines();
+        let Some(sha) = lines.next().map(str::trim) else {
+            continue;
+        };
+        let mut s = CommitStats {
+            sha: sha.to_string(),
+            files: 0,
+            additions: 0,
+            deletions: 0,
+        };
+        // "added<TAB>deleted<TAB>path"; binary files show "-<TAB>-".
+        for line in lines.filter(|l| !l.is_empty()) {
+            let mut parts = line.splitn(3, '\t');
+            let (a, d) = (parts.next(), parts.next());
+            s.files += 1;
+            s.additions += a.and_then(|a| a.parse::<u32>().ok()).unwrap_or(0);
+            s.deletions += d.and_then(|d| d.parse::<u32>().ok()).unwrap_or(0);
+        }
+        result.push(s);
+    }
+    Ok(result)
+}
+
 /// Git's empty tree, the base of a range that starts at a root commit.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
