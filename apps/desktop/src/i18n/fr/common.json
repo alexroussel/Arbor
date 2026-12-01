@@ -225,7 +225,11 @@
     "discardFile": "Abandonner les modifications (point de restauration gardé 7 jours)",
     "discarded": "Modifications abandonnées. Un point de restauration a été créé.",
     "noUnstaged": "Aucune modification non indexée",
-    "noStaged": "Rien d'indexé pour l'instant"
+    "noStaged": "Rien d'indexé pour l'instant",
+    "viewAsTree": "Afficher en arborescence",
+    "viewAsPaths": "Afficher les chemins",
+    "stageFolder": "Indexer le dossier",
+    "unstageFolder": "Désindexer le dossier"
   },
   "commit": {
     "message": "Message de commit",

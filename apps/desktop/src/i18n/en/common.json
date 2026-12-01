@@ -225,7 +225,11 @@
     "discardFile": "Discard changes (a restore point is kept 7 days)",
     "discarded": "Changes discarded. A restore point was saved.",
     "noUnstaged": "No unstaged changes",
-    "noStaged": "Nothing staged yet"
+    "noStaged": "Nothing staged yet",
+    "viewAsTree": "View as tree",
+    "viewAsPaths": "View as paths",
+    "stageFolder": "Stage folder",
+    "unstageFolder": "Unstage folder"
   },
   "commit": {
     "message": "Commit message",

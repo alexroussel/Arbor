@@ -84,9 +84,10 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.4 Commit panel (right)
 
-- [~] WIP mode: Unstaged / Staged lists, stage/unstage all, per-file hover button, `S`/`U`,
-  `Ctrl/Cmd + Shift + S`; path/tree view toggle; discard via trash icon with
-  `arbor-backup` safety stash (7 days); renames as one entry > Note: missing tree view.
+- [x] WIP mode: Unstaged / Staged lists, stage/unstage all, per-file hover button, `S`/`U`,
+      `Ctrl/Cmd + Shift + S`; path/tree view toggle; discard via trash icon with
+      `arbor-backup` safety stash (7 days); renames as one entry > Note: the tree view (shared by
+      commit and range file lists) merges single-folder chains and stages a whole folder on hover.
 - [x] Message: Summary with 72-char soft warning, Description, draft per branch
 - [x] Options: Amend, Sign, Skip hooks, Push after commit, Co-authors autocomplete > Note: co-authors are suggested from the authors of the last 5,000 commits.
 - [x] Main button "Commit changes to `<branch>`" (`Ctrl/Cmd + Enter`)

@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ChevronDown, ChevronRight, Folder } from "lucide-react";
 import type { FileStatus } from "../../ipc";
+import { buildFileTree, itemsOf, type FileTreeNode } from "../../lib/fileTree";
 
 const STATUS_STYLE: Record<FileStatus, { letter: string; color: string }> = {
   added: { letter: "A", color: "var(--file-added)" },
@@ -35,6 +37,8 @@ export interface FileRowProps {
   onClick?: () => void;
   actions?: ReactNode;
   trailing?: ReactNode;
+  /** Nesting level in the tree view; the folder is then not repeated after the name. */
+  depth?: number;
 }
 
 /** One file in a list: status badge, file name, dimmed directory, hover actions. */
@@ -46,6 +50,7 @@ export function FileRow({
   onClick,
   actions,
   trailing,
+  depth,
 }: FileRowProps) {
   const slash = path.lastIndexOf("/");
   const dir = slash >= 0 ? path.slice(0, slash) : "";
@@ -55,9 +60,10 @@ export function FileRow({
       role="row"
       aria-selected={selected}
       tabIndex={-1}
-      className={`group flex h-6 cursor-default items-center gap-2 rounded-[4px] pl-2 pr-1 ${
+      className={`group flex h-6 cursor-default items-center gap-2 rounded-[4px] pr-1 ${
         selected ? "bg-bg-4" : "hover:bg-bg-3"
       }`}
+      style={{ paddingLeft: 8 + (depth ?? 0) * 14 + (depth !== undefined ? 15 : 0) }}
       onClick={onClick}
       title={oldPath ? `${oldPath} → ${path}` : path}
     >
@@ -66,7 +72,7 @@ export function FileRow({
         <span className={status === "deleted" ? "text-fg-1 line-through" : "text-fg-0"}>
           {name}
         </span>
-        {dir && <span className="ml-1.5 text-fg-3">{dir}</span>}
+        {dir && depth === undefined && <span className="ml-1.5 text-fg-3">{dir}</span>}
       </span>
       {trailing}
       {actions && (
@@ -74,4 +80,61 @@ export function FileRow({
       )}
     </div>
   );
+}
+
+/**
+ * Files grouped in collapsible folders. `renderFile` draws a file at a nesting depth (pass it
+ * to `FileRow`); `folderActions` gets every item under a folder (hover buttons).
+ */
+export function FileTree<T extends { path: string }>({
+  items,
+  renderFile,
+  folderActions,
+}: {
+  items: readonly T[];
+  renderFile: (item: T, depth: number) => ReactNode;
+  folderActions?: (items: T[]) => ReactNode;
+}) {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (path: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(path)) next.add(path);
+      return next;
+    });
+  const render = (nodes: FileTreeNode<T>[], depth: number): ReactNode =>
+    nodes.map((n) => {
+      if (n.kind === "file") return renderFile(n.item, depth);
+      const open = !collapsed.has(n.path);
+      return (
+        <div key={`dir:${n.path}`} role="rowgroup">
+          <div
+            role="row"
+            aria-expanded={open}
+            className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3"
+            style={{ paddingLeft: 4 + depth * 14 }}
+            onClick={() => toggle(n.path)}
+            title={n.path}
+          >
+            {open ? (
+              <ChevronDown size={13} className="shrink-0 text-fg-2" />
+            ) : (
+              <ChevronRight size={13} className="shrink-0 text-fg-2" />
+            )}
+            <Folder size={13} className="shrink-0 text-fg-2" />
+            <span className="ml-1 min-w-0 flex-1 truncate">{n.name}</span>
+            <span className="shrink-0 text-[0.846rem] tabular-nums text-fg-3 group-hover:hidden">
+              {n.count}
+            </span>
+            {folderActions && (
+              <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                {folderActions(itemsOf(n))}
+              </span>
+            )}
+          </div>
+          {open && render(n.children, depth + 1)}
+        </div>
+      );
+    });
+  return <>{render(buildFileTree(items), 0)}</>;
 }

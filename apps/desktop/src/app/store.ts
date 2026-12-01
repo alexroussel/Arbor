@@ -101,6 +101,9 @@ interface UiState extends DiffPrefs {
   autoStash: boolean;
   setPullMode: (mode: PullMode) => void;
   setAutoStash: (v: boolean) => void;
+  /** File lists: flat paths or a folder tree. */
+  fileView: "path" | "tree";
+  setFileView: (v: "path" | "tree") => void;
   /** Push the branch right after each commit. */
   pushAfterCommit: boolean;
   setPushAfterCommit: (v: boolean) => void;
@@ -190,6 +193,8 @@ export const useUi = create<UiState>()(
       autoStash: true,
       setPullMode: (pullMode) => set({ pullMode }),
       setAutoStash: (autoStash) => set({ autoStash }),
+      fileView: "path",
+      setFileView: (fileView) => set({ fileView }),
       pushAfterCommit: false,
       setPushAfterCommit: (pushAfterCommit) => set({ pushAfterCommit }),
       autoFetchMinutes: 0,
@@ -368,6 +373,7 @@ export const useUi = create<UiState>()(
         pullMode: s.pullMode,
         autoStash: s.autoStash,
         pushAfterCommit: s.pushAfterCommit,
+        fileView: s.fileView,
         autoFetchMinutes: s.autoFetchMinutes,
         language: s.language,
         keyOverrides: s.keyOverrides,

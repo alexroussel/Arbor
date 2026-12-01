@@ -6,6 +6,8 @@ import {
   Check,
   Copy,
   GitCommitHorizontal,
+  List,
+  ListTree,
   Trash2,
   X,
 } from "lucide-react";
@@ -18,7 +20,7 @@ import { toast } from "../../components/Toaster";
 import { renderMarkdown } from "../../lib/markdown";
 import { formatKeys } from "../../lib/keys";
 import { initials } from "../graph/drawGraph";
-import { FileRow } from "./FileList";
+import { FileRow, FileTree } from "./FileList";
 import { useCommitDetails, useStaging } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useDrafts } from "./drafts";
@@ -55,6 +57,41 @@ function IconButton({
         {children}
       </button>
     </Tip>
+  );
+}
+
+/** Switches every file list between flat paths and a folder tree. */
+function FileViewToggle() {
+  const { t } = useTranslation();
+  const view = useUi((s) => s.fileView);
+  const setView = useUi((s) => s.setFileView);
+  return view === "tree" ? (
+    <IconButton label={t("staging.viewAsPaths")} onClick={() => setView("path")}>
+      <List size={14} />
+    </IconButton>
+  ) : (
+    <IconButton label={t("staging.viewAsTree")} onClick={() => setView("tree")}>
+      <ListTree size={14} />
+    </IconButton>
+  );
+}
+
+/** A list of files, flat or as a tree depending on the chosen view. */
+function Files<T extends { path: string }>({
+  items,
+  render,
+  folderActions,
+}: {
+  items: readonly T[];
+  /** `depth` is undefined in the flat view. */
+  render: (item: T, depth?: number) => React.ReactNode;
+  folderActions?: (items: T[]) => React.ReactNode;
+}) {
+  const view = useUi((s) => s.fileView);
+  return view === "tree" ? (
+    <FileTree items={items} renderFile={render} folderActions={folderActions} />
+  ) : (
+    <>{items.map((item) => render(item))}</>
   );
 }
 
@@ -155,7 +192,7 @@ export function WipPanel({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const row = (f: FileChange, list: "staged" | "unstaged") => (
+  const row = (f: FileChange, list: "staged" | "unstaged", depth?: number) => (
     <FileMenu
       key={`${list}:${f.path}`}
       repo={path}
@@ -167,6 +204,7 @@ export function WipPanel({
         path={f.path}
         oldPath={f.oldPath}
         status={f.status}
+        depth={depth}
         selected={
           (focused?.list === list && focused.path === f.path) || openPath === `${list}:${f.path}`
         }
@@ -226,6 +264,7 @@ export function WipPanel({
             {t("staging.onBranch", { branch: status.branch ?? "HEAD" })}
           </span>
         </span>
+        <FileViewToggle />
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
         <SectionHeader
@@ -253,7 +292,23 @@ export function WipPanel({
               <FileRow path={f.path} status="conflicted" />
             </FileMenu>
           ))}
-          {status.unstaged.map((f) => row(f, "unstaged"))}
+          <Files
+            items={status.unstaged}
+            render={(f, depth) => row(f, "unstaged", depth)}
+            folderActions={(files) => (
+              <IconButton
+                label={t("staging.stageFolder")}
+                onClick={() =>
+                  stage.mutate(
+                    files.map((f) => f.path),
+                    { onError: fail },
+                  )
+                }
+              >
+                <ArrowDownToLine size={13} />
+              </IconButton>
+            )}
+          />
           {status.unstaged.length === 0 && status.conflicted.length === 0 && (
             <p className="px-2 py-1.5 text-fg-3">{t("staging.noUnstaged")}</p>
           )}
@@ -278,7 +333,23 @@ export function WipPanel({
           aria-label={t("staging.staged")}
           className="min-h-12 flex-1 overflow-y-auto px-1.5"
         >
-          {status.staged.map((f) => row(f, "staged"))}
+          <Files
+            items={status.staged}
+            render={(f, depth) => row(f, "staged", depth)}
+            folderActions={(files) => (
+              <IconButton
+                label={t("staging.unstageFolder")}
+                onClick={() =>
+                  unstage.mutate(
+                    files.map((f) => f.path),
+                    { onError: fail },
+                  )
+                }
+              >
+                <ArrowUpFromLine size={13} />
+              </IconButton>
+            )}
+          />
           {status.staged.length === 0 && (
             <p className="px-2 py-1.5 text-fg-3">{t("staging.noStaged")}</p>
           )}
@@ -456,53 +527,60 @@ export function CommitInfoPanel({
           title={t("commit.files")}
           count={data?.files.length ?? 0}
           action={
-            data && (
-              <span className="font-mono normal-case tracking-normal">
-                <span className="text-[var(--file-added)]">+{additions}</span>{" "}
-                <span className="text-[var(--file-deleted)]">−{deletions}</span>
-              </span>
-            )
+            <>
+              {data && (
+                <span className="font-mono normal-case tracking-normal">
+                  <span className="text-[var(--file-added)]">+{additions}</span>{" "}
+                  <span className="text-[var(--file-deleted)]">−{deletions}</span>
+                </span>
+              )}
+              <FileViewToggle />
+            </>
           }
         />
         <div className="px-1.5 pb-3">
           {isLoading &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
-          {data?.files.map((f) => (
-            <FileMenu
-              key={f.path}
-              repo={path}
-              path={f.path}
-              exists={f.status !== "deleted"}
-              diff={{ oldPath: f.oldPath, target: { kind: "commit", sha: row.sha } }}
-            >
-              <FileRow
+          <Files
+            items={data?.files ?? []}
+            render={(f, depth) => (
+              <FileMenu
+                key={f.path}
+                repo={path}
                 path={f.path}
-                oldPath={f.oldPath}
-                status={f.status}
-                selected={openPath === `${row.sha}:${f.path}`}
-                onClick={() =>
-                  onOpenFile({
-                    path: f.path,
-                    oldPath: f.oldPath,
-                    status: f.status,
-                    target: { kind: "commit", sha: row.sha },
-                  })
-                }
-                trailing={
-                  <span className="shrink-0 font-mono text-[0.846rem]">
-                    {f.binary ? (
-                      <span className="text-fg-2">{t("commit.binary")}</span>
-                    ) : (
-                      <>
-                        <span className="text-[var(--file-added)]">+{f.additions}</span>{" "}
-                        <span className="text-[var(--file-deleted)]">−{f.deletions}</span>
-                      </>
-                    )}
-                  </span>
-                }
-              />
-            </FileMenu>
-          ))}
+                exists={f.status !== "deleted"}
+                diff={{ oldPath: f.oldPath, target: { kind: "commit", sha: row.sha } }}
+              >
+                <FileRow
+                  path={f.path}
+                  oldPath={f.oldPath}
+                  status={f.status}
+                  depth={depth}
+                  selected={openPath === `${row.sha}:${f.path}`}
+                  onClick={() =>
+                    onOpenFile({
+                      path: f.path,
+                      oldPath: f.oldPath,
+                      status: f.status,
+                      target: { kind: "commit", sha: row.sha },
+                    })
+                  }
+                  trailing={
+                    <span className="shrink-0 font-mono text-[0.846rem]">
+                      {f.binary ? (
+                        <span className="text-fg-2">{t("commit.binary")}</span>
+                      ) : (
+                        <>
+                          <span className="text-[var(--file-added)]">+{f.additions}</span>{" "}
+                          <span className="text-[var(--file-deleted)]">−{f.deletions}</span>
+                        </>
+                      )}
+                    </span>
+                  }
+                />
+              </FileMenu>
+            )}
+          />
           {data && data.files.length === 0 && (
             <p className="px-2 py-1.5 text-fg-3">{t("commit.noFiles")}</p>
           )}
@@ -576,28 +654,39 @@ export function RangePanel({
         <SectionHeader
           title={compare ? t("commit.comparedFiles") : t("commit.combinedFiles")}
           count={files.data?.length ?? 0}
+          action={<FileViewToggle />}
         />
         <div className="px-1.5 pb-3">
           {files.isPending &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
-          {files.data?.map((f) => (
-            <FileMenu key={f.path} repo={path} path={f.path} exists={f.status !== "deleted"}>
-              <FileRow
+          <Files
+            items={files.data ?? []}
+            render={(f, depth) => (
+              <FileMenu
+                key={f.path}
+                repo={path}
                 path={f.path}
-                oldPath={f.oldPath}
-                status={f.status}
-                selected={openPath === `${kind}:${oldest}..${newest}:${f.path}`}
-                onClick={() =>
-                  onOpenFile({
-                    path: f.path,
-                    oldPath: f.oldPath,
-                    status: f.status,
-                    target: { kind, from: oldest, to: newest },
-                  })
-                }
-              />
-            </FileMenu>
-          ))}
+                exists={f.status !== "deleted"}
+                diff={{ oldPath: f.oldPath, target: { kind, from: oldest, to: newest } }}
+              >
+                <FileRow
+                  path={f.path}
+                  oldPath={f.oldPath}
+                  status={f.status}
+                  depth={depth}
+                  selected={openPath === `${kind}:${oldest}..${newest}:${f.path}`}
+                  onClick={() =>
+                    onOpenFile({
+                      path: f.path,
+                      oldPath: f.oldPath,
+                      status: f.status,
+                      target: { kind, from: oldest, to: newest },
+                    })
+                  }
+                />
+              </FileMenu>
+            )}
+          />
           {files.data && files.data.length === 0 && (
             <p className="px-2 py-1.5 text-fg-3">{t("commit.noFiles")}</p>
           )}
