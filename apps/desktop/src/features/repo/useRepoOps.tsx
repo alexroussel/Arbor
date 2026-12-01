@@ -1,9 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { getBackend, IpcFailure, unwrap, type CheckoutKind, type PullMode } from "../../ipc";
+import {
+  getBackend,
+  IpcFailure,
+  unwrap,
+  type CheckoutKind,
+  type PullMode,
+  type ResetMode,
+} from "../../ipc";
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
-import { confirmDialog, promptDialog } from "../../components/Prompt";
+import { choiceDialog, confirmDialog, promptDialog } from "../../components/Prompt";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { remotesKey, statusKey, submodulesKey, worktreesKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
@@ -263,6 +270,75 @@ export function useRepoOps(path: string) {
       await act(
         async () => unwrap(await (await commands()).removeWorktree(path, worktreePath)),
         t("worktrees.removed", { name }),
+      );
+    },
+
+    /** Resets the current branch to `sha` after showing what each mode would do. */
+    async resetTo(sha: string) {
+      let preview;
+      try {
+        preview = unwrap(await (await commands()).resetPreview(path, sha));
+      } catch (e) {
+        fail(e);
+        return;
+      }
+      if (!preview.branch) {
+        toast.error(t("reset.detached"));
+        return;
+      }
+      const short = sha.slice(0, 7);
+      const mode = await choiceDialog({
+        title: t("reset.title", { branch: preview.branch, sha: short }),
+        body: (
+          <>
+            {preview.leaving > 0 && <p>{t("reset.leaving", { count: preview.leaving })}</p>}
+            {preview.arriving > 0 && <p>{t("reset.arriving", { count: preview.arriving })}</p>}
+            <p className="text-fg-2">{t("reset.files", { count: preview.files })}</p>
+          </>
+        ),
+        options: [
+          { value: "soft", label: t("reset.soft"), hint: t("reset.softHint") },
+          { value: "mixed", label: t("reset.mixed"), hint: t("reset.mixedHint") },
+          {
+            value: "hard",
+            label: t("reset.hard"),
+            hint:
+              preview.dirty > 0
+                ? t("reset.hardHintDirty", { count: preview.dirty })
+                : t("reset.hardHint"),
+            danger: true,
+          },
+        ],
+        initial: "mixed",
+        confirm: t("reset.confirm"),
+      });
+      if (!mode) return;
+      await act(
+        async () => unwrap(await (await commands()).resetBranch(path, sha, mode as ResetMode)),
+        t("reset.done", { branch: preview.branch, sha: short }),
+      );
+    },
+
+    /** Asks which remote branch `branch` tracks, among `candidates`. */
+    async pickUpstream(branch: string, candidates: string[]) {
+      const guess = candidates.find((c) => c.endsWith(`/${branch}`)) ?? candidates[0] ?? "";
+      const r = await promptDialog({
+        title: t("refs.setUpstreamTitle", { branch }),
+        body: t("refs.setUpstreamBody"),
+        label: t("refs.remoteBranch"),
+        initial: guess,
+        placeholder: "origin/main",
+        suggestions: candidates,
+        confirm: t("refs.setUpstream"),
+        validate: (v) => (candidates.includes(v.trim()) ? null : t("refs.unknownRemoteBranch")),
+      });
+      if (r) await ops.setUpstream(branch, r.value);
+    },
+
+    async setUpstream(branch: string, upstream: string) {
+      await act(
+        async () => unwrap(await (await commands()).setUpstream(path, branch, upstream)),
+        t("refs.upstreamSet", { branch, upstream }),
       );
     },
 

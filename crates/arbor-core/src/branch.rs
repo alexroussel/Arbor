@@ -411,3 +411,118 @@ pub fn delete_tag(git: &Git, repo: &Path, name: &str) -> Result<()> {
     run(git, repo, &["tag", "-d", name])?;
     Ok(())
 }
+
+// --- reset -----------------------------------------------------------------------------------
+
+/// What a reset keeps of the work between the old and the new commit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum ResetMode {
+    /// Changes stay staged.
+    Soft,
+    /// Changes stay in the working tree, unstaged.
+    Mixed,
+    /// Changes are discarded (after a restore point).
+    Hard,
+}
+
+impl ResetMode {
+    fn flag(self) -> &'static str {
+        match self {
+            ResetMode::Soft => "--soft",
+            ResetMode::Mixed => "--mixed",
+            ResetMode::Hard => "--hard",
+        }
+    }
+}
+
+/// What a reset of the current branch to a commit would change, shown before confirming.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ResetPreview {
+    /// Current branch (`None` when HEAD is detached: resetting is refused).
+    pub branch: Option<String>,
+    /// Commits of the branch that would no longer be on it.
+    pub leaving: u32,
+    /// Commits the branch would gain (the target is not an ancestor).
+    pub arriving: u32,
+    /// Files that differ between the current commit and the target.
+    pub files: u32,
+    /// Uncommitted tracked files a hard reset would discard.
+    pub dirty: u32,
+}
+
+fn count_lines(git: &Git, repo: &Path, args: &[&str]) -> u32 {
+    git.command(args)
+        .cwd(repo)
+        .run()
+        .map(|o| o.stdout.lines().filter(|l| !l.trim().is_empty()).count() as u32)
+        .unwrap_or(0)
+}
+
+fn current_branch(git: &Git, repo: &Path) -> Option<String> {
+    match crate::journal::current_head(git, repo) {
+        Ok(crate::journal::Head::Branch(b)) => Some(b),
+        _ => None,
+    }
+}
+
+pub fn reset_preview(git: &Git, repo: &Path, target: &str) -> Result<ResetPreview> {
+    validate_rev(target)?;
+    Ok(ResetPreview {
+        branch: current_branch(git, repo),
+        leaving: count_lines(git, repo, &["rev-list", &format!("{target}..HEAD")]),
+        arriving: count_lines(git, repo, &["rev-list", &format!("HEAD..{target}")]),
+        files: count_lines(git, repo, &["diff", "--name-only", target, "HEAD", "--"]),
+        dirty: count_lines(git, repo, &["diff", "--name-only", "HEAD", "--"]),
+    })
+}
+
+/// A reset done: what the journal needs to undo it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResetDone {
+    pub branch: String,
+    pub before: String,
+    pub after: String,
+    /// Restore point of the uncommitted changes a hard reset discarded.
+    pub backup: Option<String>,
+}
+
+/// Moves the current branch to `target`. A hard reset first saves uncommitted tracked
+/// changes under `refs/arbor/backup/reset-<time>`; untracked files are never touched.
+pub fn reset(git: &Git, repo: &Path, target: &str, mode: ResetMode) -> Result<ResetDone> {
+    validate_rev(target)?;
+    let branch = current_branch(git, repo).ok_or_else(|| {
+        Error::InvalidInput("HEAD is detached: check out a branch to reset it".into())
+    })?;
+    let before = run(git, repo, &["rev-parse", "HEAD"])?.trim().to_string();
+    let commit = format!("{target}^{{commit}}");
+    let after = run(git, repo, &["rev-parse", "--verify", &commit])?
+        .trim()
+        .to_string();
+    let mut backup = None;
+    if mode == ResetMode::Hard {
+        // `stash create` builds the stash commit without touching the working tree; it
+        // prints nothing when there is nothing to save.
+        let stash = run(git, repo, &["stash", "create", "arbor-backup: reset"])?;
+        let stash = stash.trim();
+        if !stash.is_empty() {
+            let name = format!("{}reset-{}", status::BACKUP_PREFIX, now_secs());
+            run(
+                git,
+                repo,
+                &["update-ref", "-m", "arbor-backup: reset", &name, stash],
+            )?;
+            backup = Some(name);
+        }
+    }
+    run(git, repo, &["reset", "-q", mode.flag(), &after])?;
+    Ok(ResetDone {
+        branch,
+        before,
+        after,
+        backup,
+    })
+}

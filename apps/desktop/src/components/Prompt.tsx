@@ -23,6 +23,8 @@ interface PromptOptions {
   placeholder?: string;
   confirm: string;
   validate?: (value: string) => string | null;
+  /** Values offered while typing. */
+  suggestions?: string[];
   /** Optional second, multi-line field (e.g. a tag message). */
   secondary?: {
     label: string;
@@ -35,7 +37,26 @@ interface PromptOptions {
   };
 }
 
-type Request = (ConfirmOptions | PromptOptions) & { resolve: (v: unknown) => void };
+interface ChoiceOption {
+  value: string;
+  label: string;
+  hint?: ReactNode;
+  /** The confirm button turns red while this option is selected. */
+  danger?: boolean;
+}
+
+interface ChoiceOptions {
+  kind: "choice";
+  title: ReactNode;
+  body?: ReactNode;
+  options: ChoiceOption[];
+  initial: string;
+  confirm: string;
+}
+
+type Request = (ConfirmOptions | PromptOptions | ChoiceOptions) & {
+  resolve: (v: unknown) => void;
+};
 
 const useDialogs = create<{ current: Request | null; set: (r: Request | null) => void }>((set) => ({
   current: null,
@@ -62,7 +83,18 @@ export function promptDialog(
   );
 }
 
-/** Renders the pending confirm / prompt dialog. Mount once. */
+/** Asks to pick one of `options`; resolves the chosen value, or `null` when cancelled. */
+export function choiceDialog(options: Omit<ChoiceOptions, "kind">): Promise<string | null> {
+  return new Promise((resolve) =>
+    useDialogs.getState().set({
+      kind: "choice",
+      ...options,
+      resolve: (v) => resolve(typeof v === "string" ? v : null),
+    }),
+  );
+}
+
+/** Renders the pending confirm / prompt / choice dialog. Mount once. */
 export function DialogHost() {
   const current = useDialogs((s) => s.current);
   if (!current) return null;
@@ -71,7 +103,13 @@ export function DialogHost() {
 
 function DialogBody({ request }: { request: Request }) {
   const { t } = useTranslation();
-  const [value, setValue] = useState(request.kind === "prompt" ? (request.initial ?? "") : "");
+  const [value, setValue] = useState(
+    request.kind === "prompt"
+      ? (request.initial ?? "")
+      : request.kind === "choice"
+        ? request.initial
+        : "",
+  );
   const [secondary, setSecondary] = useState(
     request.kind === "prompt" ? (request.secondary?.initial ?? "") : "",
   );
@@ -81,30 +119,39 @@ function DialogBody({ request }: { request: Request }) {
   };
   const error = request.kind === "prompt" && value ? (request.validate?.(value) ?? null) : null;
   const ready =
-    request.kind === "prompt"
-      ? value.trim().length > 0 &&
-        !error &&
-        (!request.secondary?.required || secondary.trim().length > 0)
-      : !request.typeToConfirm || value === request.typeToConfirm;
+    request.kind === "choice"
+      ? request.options.some((o) => o.value === value)
+      : request.kind === "prompt"
+        ? value.trim().length > 0 &&
+          !error &&
+          (!request.secondary?.required || secondary.trim().length > 0)
+        : !request.typeToConfirm || value === request.typeToConfirm;
   const submit = () => {
     if (!ready) return;
-    close(request.kind === "prompt" ? { value: value.trim(), secondary: secondary.trim() } : true);
+    close(
+      request.kind === "prompt"
+        ? { value: value.trim(), secondary: secondary.trim() }
+        : request.kind === "choice"
+          ? value
+          : true,
+    );
   };
+  const cancelled = request.kind === "confirm" ? false : null;
+  const danger =
+    request.kind === "choice"
+      ? request.options.some((o) => o.value === value && o.danger)
+      : request.kind === "confirm" && request.danger;
   return (
     <Dialog
       open
-      onOpenChange={(o) => !o && close(request.kind === "prompt" ? null : false)}
+      onOpenChange={(o) => !o && close(cancelled)}
       title={request.title}
       footer={
         <>
-          <Button variant="ghost" onClick={() => close(request.kind === "prompt" ? null : false)}>
+          <Button variant="ghost" onClick={() => close(cancelled)}>
             {t("common.cancel")}
           </Button>
-          <Button
-            variant={request.kind === "confirm" && request.danger ? "danger" : "primary"}
-            disabled={!ready}
-            onClick={submit}
-          >
+          <Button variant={danger ? "danger" : "primary"} disabled={!ready} onClick={submit}>
             {request.confirm}
           </Button>
         </>
@@ -125,8 +172,16 @@ function DialogBody({ request }: { request: Request }) {
                 className={inputClass}
                 value={value}
                 placeholder={request.placeholder}
+                list={request.suggestions?.length ? "prompt-suggestions" : undefined}
                 onChange={(e) => setValue(e.target.value)}
               />
+              {request.suggestions && request.suggestions.length > 0 && (
+                <datalist id="prompt-suggestions">
+                  {request.suggestions.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              )}
             </Field>
             {request.secondary && (
               <Field label={request.secondary.label}>
@@ -148,6 +203,32 @@ function DialogBody({ request }: { request: Request }) {
               </Field>
             )}
           </>
+        )}
+        {request.kind === "choice" && (
+          <div role="radiogroup" className="space-y-1.5">
+            {request.options.map((o) => (
+              <label
+                key={o.value}
+                className={`flex cursor-pointer gap-2.5 rounded-ui p-2 ring-1 ${
+                  value === o.value
+                    ? "bg-bg-3 ring-[var(--accent)]"
+                    : "ring-[var(--border)] hover:bg-bg-3"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="choice"
+                  className="mt-0.5 accent-[var(--accent)]"
+                  checked={value === o.value}
+                  onChange={() => setValue(o.value)}
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium text-fg-0">{o.label}</span>
+                  {o.hint && <span className="block text-fg-2">{o.hint}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
         )}
         {request.kind === "confirm" && request.typeToConfirm && (
           <Field label={t("common.typeToConfirm", { text: request.typeToConfirm })}>

@@ -16,7 +16,10 @@ import {
   GitBranchPlus,
   FolderGit2,
   FolderOpen,
+  GitCompare,
+  Link2,
   RefreshCw,
+  RotateCcw,
   Pencil,
   Pin,
   Tag,
@@ -70,6 +73,12 @@ export interface MenuContext {
   filterAuthor: (name: string) => void;
   /** Opens a repository folder (a worktree or submodule) in a tab. */
   openRepo: (path: string) => void;
+  /** Selects HEAD and this commit as a comparison. */
+  compareWithHead: (sha: string) => void;
+  /** Sha checked out (`null` on an unborn branch). */
+  headSha: string | null;
+  /** Remote branch names (`origin/main`…), for "Set upstream". */
+  remoteBranches: string[];
   /** Local branches multi-selected in the left panel. */
   selectedBranches?: string[];
   deleteBranches?: (names: string[]) => void;
@@ -164,6 +173,14 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
             onSelect={() => void ops.addWorktree({ existing: r.short })}
           >
             {t("menu.checkoutInWorktree")}
+          </Item>
+        )}
+        {ctx.remoteBranches.length > 0 && (
+          <Item
+            icon={<Link2 size={13} />}
+            onSelect={() => void ops.pickUpstream(r.short, ctx.remoteBranches)}
+          >
+            {t("menu.setUpstream")}
           </Item>
         )}
         <Item icon={<Pencil size={13} />} onSelect={() => void ops.renameBranch(r.short)}>
@@ -339,6 +356,19 @@ export function CommitMenu({
                 >
                   {t("menu.checkoutCommit")}
                 </Item>
+                {ctx.currentBranch && row.sha !== ctx.headSha && (
+                  <Item icon={<RotateCcw size={13} />} onSelect={() => void ops.resetTo(row.sha)}>
+                    {t("menu.resetHere", { branch: ctx.currentBranch })}
+                  </Item>
+                )}
+                {ctx.headSha && row.sha !== ctx.headSha && (
+                  <Item
+                    icon={<GitCompare size={13} />}
+                    onSelect={() => ctx.compareWithHead(row.sha)}
+                  >
+                    {t("menu.compareWithHead")}
+                  </Item>
+                )}
                 <Separator />
               </>
             )}

@@ -276,3 +276,109 @@ fn recording_clears_redo_and_caps_history() {
     let last = j.state().undo.unwrap();
     assert_eq!(last.detail, format!("b{}", journal::MAX_ENTRIES + 4));
 }
+
+fn reset_entry(f: &Fixture, target: &str, mode: branch::ResetMode) -> Entry {
+    let done = branch::reset(&git(), f.path(), target, mode).unwrap();
+    Entry::Reset {
+        branch: done.branch,
+        mode,
+        before: done.before,
+        after: done.after,
+        backup: done.backup,
+    }
+}
+
+#[test]
+fn reset_modes_preview_and_undo() {
+    let f = repo();
+    let g = git();
+    let base = f.head();
+    f.commit("b.txt", "b\n", "B");
+    let tip = f.commit("c.txt", "c\n", "C");
+
+    let preview = branch::reset_preview(&g, f.path(), &base).unwrap();
+    assert_eq!(preview.branch.as_deref(), Some("main"));
+    assert_eq!(
+        (preview.leaving, preview.arriving, preview.files),
+        (2, 0, 2)
+    );
+    assert_eq!(preview.dirty, 0);
+
+    // Soft: the two commits' changes stay staged; undo restores the tip exactly.
+    let mut j = Journal::default();
+    j.record(reset_entry(&f, &base, branch::ResetMode::Soft));
+    assert_eq!(f.head(), base);
+    assert_eq!(status::status(&g, f.path()).unwrap().staged.len(), 2);
+    assert_eq!(j.state().undo.unwrap().kind, "reset");
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), tip);
+    assert!(status::status(&g, f.path()).unwrap().staged.is_empty());
+    j.redo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), base);
+    j.undo(&g, f.path()).unwrap();
+
+    // Mixed: the changes stay unstaged.
+    j.record(reset_entry(&f, &base, branch::ResetMode::Mixed));
+    let st = status::status(&g, f.path()).unwrap();
+    assert!(st.staged.is_empty() && st.unstaged.len() == 2);
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), tip);
+    assert!(status::status(&g, f.path()).unwrap().unstaged.is_empty());
+}
+
+#[test]
+fn hard_reset_keeps_a_restore_point_that_undo_brings_back() {
+    let f = repo();
+    let g = git();
+    let base = f.head();
+    let tip = f.commit("b.txt", "b\n", "B");
+    f.write("a.txt", "uncommitted\n");
+    f.write("new.txt", "untracked\n");
+    assert_eq!(branch::reset_preview(&g, f.path(), &base).unwrap().dirty, 1);
+
+    let mut j = Journal::default();
+    let entry = reset_entry(&f, &base, branch::ResetMode::Hard);
+    let Entry::Reset { backup, .. } = &entry else {
+        unreachable!()
+    };
+    let backup = backup.clone().expect("dirty work is saved");
+    assert!(backup.starts_with("refs/arbor/backup/reset-"));
+    j.record(entry);
+    assert_eq!(f.head(), base);
+    assert_eq!(f.read("a.txt"), "a\n");
+    assert!(!f.path().join("b.txt").exists());
+    assert_eq!(f.read("new.txt"), "untracked\n", "untracked files are kept");
+
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), tip);
+    assert_eq!(f.read("a.txt"), "uncommitted\n");
+    assert!(f.path().join("b.txt").exists());
+
+    // Redo moves the branch again but keeps the restored changes (git reset --keep).
+    j.redo(&g, f.path()).unwrap();
+    assert_eq!(f.head(), base);
+    assert_eq!(
+        f.read("a.txt"),
+        "uncommitted
+"
+    );
+    // ... and refuses when they touch a file the reset would change.
+    j.undo(&g, f.path()).unwrap();
+    f.write(
+        "b.txt", "edited
+",
+    );
+    assert!(j.redo(&g, f.path()).is_err());
+    assert_eq!(f.head(), tip);
+
+    // A clean hard reset needs no restore point; a detached HEAD is refused.
+    f.git(&["checkout", "-q", "--", "a.txt", "b.txt"]);
+    let clean = branch::reset(&g, f.path(), &base, branch::ResetMode::Hard).unwrap();
+    assert!(clean.backup.is_none());
+    f.git(&["checkout", "-q", "--detach"]);
+    assert!(branch::reset(&g, f.path(), &tip, branch::ResetMode::Soft).is_err());
+    assert!(branch::reset_preview(&g, f.path(), &tip)
+        .unwrap()
+        .branch
+        .is_none());
+}

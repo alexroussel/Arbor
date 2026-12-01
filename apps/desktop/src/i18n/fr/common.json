@@ -386,7 +386,13 @@
     "deleteMany_other": "Supprimer {{count}} branches",
     "deletedMany_one": "{{count}} branche supprimée",
     "deletedMany_other": "{{count}} branches supprimées",
-    "branchCreatedHere": "Branche {{name}} créée"
+    "branchCreatedHere": "Branche {{name}} créée",
+    "setUpstreamTitle": "Définir l'upstream de {{branch}}",
+    "setUpstreamBody": "Pull et push utiliseront cette branche distante.",
+    "remoteBranch": "Branche distante",
+    "setUpstream": "Définir l'upstream",
+    "unknownRemoteBranch": "Pas une branche distante de ce dépôt",
+    "upstreamSet": "{{branch}} suit maintenant {{upstream}}"
   },
   "stash": {
     "title": "Remiser les modifications",
@@ -427,7 +433,10 @@
     "unpin": "Désépingler",
     "byAuthor": "Commits de {{name}}",
     "worktreeHere": "Nouveau worktree ici",
-    "checkoutInWorktree": "Extraire dans un nouveau worktree"
+    "checkoutInWorktree": "Extraire dans un nouveau worktree",
+    "resetHere": "Réinitialiser {{branch}} sur ce commit…",
+    "compareWithHead": "Comparer avec HEAD",
+    "setUpstream": "Définir l'upstream…"
   },
   "auth": {
     "title": "Échec de l'authentification",
@@ -462,7 +471,8 @@
       "discardLines": "abandon de lignes dans {{detail}}",
       "stashCreated": "remise",
       "stashDropped": "suppression de la remise « {{detail}} »",
-      "branchesDeleted": "suppression des branches {{detail}}"
+      "branchesDeleted": "suppression des branches {{detail}}",
+      "reset": "réinitialisation de {{detail}}"
     }
   },
   "palette": {
@@ -650,5 +660,25 @@
       "modified": "modifié",
       "conflict": "conflit"
     }
+  },
+  "reset": {
+    "title": "Réinitialiser {{branch}} sur {{sha}}",
+    "detached": "HEAD est détaché : extrayez une branche pour la réinitialiser.",
+    "leaving_one": "{{count}} commit quittera la branche.",
+    "leaving_other": "{{count}} commits quitteront la branche.",
+    "arriving_one": "{{count}} commit rejoindra la branche.",
+    "arriving_other": "{{count}} commits rejoindront la branche.",
+    "files_one": "{{count}} fichier diffère du commit actuel.",
+    "files_other": "{{count}} fichiers diffèrent du commit actuel.",
+    "soft": "Soft",
+    "softHint": "Garder les modifications indexées.",
+    "mixed": "Mixed",
+    "mixedHint": "Garder les modifications dans la copie de travail, non indexées.",
+    "hard": "Hard",
+    "hardHint": "Abandonner les modifications. Les fichiers non suivis sont conservés.",
+    "hardHintDirty_one": "Abandonner les modifications, dont {{count}} fichier non commité (un point de restauration est conservé). Les fichiers non suivis sont conservés.",
+    "hardHintDirty_other": "Abandonner les modifications, dont {{count}} fichiers non commités (un point de restauration est conservé). Les fichiers non suivis sont conservés.",
+    "confirm": "Réinitialiser",
+    "done": "{{branch}} réinitialisée sur {{sha}}"
   }
 }

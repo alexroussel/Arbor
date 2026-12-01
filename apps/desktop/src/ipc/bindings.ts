@@ -482,6 +482,28 @@ async setUpstream(path: string, branchName: string, upstream: string) : Promise<
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * What resetting the current branch to `target` would change.
+ */
+async resetPreview(path: string, target: string) : Promise<Result<ResetPreview, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("reset_preview", { path, target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Resets the current branch to `target` (journaled; a hard reset keeps a restore point).
+ */
+async resetBranch(path: string, target: string, mode: ResetMode) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("reset_branch", { path, target, mode }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async stashPush(path: string, message: string | null, includeUntracked: boolean) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("stash_push", { path, message, includeUntracked }) };
@@ -953,6 +975,46 @@ refs: boolean }
  */
 export type RepoChanged = { path: string; change: RepoChange }
 export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean }
+/**
+ * What a reset keeps of the work between the old and the new commit.
+ */
+export type ResetMode = 
+/**
+ * Changes stay staged.
+ */
+"soft" | 
+/**
+ * Changes stay in the working tree, unstaged.
+ */
+"mixed" | 
+/**
+ * Changes are discarded (after a restore point).
+ */
+"hard"
+/**
+ * What a reset of the current branch to a commit would change, shown before confirming.
+ */
+export type ResetPreview = { 
+/**
+ * Current branch (`None` when HEAD is detached: resetting is refused).
+ */
+branch: string | null; 
+/**
+ * Commits of the branch that would no longer be on it.
+ */
+leaving: number; 
+/**
+ * Commits the branch would gain (the target is not an ancestor).
+ */
+arriving: number; 
+/**
+ * Files that differ between the current commit and the target.
+ */
+files: number; 
+/**
+ * Uncommitted tracked files a hard reset would discard.
+ */
+dirty: number }
 /**
  * Outcome of a folder scan.
  */

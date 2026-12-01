@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use arbor_core::branch::{self, CheckoutKind, CheckoutResult};
+use arbor_core::branch::{self, CheckoutKind, CheckoutResult, ResetMode, ResetPreview};
 use arbor_core::commit::{self as commit_info, CommitDetails};
 use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
@@ -1066,6 +1066,46 @@ pub async fn set_upstream(
 ) -> IpcResult<()> {
     write(&state, &path, move |git, repo| {
         branch::set_upstream(git, repo, &branch_name, &upstream)
+    })
+    .await
+}
+
+/// What resetting the current branch to `target` would change.
+#[tauri::command]
+#[specta::specta]
+pub async fn reset_preview(
+    state: State<'_, AppState>,
+    path: String,
+    target: String,
+) -> IpcResult<ResetPreview> {
+    let git = state.git.clone();
+    blocking(move || branch::reset_preview(&git, &PathBuf::from(path), &target)).await
+}
+
+/// Resets the current branch to `target` (journaled; a hard reset keeps a restore point).
+#[tauri::command]
+#[specta::specta]
+pub async fn reset_branch(
+    state: State<'_, AppState>,
+    path: String,
+    target: String,
+    mode: ResetMode,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let done = branch::reset(git, repo, &target, mode)?;
+        record(
+            &journals,
+            repo,
+            Entry::Reset {
+                branch: done.branch,
+                mode,
+                before: done.before,
+                after: done.after,
+                backup: done.backup,
+            },
+        );
+        Ok(())
     })
     .await
 }

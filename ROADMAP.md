@@ -66,9 +66,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       `type:stash`, `after:`, `before:`; highlight + counter; filter mode
 - [~] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
   reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
-  copy SHA/message/remote link, create patch) > Note: checkout, branch here, worktree here, tag here, copy SHA/message done.
+  copy SHA/message/remote link, create patch) > Note: checkout, branch here, worktree here, tag here, reset soft/mixed/hard with preview (journaled,
+  restore point before hard), compare with HEAD, copy SHA/message done. Cherry-pick, revert and
+  rebase come with their phase 2.2/2.3 UI; remote link and patches remain.
 - [~] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
-  upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: checkout, pull, push, rename, delete local/remote, copy name done.
+  upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: checkout, pull, push, set upstream, rename, delete local/remote, copy name, hide,
+  solo, pin done. Merge and rebase come with phase 2.2; create PR with phase 3.
 
 ### 1.3 Left panel (List mode)
 
@@ -120,7 +123,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 ### 1.7 Undo / Redo
 
 - [x] Operation journal (reflog + ref snapshots) for checkout, commit, amend, branch
-      create/delete/rename, merge, rebase, reset, cherry-pick, drop, discard > Note: merge, rebase, reset and cherry-pick get their entries with their phase 2 UI; > pulls are journaled as branch moves. The journal lives for the session.
+      create/delete/rename, merge, rebase, reset, cherry-pick, drop, discard > Note: reset is journaled (a hard reset's restore point comes back on undo); merge, rebase and
+      cherry-pick get their entries with their phase 2 UI; > pulls are journaled as branch moves. The journal lives for the session.
 - [x] Toolbar buttons + `Ctrl/Cmd + Z` / `Ctrl/Cmd + Shift + Z` (not in text fields)
 - [x] Undo tooltip names the exact action; non-undoable ops flagged in confirmations
 

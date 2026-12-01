@@ -193,6 +193,22 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     layout,
     setLayout: (patch) => useUi.getState().setGraphLayout(repo.path, patch),
     openRepo: (path) => openRepository.mutate(path),
+    headSha: status.data?.head ?? null,
+    remoteBranches: (meta.data?.refs ?? [])
+      .filter((r) => r.kind === "remote" && !r.short.endsWith("/HEAD"))
+      .map((r) => r.short),
+    compareWithHead: (sha) => {
+      const head = meta.data?.headRow ?? null;
+      if (head === null) return;
+      for (let i = 0; i < (meta.data?.total ?? 0); i++) {
+        if (rows.getRow(i)?.sha !== sha) continue;
+        setOpenDiff(null);
+        setSelection([head, i]);
+        setAnchor(i);
+        setComparing(true);
+        return;
+      }
+    },
     filterAuthor: (name) => search.showQuery(`author:"${name.replace(/"/g, "")}"`),
   };
   const stashCount = meta.data?.refs.filter((r) => r.kind === "stash").length ?? 0;

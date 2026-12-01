@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use crate::branch::ResetMode;
 use crate::git_exec::Git;
 use crate::{Error, Result};
 
@@ -34,6 +35,15 @@ pub enum Entry {
         branch: String,
         before: String,
         after: String,
+    },
+    /// The current branch reset from `before` to `after`; `backup` holds the uncommitted
+    /// changes a hard reset discarded.
+    Reset {
+        branch: String,
+        mode: ResetMode,
+        before: String,
+        after: String,
+        backup: Option<String>,
     },
     Checkout {
         from: Head,
@@ -102,6 +112,10 @@ impl Entry {
             Entry::BranchMoved { label, branch, .. } => {
                 ("branchMoved", format!("{label} {branch}"))
             }
+            Entry::Reset { branch, after, .. } => (
+                "reset",
+                format!("{branch} → {}", after.chars().take(7).collect::<String>()),
+            ),
             Entry::Checkout { to, .. } => (
                 "checkout",
                 match to {
@@ -227,6 +241,41 @@ pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
             // --keep refuses to clobber local changes touching the same files.
             run(git, repo, &["reset", "-q", "--keep", before])?;
         }
+        Entry::Reset {
+            branch,
+            mode,
+            before,
+            after,
+            backup,
+        } => {
+            expect(head_sha(git, repo), after)?;
+            if current_head(git, repo)? != Head::Branch(branch.clone()) {
+                return Err(changed());
+            }
+            match mode {
+                // The kept changes are exactly the difference: moving HEAD back absorbs them.
+                ResetMode::Soft => {
+                    run(git, repo, &["reset", "-q", "--soft", before])?;
+                }
+                ResetMode::Mixed => {
+                    run(git, repo, &["reset", "-q", "--mixed", before])?;
+                }
+                ResetMode::Hard => {
+                    run(git, repo, &["reset", "-q", "--keep", before])?;
+                    // Bring the discarded changes back, unless the working tree already holds
+                    // changes (kept by a redo, or made since): the restore point then stays
+                    // under refs/arbor/backup/ rather than being merged into them.
+                    let clean = git
+                        .command(["diff", "--quiet", "HEAD", "--"])
+                        .cwd(repo)
+                        .run()
+                        .is_ok();
+                    if let (Some(backup), true) = (backup, clean) {
+                        run(git, repo, &["stash", "apply", "-q", "--index", backup])?;
+                    }
+                }
+            }
+        }
         Entry::Checkout { from, to } => {
             if current_head(git, repo)? != *to {
                 return Err(changed());
@@ -323,6 +372,25 @@ pub fn redo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
                 return Err(changed());
             }
             run(git, repo, &["reset", "-q", "--keep", after])?;
+        }
+        Entry::Reset {
+            branch,
+            mode,
+            before,
+            after,
+            ..
+        } => {
+            expect(head_sha(git, repo), before)?;
+            if current_head(git, repo)? != Head::Branch(branch.clone()) {
+                return Err(changed());
+            }
+            // A hard redo keeps changes made since the undo: --keep refuses to clobber them.
+            let flag = match mode {
+                ResetMode::Soft => "--soft",
+                ResetMode::Mixed => "--mixed",
+                ResetMode::Hard => "--keep",
+            };
+            run(git, repo, &["reset", "-q", flag, after])?;
         }
         Entry::Checkout { from, to } => {
             if current_head(git, repo)? != *from {

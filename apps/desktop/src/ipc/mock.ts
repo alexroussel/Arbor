@@ -736,6 +736,23 @@ This change keeps the **task list** responsive and adds tests.
         { id: "meld", name: "Meld", kind: "diff" as const, program: "/usr/bin/meld" },
       ]);
     },
+    async resetPreview(_path, target) {
+      await delay(latency / 3);
+      const head = graphFixture.headRow ?? 0;
+      const row = demoRows.findIndex((r) => r.sha === target);
+      return ok({
+        branch: graphFixture.headBranch,
+        leaving: Math.max(0, row - head),
+        arriving: row >= 0 && row < head ? head - row : 0,
+        files: Math.max(1, Math.abs(row - head) * 2),
+        dirty: wt.staged.length + wt.unstaged.length,
+      });
+    },
+    async resetBranch(_path, target, mode) {
+      await delay(latency);
+      console.info(`reset --${mode} ${target}`);
+      return ok(null);
+    },
     async openDiffInTool(path, target, file, _oldPath, tool) {
       console.info(`diff in ${tool}: ${path} ${file} (${target.kind})`);
       return ok(null);

@@ -386,7 +386,13 @@
     "deleteMany_other": "Delete {{count}} branches",
     "deletedMany_one": "Deleted {{count}} branch",
     "deletedMany_other": "Deleted {{count}} branches",
-    "branchCreatedHere": "Created branch {{name}}"
+    "branchCreatedHere": "Created branch {{name}}",
+    "setUpstreamTitle": "Set the upstream of {{branch}}",
+    "setUpstreamBody": "Pull and push will use this remote branch.",
+    "remoteBranch": "Remote branch",
+    "setUpstream": "Set upstream",
+    "unknownRemoteBranch": "Not a remote branch of this repository",
+    "upstreamSet": "{{branch}} now tracks {{upstream}}"
   },
   "stash": {
     "title": "Stash changes",
@@ -427,7 +433,10 @@
     "unpin": "Unpin",
     "byAuthor": "Show commits by {{name}}",
     "worktreeHere": "New worktree here",
-    "checkoutInWorktree": "Check out in a new worktree"
+    "checkoutInWorktree": "Check out in a new worktree",
+    "resetHere": "Reset {{branch}} to this commit…",
+    "compareWithHead": "Compare with HEAD",
+    "setUpstream": "Set upstream…"
   },
   "auth": {
     "title": "Authentication failed",
@@ -462,7 +471,8 @@
       "discardLines": "discard of lines in {{detail}}",
       "stashCreated": "stash",
       "stashDropped": "deletion of stash “{{detail}}”",
-      "branchesDeleted": "deletion of branches {{detail}}"
+      "branchesDeleted": "deletion of branches {{detail}}",
+      "reset": "reset of {{detail}}"
     }
   },
   "palette": {
@@ -650,5 +660,25 @@
       "modified": "modified",
       "conflict": "conflict"
     }
+  },
+  "reset": {
+    "title": "Reset {{branch}} to {{sha}}",
+    "detached": "HEAD is detached: check out a branch to reset it.",
+    "leaving_one": "{{count}} commit will leave the branch.",
+    "leaving_other": "{{count}} commits will leave the branch.",
+    "arriving_one": "{{count}} commit will join the branch.",
+    "arriving_other": "{{count}} commits will join the branch.",
+    "files_one": "{{count}} file differs from the current commit.",
+    "files_other": "{{count}} files differ from the current commit.",
+    "soft": "Soft",
+    "softHint": "Keep the changes staged.",
+    "mixed": "Mixed",
+    "mixedHint": "Keep the changes in the working tree, unstaged.",
+    "hard": "Hard",
+    "hardHint": "Discard the changes. Untracked files are kept.",
+    "hardHintDirty_one": "Discard the changes, including {{count}} uncommitted file (a restore point is kept). Untracked files are kept.",
+    "hardHintDirty_other": "Discard the changes, including {{count}} uncommitted files (a restore point is kept). Untracked files are kept.",
+    "confirm": "Reset",
+    "done": "{{branch}} reset to {{sha}}"
   }
 }
