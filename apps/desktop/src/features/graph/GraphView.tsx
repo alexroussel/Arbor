@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Skeleton, laneColor } from "@arbor/ui";
 import type { CommitStats, GraphMeta, GraphRef, GraphRow } from "../../ipc";
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { Check } from "lucide-react";
+import { Check, FolderGit2 } from "lucide-react";
 import { DEFAULT_COLUMNS, useUi, type ColumnId } from "../../app/store";
 import { drawGraph, drawWip, graphWidth, type GraphGeometry } from "./drawGraph";
 import { RefPills, groupRefs } from "./RefPills";
@@ -50,6 +50,13 @@ export interface WipInfo {
   files: number;
 }
 
+/** Uncommitted work in another worktree, shown on the commit it has checked out. */
+export interface WorktreeWip {
+  name: string;
+  path: string;
+  changes: number;
+}
+
 interface Props {
   /** Repository path: column order, visibility and widths are saved under it. */
   layoutKey: string;
@@ -73,6 +80,8 @@ interface Props {
   rowMap?: number[] | null;
   /** Inline branch creation from the ghost label of a hovered row; resolves `true` on success. */
   onCreateBranch?: (sha: string, name: string) => Promise<boolean>;
+  /** Dirty linked worktrees, by the sha they have checked out. */
+  worktreeWip?: ReadonlyMap<string, WorktreeWip[]>;
 }
 
 function useElementSize<T extends HTMLElement>() {
@@ -107,6 +116,7 @@ export function GraphView(props: Props) {
     highlight,
     rowMap,
     onCreateBranch,
+    worktreeWip,
   } = props;
   const { t, i18n } = useTranslation();
   const uiTheme = useUi((s) => s.theme);
@@ -580,6 +590,22 @@ export function GraphView(props: Props) {
                             rowHeight={rowHeight}
                           />
                         )}
+                        {row &&
+                          worktreeWip?.get(row.sha)?.map((w) => (
+                            <span
+                              key={w.path}
+                              className="flex shrink-0 items-center gap-1 rounded-[4px] border border-dashed border-fg-3 px-1.5 text-[0.846rem] text-fg-1"
+                              style={{ height: Math.min(20, rowHeight - 6) }}
+                              title={`${w.path}
+${t("worktrees.changes", { count: w.changes })}`}
+                            >
+                              <FolderGit2 size={12} className="text-fg-2" />
+                              <span className="max-w-32 truncate">
+                                {t("worktrees.wip", { name: w.name })}
+                              </span>
+                              <span className="tabular-nums text-warning">{w.changes}</span>
+                            </span>
+                          ))}
                         {onCreateBranch &&
                           row &&
                           row.kind !== "stash" &&

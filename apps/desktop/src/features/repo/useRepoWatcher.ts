@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getBackend } from "../../ipc";
-import { statusKey } from "./useRepoData";
+import { statusKey, submodulesKey, worktreesKey } from "./useRepoData";
 import { lastFetchKey } from "./useAutoFetch";
 
 /**
@@ -24,11 +24,14 @@ export function useRepoWatcher(path: string) {
         if (change.worktree) {
           refresh(statusKey(path));
           refresh(["diff", path]);
+          refresh(worktreesKey(path));
+          refresh(submodulesKey(path));
         }
         if (change.refs) {
           refresh(["graph", path]);
           refresh(statusKey(path));
           refresh(lastFetchKey(path));
+          refresh(worktreesKey(path));
         }
       });
       if (disposed) return false;

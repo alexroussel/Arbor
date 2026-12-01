@@ -14,13 +14,16 @@ import {
   Focus,
   GitBranch,
   GitBranchPlus,
+  FolderGit2,
+  FolderOpen,
+  RefreshCw,
   Pencil,
   Pin,
   Tag,
   Trash2,
   UserRound,
 } from "lucide-react";
-import type { GraphRef, GraphRow, RemoteInfo } from "../../ipc";
+import type { GraphRef, GraphRow, RemoteInfo, Submodule, Worktree } from "../../ipc";
 import type { RepoOps } from "./useRepoOps";
 import type { GraphLayout } from "../../app/store";
 
@@ -65,6 +68,8 @@ export interface MenuContext {
   setLayout: (patch: Partial<GraphLayout>) => void;
   /** Lists the commits of one author (search in filter mode). */
   filterAuthor: (name: string) => void;
+  /** Opens a repository folder (a worktree or submodule) in a tab. */
+  openRepo: (path: string) => void;
   /** Local branches multi-selected in the left panel. */
   selectedBranches?: string[];
   deleteBranches?: (names: string[]) => void;
@@ -152,6 +157,14 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
               {t("toolbar.push")}
             </Item>
           </>
+        )}
+        {!current && (
+          <Item
+            icon={<FolderGit2 size={13} />}
+            onSelect={() => void ops.addWorktree({ existing: r.short })}
+          >
+            {t("menu.checkoutInWorktree")}
+          </Item>
         )}
         <Item icon={<Pencil size={13} />} onSelect={() => void ops.renameBranch(r.short)}>
           {t("menu.rename")}
@@ -311,6 +324,12 @@ export function CommitMenu({
                 >
                   {t("menu.branchHere")}
                 </Item>
+                <Item
+                  icon={<FolderGit2 size={13} />}
+                  onSelect={() => void ops.addWorktree({ start: row.sha })}
+                >
+                  {t("menu.worktreeHere")}
+                </Item>
                 <Item icon={<Tag size={13} />} onSelect={() => void ops.createTag(row.sha)}>
                   {t("menu.tagHere")}
                 </Item>
@@ -402,6 +421,88 @@ export function RemoteMenu({
             onSelect={() => void ops.removeRemote(remote.name)}
           >
             {t("remotes.removeItem", { name: remote.name })}
+          </Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** Context menu of a worktree in the left panel. */
+export function WorktreeMenu({
+  worktree: w,
+  ctx,
+  children,
+}: {
+  worktree: Worktree;
+  ctx: MenuContext;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { ops } = ctx;
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{children}</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className={contentClass}>
+          {!w.isCurrent && !w.prunable && (
+            <Item icon={<FolderOpen size={13} />} onSelect={() => ctx.openRepo(w.path)}>
+              {t("worktrees.open")}
+            </Item>
+          )}
+          <Item icon={<Copy size={13} />} onSelect={() => ops.copy(w.path)}>
+            {t("worktrees.copyPath")}
+          </Item>
+          {!w.isMain && (
+            <>
+              <Separator />
+              <Item
+                icon={<Trash2 size={13} />}
+                danger
+                disabled={w.isCurrent}
+                onSelect={() => void ops.removeWorktree(w.path, w.name)}
+              >
+                {w.prunable ? t("worktrees.prune") : t("worktrees.removeItem")}
+              </Item>
+            </>
+          )}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** Context menu of a submodule in the left panel. */
+export function SubmoduleMenu({
+  submodule: m,
+  repoPath,
+  ctx,
+  children,
+}: {
+  submodule: Submodule;
+  repoPath: string;
+  ctx: MenuContext;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { ops } = ctx;
+  const sep = repoPath.includes("\\") ? "\\" : "/";
+  const full = `${repoPath}${sep}${m.path.split("/").join(sep)}`;
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{children}</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className={contentClass}>
+          {m.state !== "notInitialized" && (
+            <Item icon={<FolderOpen size={13} />} onSelect={() => ctx.openRepo(full)}>
+              {t("submodules.open")}
+            </Item>
+          )}
+          <Item icon={<RefreshCw size={13} />} onSelect={() => void ops.updateSubmodule(m.path)}>
+            {m.state === "notInitialized" ? t("submodules.init") : t("submodules.update")}
+          </Item>
+          <Item icon={<Copy size={13} />} onSelect={() => ops.copy(m.sha)}>
+            {t("menu.copySha")}
           </Item>
         </Menu.Content>
       </Menu.Portal>

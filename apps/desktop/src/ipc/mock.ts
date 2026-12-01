@@ -14,7 +14,9 @@ import type {
   FileChange,
   GraphRef,
   GraphRow,
+  Submodule,
   WorkingStatus,
+  Worktree,
 } from "./bindings";
 
 // Demo history generated from the `demo` fixture repo by `examples/dump_graph.rs`.
@@ -111,6 +113,35 @@ export function createMockBackend(
 
   const emit = (opId: string, event: Parameters<OpEventListener>[0]["event"]) =>
     listeners.forEach((l) => l({ opId, event }));
+
+  const fixRow = demoRefs.find((r) => r.short === "fix/empty-title")?.row ?? 1;
+  let worktrees: Worktree[] = [
+    {
+      path: "/home/demo/code/aurora-web-hotfix",
+      name: "aurora-web-hotfix",
+      branch: "fix/empty-title",
+      head: demoRows[fixRow]?.sha ?? null,
+      isMain: false,
+      isCurrent: false,
+      locked: false,
+      prunable: false,
+      changes: 3,
+    },
+  ];
+  let submodules: Submodule[] = [
+    {
+      path: "vendor/icons",
+      name: "icons",
+      sha: "3f9c2a1d8e7b6c5a4f3e2d1c0b9a8f7e6d5c4b3a",
+      state: "upToDate",
+    },
+    {
+      path: "libs/tokens",
+      name: "tokens",
+      sha: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      state: "notInitialized",
+    },
+  ];
 
   const remember = (info: RepoInfo) => {
     const known = recent.find((r) => r.path === info.path);
@@ -389,6 +420,60 @@ export function createMockBackend(
       wt.staged = [];
       journaled(request.amend ? "amend" : "commit", request.summary);
       return ok("f".repeat(40));
+    },
+    async listWorktrees(path) {
+      await delay(latency / 3);
+      const head = demoRows[graphFixture.headRow ?? 0]?.sha ?? null;
+      return ok([
+        {
+          path,
+          name: nameOf(path),
+          branch: graphFixture.headBranch,
+          head,
+          isMain: true,
+          isCurrent: true,
+          locked: false,
+          prunable: false,
+          changes: wt.staged.length + wt.unstaged.length,
+        },
+        ...worktrees,
+      ]);
+    },
+    async addWorktree(_path, request) {
+      await delay(latency);
+      const ref = [...demoRefs, ...createdBranches].find((r) => r.short === request.branch);
+      worktrees.push({
+        path: request.path,
+        name: nameOf(request.path),
+        branch: request.branch,
+        head: demoRows[ref?.row ?? graphFixture.headRow ?? 0]?.sha ?? null,
+        isMain: false,
+        isCurrent: false,
+        locked: false,
+        prunable: false,
+        changes: 0,
+      });
+      return ok(request.path);
+    },
+    async removeWorktree(_path, worktreePath) {
+      await delay(latency / 2);
+      const target = worktrees.find((w) => w.path === worktreePath);
+      if (target && target.changes > 0)
+        return err(
+          "git_failed",
+          `git exited with status 128: fatal: '${worktreePath}' contains modified or untracked files, use --force to delete it`,
+        );
+      worktrees = worktrees.filter((w) => w.path !== worktreePath);
+      return ok(null);
+    },
+    async listSubmodules() {
+      await delay(latency / 3);
+      return ok(submodules);
+    },
+    async updateSubmodule(_path, path) {
+      await delay(latency * 2);
+      submodules = submodules.map((m) => (m.path === path ? { ...m, state: "upToDate" } : m));
+      return ok(null);
     },
     async listAuthors() {
       await delay(latency / 3);

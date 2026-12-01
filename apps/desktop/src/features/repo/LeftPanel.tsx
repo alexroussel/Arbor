@@ -12,18 +12,20 @@ import {
   Eye,
   EyeOff,
   Focus,
+  FolderGit2,
+  Package,
   Plus,
   Search,
   Tag,
   Trash2,
   X,
 } from "lucide-react";
-import type { GraphRef, RemoteInfo } from "../../ipc";
+import type { GraphRef, RemoteInfo, Submodule, Worktree } from "../../ipc";
 import { fuzzyMatch } from "../../lib/fuzzy";
 import { useUi } from "../../app/store";
 import { TrackingBadge } from "../graph/TrackingBadge";
 
-export type SectionId = "local" | "remote" | "tags" | "stashes";
+export type SectionId = "local" | "remote" | "worktrees" | "tags" | "stashes" | "submodules";
 
 interface TreeNode {
   name: string;
@@ -77,6 +79,13 @@ interface Props {
   /** Eye toggle on a section header: show or hide all its refs in the graph. */
   sectionVisibility?: Partial<Record<SectionId, { shown: boolean; toggle: () => void }>>;
   selectedRow: number | null;
+  worktrees?: Worktree[];
+  wrapWorktree?: (w: Worktree, element: React.ReactElement) => React.ReactNode;
+  submodules?: Submodule[];
+  wrapSubmodule?: (m: Submodule, element: React.ReactElement) => React.ReactNode;
+  /** Double-click on a worktree or submodule: open it in a tab. */
+  onOpenWorktree?: (w: Worktree) => void;
+  onOpenSubmodule?: (m: Submodule) => void;
   /** Local branches picked with Ctrl/Cmd or Shift + click (short names). */
   selection?: string[];
   onSelectionChange?: (names: string[]) => void;
@@ -95,6 +104,12 @@ export function LeftPanel({
   viewFilter,
   sectionVisibility,
   selectedRow,
+  worktrees = [],
+  wrapWorktree,
+  submodules = [],
+  wrapSubmodule,
+  onOpenWorktree,
+  onOpenSubmodule,
   selection = NO_KEYS,
   onSelectionChange,
   onDeleteSelection,
@@ -119,12 +134,101 @@ export function LeftPanel({
     });
   }, [refs, query]);
 
-  const sections: { id: SectionId; title: string; refs: GraphRef[] }[] = [
+  const shownWorktrees = useMemo(() => {
+    const text = parseRefFilter(query).text;
+    return worktrees.filter(
+      (w) =>
+        !text || fuzzyMatch(text, w.name) !== null || fuzzyMatch(text, w.branch ?? "") !== null,
+    );
+  }, [worktrees, query]);
+  const shownSubmodules = useMemo(() => {
+    const text = parseRefFilter(query).text;
+    return submodules.filter((m) => !text || fuzzyMatch(text, m.path) !== null);
+  }, [submodules, query]);
+
+  const sections: { id: SectionId; title: string; refs: GraphRef[]; count?: number }[] = [
     { id: "local", title: t("panel.local"), refs: filtered.filter((r) => r.kind === "local") },
     { id: "remote", title: t("panel.remote"), refs: filtered.filter((r) => r.kind === "remote") },
+    { id: "worktrees", title: t("panel.worktrees"), refs: [], count: shownWorktrees.length },
     { id: "tags", title: t("panel.tags"), refs: filtered.filter((r) => r.kind === "tag") },
     { id: "stashes", title: t("panel.stashes"), refs: filtered.filter((r) => r.kind === "stash") },
+    // Most repositories have none: the section only shows when there is one.
+    ...(submodules.length
+      ? [
+          {
+            id: "submodules" as const,
+            title: t("panel.submodules"),
+            refs: [],
+            count: shownSubmodules.length,
+          },
+        ]
+      : []),
   ];
+
+  const worktreeRow = (w: Worktree) => {
+    const element = (
+      <button
+        key={w.path}
+        className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-2 pl-[21px] text-left hover:bg-bg-3 ${
+          w.isCurrent ? "font-medium text-fg-0" : w.prunable ? "text-fg-3" : "text-fg-1"
+        }`}
+        title={w.prunable ? t("worktrees.missing", { path: w.path }) : w.path}
+        onDoubleClick={() => !w.isCurrent && !w.prunable && onOpenWorktree?.(w)}
+      >
+        {w.isCurrent ? (
+          <Check size={13} className="text-accent" />
+        ) : (
+          <FolderGit2 size={13} className="text-fg-2" />
+        )}
+        <span className="truncate">{w.name}</span>
+        <span className="min-w-0 flex-1 truncate text-[0.885rem] text-fg-3">
+          {w.branch ?? (w.head ? w.head.slice(0, 7) : "")}
+        </span>
+        {w.prunable && (
+          <span className="shrink-0 text-[0.769rem] text-warning">{t("worktrees.gone")}</span>
+        )}
+        {w.changes > 0 && (
+          <span
+            className="shrink-0 rounded-full bg-bg-3 px-1.5 text-[0.769rem] tabular-nums text-warning"
+            title={t("worktrees.changes", { count: w.changes })}
+          >
+            {w.changes}
+          </span>
+        )}
+      </button>
+    );
+    return wrapWorktree ? <Fragment key={w.path}>{wrapWorktree(w, element)}</Fragment> : element;
+  };
+
+  const submoduleRow = (m: Submodule) => {
+    const element = (
+      <button
+        key={m.path}
+        className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-2 pl-[21px] text-left hover:bg-bg-3 ${
+          m.state === "notInitialized" ? "text-fg-3" : "text-fg-1"
+        }`}
+        title={`${m.path} · ${m.sha.slice(0, 7)}`}
+        onDoubleClick={() => m.state !== "notInitialized" && onOpenSubmodule?.(m)}
+      >
+        <Package size={13} className="text-fg-2" />
+        <span className="min-w-0 flex-1 truncate">{m.path}</span>
+        {m.state !== "upToDate" && (
+          <span
+            className={`shrink-0 text-[0.769rem] ${
+              m.state === "conflict"
+                ? "text-danger"
+                : m.state === "modified"
+                  ? "text-warning"
+                  : "text-fg-3"
+            }`}
+          >
+            {t(`submodules.states.${m.state}`)}
+          </span>
+        )}
+      </button>
+    );
+    return wrapSubmodule ? <Fragment key={m.path}>{wrapSubmodule(m, element)}</Fragment> : element;
+  };
 
   const toggle = (key: string) => {
     const next = new Set(collapsed);
@@ -309,7 +413,7 @@ export function LeftPanel({
                   ) : null}
                   <span className="flex-1 text-left">{s.title}</span>
                   <span className="rounded-full bg-bg-3 px-1.5 font-medium tabular-nums">
-                    {s.refs.length}
+                    {s.count ?? s.refs.length}
                   </span>
                 </button>
                 {sectionVisibility?.[s.id] && (
@@ -340,46 +444,50 @@ export function LeftPanel({
                 )}
               </div>
               {open &&
-                (s.id === "remote"
-                  ? remotes.map((remote) => {
-                      const key = `remote-root:${remote}`;
-                      const ropen = !collapsed.has(key) || query !== "";
-                      const info = configured.find((r) => r.name === remote);
-                      const header = (
-                        <button
-                          title={info?.fetchUrl}
-                          className="flex h-6 w-full items-center gap-1 rounded-[4px] px-2 text-left text-fg-1 hover:bg-bg-3"
-                          onClick={() => toggle(key)}
-                          aria-expanded={ropen}
-                        >
-                          {ropen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                          <Cloud size={13} className="text-fg-2" />
-                          {remote}
-                        </button>
-                      );
-                      return (
-                        <div key={key}>
-                          {info && wrapRemote ? wrapRemote(info, header) : header}
-                          {ropen &&
-                            renderTree(
-                              buildTree(
-                                s.refs.filter((r) => r.remote === remote),
-                                (r) => r.short.slice(remote.length + 1),
-                              ),
-                              1,
-                              s.id,
-                            )}
-                        </div>
-                      );
-                    })
-                  : renderTree(
-                      buildTree(s.refs, (r) =>
-                        r.kind === "stash" ? r.short.replace("/", "∕") : r.short,
-                      ),
-                      0,
-                      s.id,
-                    ))}
-              {open && s.refs.length === 0 && remotes.length === 0 && (
+                (s.id === "worktrees"
+                  ? shownWorktrees.map(worktreeRow)
+                  : s.id === "submodules"
+                    ? shownSubmodules.map(submoduleRow)
+                    : s.id === "remote"
+                      ? remotes.map((remote) => {
+                          const key = `remote-root:${remote}`;
+                          const ropen = !collapsed.has(key) || query !== "";
+                          const info = configured.find((r) => r.name === remote);
+                          const header = (
+                            <button
+                              title={info?.fetchUrl}
+                              className="flex h-6 w-full items-center gap-1 rounded-[4px] px-2 text-left text-fg-1 hover:bg-bg-3"
+                              onClick={() => toggle(key)}
+                              aria-expanded={ropen}
+                            >
+                              {ropen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                              <Cloud size={13} className="text-fg-2" />
+                              {remote}
+                            </button>
+                          );
+                          return (
+                            <div key={key}>
+                              {info && wrapRemote ? wrapRemote(info, header) : header}
+                              {ropen &&
+                                renderTree(
+                                  buildTree(
+                                    s.refs.filter((r) => r.remote === remote),
+                                    (r) => r.short.slice(remote.length + 1),
+                                  ),
+                                  1,
+                                  s.id,
+                                )}
+                            </div>
+                          );
+                        })
+                      : renderTree(
+                          buildTree(s.refs, (r) =>
+                            r.kind === "stash" ? r.short.replace("/", "∕") : r.short,
+                          ),
+                          0,
+                          s.id,
+                        ))}
+              {open && (s.count ?? s.refs.length) === 0 && remotes.length === 0 && (
                 <p className="px-6 py-1 text-fg-3">
                   {query ? t("panel.noMatch") : t("panel.empty")}
                 </p>

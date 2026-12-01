@@ -177,7 +177,8 @@
       "local": "New branch from HEAD",
       "remote": "Add remote",
       "tags": "New tag at HEAD",
-      "stashes": "Stash changes"
+      "stashes": "Stash changes",
+      "worktrees": "New worktree"
     },
     "hiddenRef": "{{name}} is hidden from the graph",
     "soloActive_one": "Showing {{count}} branch only",
@@ -190,7 +191,9 @@
     "selected_one": "{{count}} branch selected",
     "selected_other": "{{count}} branches selected",
     "clearSelection": "Clear selection",
-    "deleteSelected": "Delete"
+    "deleteSelected": "Delete",
+    "worktrees": "Worktrees",
+    "submodules": "Submodules"
   },
   "toolbar": {
     "panel": "Panel",
@@ -418,7 +421,9 @@
     "unsolo": "Stop soloing",
     "pin": "Pin to the left",
     "unpin": "Unpin",
-    "byAuthor": "Show commits by {{name}}"
+    "byAuthor": "Show commits by {{name}}",
+    "worktreeHere": "New worktree here",
+    "checkoutInWorktree": "Check out in a new worktree"
   },
   "auth": {
     "title": "Authentication failed",
@@ -605,6 +610,38 @@
       "name": "Name",
       "path": "Location",
       "opened": "Last opened"
+    }
+  },
+  "worktrees": {
+    "newTitle": "New worktree",
+    "newAtTitle": "New worktree at {{sha}}",
+    "newBody": "A new branch is created and checked out in a folder next to this repository.",
+    "create": "Create worktree",
+    "created": "Worktree created in {{path}}",
+    "removeTitle": "Remove the worktree {{name}}?",
+    "removeBody": "Its folder is deleted; its branch stays. Git refuses if it has uncommitted changes.",
+    "remove": "Remove",
+    "removed": "Worktree {{name}} removed",
+    "open": "Open in a tab",
+    "copyPath": "Copy path",
+    "prune": "Forget missing worktree",
+    "removeItem": "Remove worktree",
+    "missing": "Folder not found: {{path}}",
+    "gone": "missing",
+    "changes_one": "{{count}} uncommitted change",
+    "changes_other": "{{count}} uncommitted changes",
+    "wip": "WIP · {{name}}"
+  },
+  "submodules": {
+    "updated": "Submodule {{name}} updated",
+    "open": "Open in a tab",
+    "init": "Initialize and update",
+    "update": "Update to recorded commit",
+    "states": {
+      "upToDate": "up to date",
+      "notInitialized": "not initialized",
+      "modified": "modified",
+      "conflict": "conflict"
     }
   }
 }

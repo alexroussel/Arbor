@@ -177,7 +177,8 @@
       "local": "Nouvelle branche depuis HEAD",
       "remote": "Ajouter un remote",
       "tags": "Nouveau tag sur HEAD",
-      "stashes": "Remiser les modifications"
+      "stashes": "Remiser les modifications",
+      "worktrees": "Nouveau worktree"
     },
     "hiddenRef": "{{name}} est masquée dans le graphe",
     "soloActive_one": "Seule {{count}} branche affichée",
@@ -190,7 +191,9 @@
     "selected_one": "{{count}} branche sélectionnée",
     "selected_other": "{{count}} branches sélectionnées",
     "clearSelection": "Vider la sélection",
-    "deleteSelected": "Supprimer"
+    "deleteSelected": "Supprimer",
+    "worktrees": "Worktrees",
+    "submodules": "Sous-modules"
   },
   "toolbar": {
     "panel": "Panneau",
@@ -418,7 +421,9 @@
     "unsolo": "Ne plus isoler",
     "pin": "Épingler à gauche",
     "unpin": "Désépingler",
-    "byAuthor": "Commits de {{name}}"
+    "byAuthor": "Commits de {{name}}",
+    "worktreeHere": "Nouveau worktree ici",
+    "checkoutInWorktree": "Extraire dans un nouveau worktree"
   },
   "auth": {
     "title": "Échec de l'authentification",
@@ -605,6 +610,38 @@
       "name": "Nom",
       "path": "Emplacement",
       "opened": "Dernière ouverture"
+    }
+  },
+  "worktrees": {
+    "newTitle": "Nouveau worktree",
+    "newAtTitle": "Nouveau worktree sur {{sha}}",
+    "newBody": "Une nouvelle branche est créée et extraite dans un dossier à côté de ce dépôt.",
+    "create": "Créer le worktree",
+    "created": "Worktree créé dans {{path}}",
+    "removeTitle": "Supprimer le worktree {{name}} ?",
+    "removeBody": "Son dossier est supprimé ; sa branche reste. Git refuse s'il contient des modifications non commitées.",
+    "remove": "Supprimer",
+    "removed": "Worktree {{name}} supprimé",
+    "open": "Ouvrir dans un onglet",
+    "copyPath": "Copier le chemin",
+    "prune": "Oublier le worktree manquant",
+    "removeItem": "Supprimer le worktree",
+    "missing": "Dossier introuvable : {{path}}",
+    "gone": "manquant",
+    "changes_one": "{{count}} modification non commitée",
+    "changes_other": "{{count}} modifications non commitées",
+    "wip": "WIP · {{name}}"
+  },
+  "submodules": {
+    "updated": "Sous-module {{name}} mis à jour",
+    "open": "Ouvrir dans un onglet",
+    "init": "Initialiser et mettre à jour",
+    "update": "Mettre au commit enregistré",
+    "states": {
+      "upToDate": "à jour",
+      "notInitialized": "non initialisé",
+      "modified": "modifié",
+      "conflict": "conflit"
     }
   }
 }

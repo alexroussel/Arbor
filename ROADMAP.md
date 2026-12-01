@@ -49,8 +49,10 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Stable lane algorithm in Rust; first-parent straight; lane 0 = current or pinned branch
 - [x] Bézier curves for merges/forks; stable color per branch; freed lanes reused
 - [x] Incremental load: first 2,000 commits immediately, rest in background > Note: the full layout is computed once in Rust (~360 ms for 100k commits), rows are > then streamed in chunks of 500 as the user scrolls.
-- [~] Nodes: commit with avatar (initials by default), smaller merge node, dashed WIP node with
-  file counters, rounded-square stash node, one WIP node per dirty worktree > Note: done except one WIP node per extra worktree.
+- [x] Nodes: commit with avatar (initials by default), smaller merge node, dashed WIP node with
+      file counters, rounded-square stash node, one WIP node per dirty worktree > Note: other dirty
+      worktrees show a dashed "WIP · name" label with their change count on the commit they have
+      checked out (counts refresh every 15 s, other worktrees are not watched).
 - [x] Columns: Branch/Tag, Graph, Message (+ Author, Date, SHA, Changes); show/hide, reorder,
       resize; persisted per repo; author filter > Note: the author filter is "Show commits by …" in
       the commit menu; Changes is off by default (it asks git for line counts of visible rows).
@@ -64,7 +66,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       `type:stash`, `after:`, `before:`; highlight + counter; filter mode
 - [~] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
   reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
-  copy SHA/message/remote link, create patch) > Note: checkout, branch here, tag here, copy SHA/message done.
+  copy SHA/message/remote link, create patch) > Note: checkout, branch here, worktree here, tag here, copy SHA/message done.
 - [~] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
   upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: checkout, pull, push, rename, delete local/remote, copy name done.
 
@@ -72,7 +74,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 - [x] Filter (`Ctrl/Cmd + Alt + F`), fuzzy, `origin/` or `origin:` remote filter
 - [~] Sections: Local, Remote, Pull Requests, Issues, Teams (phase 3), Tags, Stashes,
-  Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters > Note: Local, Remote, Tags, Stashes with counters, collapsible.
+  Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters > Note: Local, Remote, Worktrees, Tags, Stashes, Submodules (shown when there are some) with
+  counters, collapsible; worktrees can be created, opened in a tab, removed or pruned; submodules
+  initialized/updated or opened. PRs, Issues, Teams come with phase 3.
 - [x] Folder tree for `/` branches, collapsed state persisted
 - [x] Multi-select delete with confirmation listing the branches (Ctrl/Cmd or Shift + click in the left panel; undone in one step)
 - [x] "+" button on each section header

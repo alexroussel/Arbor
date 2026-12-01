@@ -23,7 +23,7 @@ import { Skeleton } from "@arbor/ui";
 import type { GraphRef, RepoInfo } from "../../ipc";
 import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
-import { GraphView } from "../graph/GraphView";
+import { GraphView, type WorktreeWip } from "../graph/GraphView";
 import type { DiffFile } from "../diff/DiffView";
 
 const DiffView = lazy(() => import("../diff/DiffView"));
@@ -41,10 +41,17 @@ function diffKey(f: DiffFile) {
 import { useGraphMeta, useGraphRows } from "../graph/useGraph";
 import { LeftPanel } from "./LeftPanel";
 import { CommitInfoPanel, RangePanel, WipPanel } from "./CommitPanel";
-import { useRemotes, useWorkingStatus } from "./useRepoData";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { useRemotes, useSubmodules, useWorkingStatus, useWorktrees } from "./useRepoData";
+import { useErrorMessage, useOpenRepository } from "../welcome/useRepoActions";
 import { useRepoOps } from "./useRepoOps";
-import { CommitMenu, RefMenu, RemoteMenu, type MenuContext } from "./menus";
+import {
+  CommitMenu,
+  RefMenu,
+  RemoteMenu,
+  SubmoduleMenu,
+  WorktreeMenu,
+  type MenuContext,
+} from "./menus";
 import { PullButton } from "./PullButton";
 import { useUndo } from "./useUndo";
 import { useAutoFetch } from "./useAutoFetch";
@@ -148,6 +155,21 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     [tracking],
   );
   const remotes = useRemotes(repo.path);
+  const worktrees = useWorktrees(repo.path);
+  const submodules = useSubmodules(repo.path);
+  const openRepository = useOpenRepository();
+  // This worktree's own changes are the WIP row; the others get a label on their commit.
+  const worktreeWip = useMemo(() => {
+    const map = new Map<string, WorktreeWip[]>();
+    for (const w of worktrees.data ?? []) {
+      if (w.isCurrent || !w.head || w.changes === 0) continue;
+      map.set(w.head, [
+        ...(map.get(w.head) ?? []),
+        { name: w.name, path: w.path, changes: w.changes },
+      ]);
+    }
+    return map;
+  }, [worktrees.data]);
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
   const hasUpstream = Boolean(status.data?.upstream);
@@ -170,6 +192,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     hasUpstream,
     layout,
     setLayout: (patch) => useUi.getState().setGraphLayout(repo.path, patch),
+    openRepo: (path) => openRepository.mutate(path),
     filterAuthor: (name) => search.showQuery(`author:"${name.replace(/"/g, "")}"`),
   };
   const stashCount = meta.data?.refs.filter((r) => r.kind === "stash").length ?? 0;
@@ -413,9 +436,27 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     onAdd={{
                       local: () => void ops.createBranch(null),
                       remote: () => void ops.addRemote(),
+                      worktrees: () => void ops.addWorktree({}),
                       tags: () => void ops.createTag("HEAD"),
                       // Nothing to stash in a clean working tree.
                       stashes: dirty > 0 ? () => void ops.stash() : undefined,
+                    }}
+                    worktrees={worktrees.data}
+                    wrapWorktree={(w, el) => (
+                      <WorktreeMenu worktree={w} ctx={menuCtx}>
+                        {el}
+                      </WorktreeMenu>
+                    )}
+                    onOpenWorktree={(w) => openRepository.mutate(w.path)}
+                    submodules={submodules.data}
+                    wrapSubmodule={(m, el) => (
+                      <SubmoduleMenu submodule={m} repoPath={repo.path} ctx={menuCtx}>
+                        {el}
+                      </SubmoduleMenu>
+                    )}
+                    onOpenSubmodule={(m) => {
+                      const sep = repo.path.includes("\\") ? "\\" : "/";
+                      openRepository.mutate(repo.path + sep + m.path.split("/").join(sep));
                     }}
                     wrapRemote={(r, el) => (
                       <RemoteMenu remote={r} ctx={menuCtx}>
@@ -487,6 +528,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                         </CommitMenu>
                       )}
                       onCreateBranch={(sha, name) => ops.createBranchAt(name, sha)}
+                      worktreeWip={worktreeWip}
                       onActivate={(i, refs) => {
                         const local = refs.find((r) => r.kind === "local");
                         const remote = refs.find((r) => r.kind === "remote");

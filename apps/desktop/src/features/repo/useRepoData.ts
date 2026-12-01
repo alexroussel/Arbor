@@ -10,6 +10,27 @@ export function useRemotes(path: string) {
     queryFn: async () => unwrap(await (await getBackend()).commands.listRemotes(path)),
   });
 }
+export const worktreesKey = (path: string) => ["worktrees", path] as const;
+export const submodulesKey = (path: string) => ["submodules", path] as const;
+
+export function useWorktrees(path: string) {
+  return useQuery({
+    queryKey: worktreesKey(path),
+    queryFn: async () => unwrap(await (await getBackend()).commands.listWorktrees(path)),
+    // Other worktrees are not watched: their change counts refresh on a slow timer.
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useSubmodules(path: string) {
+  return useQuery({
+    queryKey: submodulesKey(path),
+    queryFn: async () => unwrap(await (await getBackend()).commands.listSubmodules(path)),
+    refetchOnWindowFocus: true,
+  });
+}
+
 export const detailsKey = (path: string, sha: string) => ["commit", path, sha] as const;
 
 export function useWorkingStatus(path: string) {

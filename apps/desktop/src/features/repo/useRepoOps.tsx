@@ -5,7 +5,7 @@ import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
 import { confirmDialog, promptDialog } from "../../components/Prompt";
 import { useErrorMessage } from "../welcome/useRepoActions";
-import { remotesKey, statusKey } from "./useRepoData";
+import { remotesKey, statusKey, submodulesKey, worktreesKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
 import { isValidRefName } from "../../lib/refName";
 
@@ -27,6 +27,8 @@ export function useRepoOps(path: string) {
       qc.invalidateQueries({ queryKey: ["journal", path] }),
       qc.invalidateQueries({ queryKey: ["last-fetch", path] }),
       qc.invalidateQueries({ queryKey: remotesKey(path) }),
+      qc.invalidateQueries({ queryKey: worktreesKey(path) }),
+      qc.invalidateQueries({ queryKey: submodulesKey(path) }),
     ]);
   };
 
@@ -207,6 +209,67 @@ export function useRepoOps(path: string) {
             }),
           ),
         t("sync.forcePushed"),
+      );
+    },
+
+    /**
+     * Creates a linked worktree in a folder next to the repository (`<repo>-<branch>`).
+     * `existing`: check out that local branch; otherwise ask for a new branch at `start`.
+     */
+    async addWorktree(options: { existing?: string; start?: string | null }) {
+      let branch = options.existing;
+      if (!branch) {
+        const r = await promptDialog({
+          title: options.start
+            ? t("worktrees.newAtTitle", { sha: options.start.slice(0, 7) })
+            : t("worktrees.newTitle"),
+          body: t("worktrees.newBody"),
+          label: t("refs.branchName"),
+          placeholder: "feature/my-change",
+          confirm: t("worktrees.create"),
+          validate: validateRef,
+        });
+        if (!r) return;
+        branch = r.value;
+      }
+      const sep = path.includes("\\") ? "\\" : "/";
+      const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+      const folder = `${path.slice(0, cut)}${sep}${path.slice(cut + 1)}-${branch.replace(/[\\/]/g, "-")}`;
+      const name = branch;
+      await act(
+        async () =>
+          unwrap(
+            await (
+              await commands()
+            ).addWorktree(path, {
+              path: folder,
+              branch: name,
+              create: !options.existing,
+              start: options.existing ? null : (options.start ?? null),
+            }),
+          ),
+        (created) => t("worktrees.created", { path: created }),
+      );
+    },
+
+    async removeWorktree(worktreePath: string, name: string) {
+      const ok = await confirmDialog({
+        title: t("worktrees.removeTitle", { name }),
+        body: t("worktrees.removeBody"),
+        confirm: t("worktrees.remove"),
+        danger: true,
+      });
+      if (!ok) return;
+      await act(
+        async () => unwrap(await (await commands()).removeWorktree(path, worktreePath)),
+        t("worktrees.removed", { name }),
+      );
+    },
+
+    async updateSubmodule(submodule: string) {
+      await act(
+        async () => unwrap(await (await commands()).updateSubmodule(path, submodule)),
+        t("submodules.updated", { name: submodule }),
       );
     },
 
