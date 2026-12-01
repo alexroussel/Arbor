@@ -285,7 +285,19 @@
     "binary": "Fichier binaire",
     "before": "Avant",
     "after": "Après",
-    "noChanges": "Aucune modification textuelle"
+    "noChanges": "Aucune modification textuelle",
+    "image": {
+      "mode": "Comparaison d’images",
+      "side": "Côte à côte",
+      "swipe": "Balayage",
+      "difference": "Différence",
+      "slider": "Séparation avant / après",
+      "added": "Ajoutée",
+      "deleted": "Supprimée",
+      "differenceHint": "Les pixels identiques sont noirs ; plus un pixel est clair, plus le changement est grand.",
+      "viewImage": "Voir comme image",
+      "viewText": "Voir comme texte"
+    }
   },
   "common": {
     "cancel": "Annuler",

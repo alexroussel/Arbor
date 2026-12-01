@@ -210,12 +210,30 @@ impl GitCommand {
         self.run_with(&CancelToken::new(), |_| {})
     }
 
+    /// Runs to completion and returns stdout untouched (file contents, images).
+    pub fn run_bytes(self) -> Result<Vec<u8>> {
+        self.run_raw(&CancelToken::new(), |_| {})
+            .map(|(out, _)| out)
+    }
+
     /// Runs the command, forwarding progress updates and honouring cancellation.
     pub fn run_with(
         self,
         cancel: &CancelToken,
-        mut on_progress: impl FnMut(Progress),
+        on_progress: impl FnMut(Progress),
     ) -> Result<GitOutput> {
+        let (stdout, stderr) = self.run_raw(cancel, on_progress)?;
+        Ok(GitOutput {
+            stdout: String::from_utf8_lossy(&stdout).into_owned(),
+            stderr,
+        })
+    }
+
+    fn run_raw(
+        self,
+        cancel: &CancelToken,
+        mut on_progress: impl FnMut(Progress),
+    ) -> Result<(Vec<u8>, String)> {
         let mut cmd = Command::new(&self.program);
         cmd.args(&self.args)
             .env("LC_ALL", "C")
@@ -302,8 +320,7 @@ impl GitCommand {
             thread::sleep(Duration::from_millis(15));
         };
 
-        let stdout =
-            String::from_utf8_lossy(&stdout_handle.join().unwrap_or_default()).into_owned();
+        let stdout = stdout_handle.join().unwrap_or_default();
         let stderr_bytes = stderr_handle.join().unwrap_or_default();
         for line in line_rx.try_iter() {
             if let Some(p) = Progress::parse(&line) {
@@ -313,7 +330,7 @@ impl GitCommand {
         let stderr = String::from_utf8_lossy(&stderr_bytes).into_owned();
 
         if status.success() {
-            Ok(GitOutput { stdout, stderr })
+            Ok((stdout, stderr))
         } else {
             Err(Error::GitFailed {
                 code: status.code(),

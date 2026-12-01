@@ -7,6 +7,8 @@ export type Theme = "dark" | "light" | "high-contrast";
 export const THEMES: Theme[] = ["dark", "light", "high-contrast"];
 
 export type DiffMode = "hunk" | "inline" | "split";
+/** How the image diff shows both versions. */
+export type ImageDiffMode = "side" | "swipe" | "difference";
 
 /** Minutes between background fetches; 0 turns auto-fetch off. */
 export const AUTO_FETCH_STEPS = [0, 1, 5, 10, 30] as const;
@@ -56,6 +58,7 @@ export interface DiffPrefs {
   diffWrap: boolean;
   diffMinimap: boolean;
   diffIgnoreWhitespace: boolean;
+  imageDiffMode: ImageDiffMode;
 }
 
 export type Tab =
@@ -218,6 +221,7 @@ export const useUi = create<UiState>()(
       diffWrap: false,
       diffMinimap: false,
       diffIgnoreWhitespace: false,
+      imageDiffMode: "side",
       setDiffPref: (prefs) => set(prefs),
       graphDensity: "comfortable",
       dimMerges: false,
@@ -337,6 +341,7 @@ export const useUi = create<UiState>()(
         diffWrap: s.diffWrap,
         diffMinimap: s.diffMinimap,
         diffIgnoreWhitespace: s.diffIgnoreWhitespace,
+        imageDiffMode: s.imageDiffMode,
         dimMerges: s.dimMerges,
         leftPanel: s.leftPanel,
         rightPanel: s.rightPanel,

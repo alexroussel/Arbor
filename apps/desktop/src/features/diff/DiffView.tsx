@@ -6,6 +6,8 @@ import {
   ArrowUpFromLine,
   ChevronDown,
   ChevronUp,
+  FileCode,
+  Image as ImageIcon,
   Map as MapIcon,
   Save,
   Trash2,
@@ -18,6 +20,8 @@ import { useUi, type DiffMode } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { toast } from "../../components/Toaster";
 import { formatKeys } from "../../lib/keys";
+import { formatBytes, isImagePath } from "../../lib/files";
+import { ImageDiff } from "./ImageDiff";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useRepoMutation } from "../repo/useRepoData";
 import { StatusBadge } from "../repo/FileList";
@@ -32,12 +36,6 @@ export interface DiffFile {
 }
 
 const MODES: DiffMode[] = ["hunk", "inline", "split"];
-
-function formatBytes(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MiB`;
-}
 
 function Toggle({
   label,
@@ -95,6 +93,14 @@ export default function DiffView({
         ).commands.fileDiff(repoPath, file.target, file.path, file.oldPath),
       ),
   });
+
+  // The text view of an image is remembered for that file only.
+  const [textFor, setTextFor] = useState<string | null>(null);
+  const asText = textFor === file.path;
+  // Images open in the image viewer; text images (SVG) can switch to the text diff.
+  const image = isImagePath(file.path) && !!diff.data;
+  const showImage = image && (!!diff.data?.binary || !asText);
+  const textual = !!diff.data && !diff.data.binary && !showImage;
 
   const kind = file.target.kind;
   const editable = kind === "unstaged" && file.status !== "deleted";
@@ -334,67 +340,80 @@ export default function DiffView({
           <span className="font-medium">{file.path.slice(slash + 1)}</span>
           {slash >= 0 && <span className="ml-1.5 text-fg-3">{file.path.slice(0, slash)}</span>}
         </span>
-        {!diff.data?.binary && (
+        {textual && (
           <span className="shrink-0 font-mono text-[0.846rem]">
             <span className="text-[var(--file-added)]">+{additions}</span>{" "}
             <span className="text-[var(--file-deleted)]">−{deletions}</span>
           </span>
         )}
         <span className="flex-1" />
-        <div
-          role="radiogroup"
-          aria-label={t("diff.mode")}
-          className="flex rounded-ui bg-bg-2 p-0.5"
-        >
-          {MODES.map((m) => (
-            <button
-              key={m}
-              role="radio"
-              aria-checked={mode === m}
-              className={`h-6 rounded-[4px] px-2 text-[0.885rem] ${
-                mode === m ? "bg-bg-4 text-fg-0" : "text-fg-2 hover:text-fg-0"
-              }`}
-              onClick={() => setDiffPref({ diffMode: m })}
+        {image && !diff.data?.binary && (
+          <Toggle
+            label={t(showImage ? "diff.image.viewText" : "diff.image.viewImage")}
+            active={false}
+            onClick={() => setTextFor(showImage ? file.path : null)}
+          >
+            {showImage ? <FileCode size={15} /> : <ImageIcon size={15} />}
+          </Toggle>
+        )}
+        {textual && (
+          <>
+            <div
+              role="radiogroup"
+              aria-label={t("diff.mode")}
+              className="flex rounded-ui bg-bg-2 p-0.5"
             >
-              {t(`diff.modes.${m}`)}
-            </button>
-          ))}
-        </div>
-        <Toggle
-          label={t("diff.prev")}
-          active={false}
-          onClick={() => editorRef.current?.goToDiff("previous")}
-        >
-          <ChevronUp size={15} />
-        </Toggle>
-        <Toggle
-          label={t("diff.next")}
-          active={false}
-          onClick={() => editorRef.current?.goToDiff("next")}
-        >
-          <ChevronDown size={15} />
-        </Toggle>
-        <Toggle
-          label={t("diff.ignoreWhitespace")}
-          active={ignoreWhitespace}
-          onClick={() => setDiffPref({ diffIgnoreWhitespace: !ignoreWhitespace })}
-        >
-          <span className="font-mono text-[0.846rem]">␣</span>
-        </Toggle>
-        <Toggle
-          label={t("diff.wrap")}
-          active={wrap}
-          onClick={() => setDiffPref({ diffWrap: !wrap })}
-        >
-          <WrapText size={15} />
-        </Toggle>
-        <Toggle
-          label={t("diff.minimap")}
-          active={minimap}
-          onClick={() => setDiffPref({ diffMinimap: !minimap })}
-        >
-          <MapIcon size={15} />
-        </Toggle>
+              {MODES.map((m) => (
+                <button
+                  key={m}
+                  role="radio"
+                  aria-checked={mode === m}
+                  className={`h-6 rounded-[4px] px-2 text-[0.885rem] ${
+                    mode === m ? "bg-bg-4 text-fg-0" : "text-fg-2 hover:text-fg-0"
+                  }`}
+                  onClick={() => setDiffPref({ diffMode: m })}
+                >
+                  {t(`diff.modes.${m}`)}
+                </button>
+              ))}
+            </div>
+            <Toggle
+              label={t("diff.prev")}
+              active={false}
+              onClick={() => editorRef.current?.goToDiff("previous")}
+            >
+              <ChevronUp size={15} />
+            </Toggle>
+            <Toggle
+              label={t("diff.next")}
+              active={false}
+              onClick={() => editorRef.current?.goToDiff("next")}
+            >
+              <ChevronDown size={15} />
+            </Toggle>
+            <Toggle
+              label={t("diff.ignoreWhitespace")}
+              active={ignoreWhitespace}
+              onClick={() => setDiffPref({ diffIgnoreWhitespace: !ignoreWhitespace })}
+            >
+              <span className="font-mono text-[0.846rem]">␣</span>
+            </Toggle>
+            <Toggle
+              label={t("diff.wrap")}
+              active={wrap}
+              onClick={() => setDiffPref({ diffWrap: !wrap })}
+            >
+              <WrapText size={15} />
+            </Toggle>
+            <Toggle
+              label={t("diff.minimap")}
+              active={minimap}
+              onClick={() => setDiffPref({ diffMinimap: !minimap })}
+            >
+              <MapIcon size={15} />
+            </Toggle>
+          </>
+        )}
         <Toggle label={t("diff.close")} active={false} onClick={onClose}>
           <X size={15} />
         </Toggle>
@@ -479,14 +498,26 @@ export default function DiffView({
         <div
           ref={host}
           className="absolute inset-0"
-          style={{ visibility: diff.data?.binary ? "hidden" : "visible" }}
+          style={{ visibility: textual ? "visible" : "hidden" }}
         />
         {diff.isError && (
           <div className="absolute inset-0 flex items-center justify-center bg-bg-1 text-danger">
             {errorMessage(diff.error)}
           </div>
         )}
-        {diff.data?.binary && (
+        {showImage && diff.data && (
+          <div className="absolute inset-0">
+            <ImageDiff
+              repoPath={repoPath}
+              target={file.target}
+              path={file.path}
+              oldPath={file.oldPath}
+              oldSize={diff.data.oldSize}
+              newSize={diff.data.newSize}
+            />
+          </div>
+        )}
+        {diff.data?.binary && !showImage && (
           <div className="absolute inset-0 flex items-center justify-center bg-bg-1">
             <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1.5 rounded-ui bg-bg-2 p-5">
               <dt className="col-span-2 mb-1 font-semibold">{t("diff.binary")}</dt>
@@ -501,7 +532,7 @@ export default function DiffView({
             </dl>
           </div>
         )}
-        {diff.data && !diff.data.binary && diff.data.hunks.length === 0 && (
+        {textual && diff.data.hunks.length === 0 && (
           <div className="pointer-events-none absolute inset-x-0 top-10 text-center text-fg-2">
             {t("diff.noChanges")}
           </div>

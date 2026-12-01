@@ -285,7 +285,19 @@
     "binary": "Binary file",
     "before": "Before",
     "after": "After",
-    "noChanges": "No textual changes"
+    "noChanges": "No textual changes",
+    "image": {
+      "mode": "Image comparison",
+      "side": "Side by side",
+      "swipe": "Swipe",
+      "difference": "Difference",
+      "slider": "Before / after split",
+      "added": "Added",
+      "deleted": "Deleted",
+      "differenceHint": "Identical pixels are black; the brighter a pixel, the bigger the change.",
+      "viewImage": "View as image",
+      "viewText": "View as text"
+    }
   },
   "common": {
     "cancel": "Cancel",

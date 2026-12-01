@@ -282,3 +282,51 @@ fn compares_two_commits_directly() {
     .unwrap();
     assert_eq!((d.old_text.as_str(), d.new_text.as_str()), ("a1\n", "a2\n"));
 }
+
+/// A tiny PNG-like payload: the PNG signature holds bytes that are not valid UTF-8.
+const PNG_A: &[u8] = &[
+    0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0xff, 0xfe, 1,
+];
+const PNG_B: &[u8] = &[
+    0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0xc3, 0x28, 2,
+];
+
+#[test]
+fn image_sides_are_byte_exact() {
+    let f = repo();
+    let g = git();
+    std::fs::write(f.path().join("logo.png"), PNG_A).unwrap();
+    f.git(&["add", "logo.png"]);
+    f.git(&["commit", "-q", "-m", "Logo"]);
+    let first = f.head();
+    std::fs::write(f.path().join("logo.png"), PNG_B).unwrap();
+
+    let unstaged =
+        diff::file_images(&g, f.path(), &DiffTarget::Unstaged, "logo.png", None).unwrap();
+    assert_eq!(unstaged.mime, "image/png");
+    assert_eq!(unstaged.old.as_deref(), Some(PNG_A));
+    assert_eq!(unstaged.new.as_deref(), Some(PNG_B));
+
+    let added = diff::file_images(
+        &g,
+        f.path(),
+        &DiffTarget::Commit { sha: first.clone() },
+        "logo.png",
+        None,
+    )
+    .unwrap();
+    assert_eq!(added.old, None, "added in that commit");
+    assert_eq!(added.new.as_deref(), Some(PNG_A));
+
+    // The binary diff reports the true sizes, not those of a lossy text decoding.
+    let d = diff::file_diff(&g, f.path(), &DiffTarget::Unstaged, "logo.png", None).unwrap();
+    assert!(d.binary);
+    assert_eq!(
+        (d.old_size, d.new_size),
+        (PNG_A.len() as u64, PNG_B.len() as u64)
+    );
+
+    assert!(diff::file_images(&g, f.path(), &DiffTarget::Unstaged, "f.txt", None).is_err());
+    assert_eq!(diff::image_mime("a/B.JPEG"), Some("image/jpeg"));
+    assert_eq!(diff::image_mime("Makefile"), None);
+}

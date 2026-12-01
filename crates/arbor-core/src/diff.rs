@@ -127,29 +127,28 @@ pub fn parse_hunks(diff: &str) -> Vec<Hunk> {
 }
 
 fn show(git: &Git, repo: &Path, spec: &str) -> Option<Vec<u8>> {
-    git.command(["show", spec])
-        .cwd(repo)
-        .run()
-        .ok()
-        .map(|o| o.stdout.into_bytes())
+    git.command(["show", spec]).cwd(repo).run_bytes().ok()
 }
 
 fn looks_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8000).any(|&b| b == 0)
 }
 
-/// Diff of one file, with full contents for side-by-side display.
-pub fn file_diff(
+/// Both versions of a file for `target` (`None` for a missing side), and the git
+/// arguments that produce their diff.
+type Sides = (Option<Vec<u8>>, Option<Vec<u8>>, Vec<String>);
+
+fn sides(
     git: &Git,
     repo: &Path,
     target: &DiffTarget,
     path: &str,
     old_path: Option<&str>,
-) -> Result<FileDiff> {
+) -> Result<Sides> {
     validate_path(path)?;
     let old_name = old_path.unwrap_or(path);
     validate_path(old_name)?;
-    let (old, new, diff_args): (Option<Vec<u8>>, Option<Vec<u8>>, Vec<String>) = match target {
+    Ok(match target {
         DiffTarget::Unstaged => (
             show(git, repo, &format!(":{old_name}")),
             std::fs::read(repo.join(path)).ok(),
@@ -207,7 +206,70 @@ pub fn file_diff(
             let new = show(git, repo, &format!("{to}:{path}"));
             (old, new, vec!["diff".into(), from.clone(), to.clone()])
         }
-    };
+    })
+}
+
+/// Largest image sent to the image viewer, per side.
+pub const MAX_IMAGE_BYTES: usize = 20 * 1024 * 1024;
+
+/// Both versions of an image file, for the image diff viewer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImagePair {
+    /// MIME type from the file extension (`image/png`…).
+    pub mime: String,
+    pub old: Option<Vec<u8>>,
+    pub new: Option<Vec<u8>>,
+}
+
+/// MIME type of the image formats the viewer shows, from the path's extension.
+pub fn image_mime(path: &str) -> Option<&'static str> {
+    let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "avif" => "image/avif",
+        "svg" => "image/svg+xml",
+        _ => return None,
+    })
+}
+
+/// Old and new contents of an image file; a side larger than [`MAX_IMAGE_BYTES`] fails.
+pub fn file_images(
+    git: &Git,
+    repo: &Path,
+    target: &DiffTarget,
+    path: &str,
+    old_path: Option<&str>,
+) -> Result<ImagePair> {
+    let mime =
+        image_mime(path).ok_or_else(|| Error::InvalidInput(format!("not an image: {path}")))?;
+    let (old, new, _) = sides(git, repo, target, path, old_path)?;
+    if [&old, &new]
+        .iter()
+        .any(|s| s.as_ref().is_some_and(|b| b.len() > MAX_IMAGE_BYTES))
+    {
+        return Err(Error::InvalidInput(format!("image too large: {path}")));
+    }
+    Ok(ImagePair {
+        mime: mime.to_string(),
+        old,
+        new,
+    })
+}
+
+/// Diff of one file, with full contents for side-by-side display.
+pub fn file_diff(
+    git: &Git,
+    repo: &Path,
+    target: &DiffTarget,
+    path: &str,
+    old_path: Option<&str>,
+) -> Result<FileDiff> {
+    let (old, new, diff_args) = sides(git, repo, target, path, old_path)?;
     let binary =
         old.as_deref().is_some_and(looks_binary) || new.as_deref().is_some_and(looks_binary);
     let hunks = if binary {

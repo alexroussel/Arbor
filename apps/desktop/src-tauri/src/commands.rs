@@ -627,6 +627,47 @@ pub async fn file_diff(
     .await
 }
 
+/// Both versions of an image, as `data:` URLs (`None` for a missing side).
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageSides {
+    pub old: Option<String>,
+    pub new: Option<String>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn file_images(
+    state: State<'_, AppState>,
+    path: String,
+    target: DiffTarget,
+    file: String,
+    old_path: Option<String>,
+) -> IpcResult<ImageSides> {
+    use base64::Engine;
+    let git = state.git.clone();
+    blocking(move || {
+        let pair = diff::file_images(
+            &git,
+            &PathBuf::from(path),
+            &target,
+            &file,
+            old_path.as_deref(),
+        )?;
+        let url = |b: Option<Vec<u8>>| {
+            b.map(|b| {
+                let data = base64::engine::general_purpose::STANDARD.encode(b);
+                format!("data:{};base64,{data}", pair.mime)
+            })
+        };
+        Ok(ImageSides {
+            old: url(pair.old),
+            new: url(pair.new),
+        })
+    })
+    .await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn save_worktree_file(

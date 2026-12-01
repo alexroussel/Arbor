@@ -81,6 +81,7 @@ name = "arbor-tauri"
 version = "0.1.0"
 dependencies = [
  "arbor-core",
+ "base64 0.21.7",
  "futures-channel",
  "serde",
  "serde_json",

@@ -198,6 +198,14 @@ async fileDiff(path: string, target: DiffTarget, file: string, oldPath: string |
     else return { status: "error", error: e  as any };
 }
 },
+async fileImages(path: string, target: DiffTarget, file: string, oldPath: string | null) : Promise<Result<ImageSides, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("file_images", { path, target, file, oldPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Stages, unstages or discards the selected lines of one file.
  */
@@ -724,6 +732,10 @@ header: string;
  * Lines with their `+`, `-` or ` ` prefix.
  */
 lines: string[] }
+/**
+ * Both versions of an image, as `data:` URLs (`None` for a missing side).
+ */
+export type ImageSides = { old: string | null; new: string | null }
 export type InitRequest = { path: string; initialBranch: string | null; gitignore: string | null; license: string | null }
 /**
  * Error returned to the frontend. `code` is stable and maps to a translated message.

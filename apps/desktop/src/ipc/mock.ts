@@ -6,6 +6,7 @@
 import type { Backend, Commands, OpEventListener, RecentRepo, RepoInfo, Result } from "./types";
 import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
+import { isImagePath } from "../lib/files";
 import type {
   CommitFile,
   RemoteInfo,
@@ -127,6 +128,7 @@ export function createMockBackend(
       { path: "src/app.ts", oldPath: null, status: "modified" },
       { path: "docs/old-usage.md", oldPath: null, status: "deleted" },
       { path: "notes.txt", oldPath: null, status: "untracked" },
+      { path: "assets/logo.png", oldPath: null, status: "modified" },
     ],
   };
   const move = (from: FileChange[], to: FileChange[], paths: string[] | null) => {
@@ -420,8 +422,33 @@ This change keeps the **task list** responsive and adds tests.
         files: row.kind === "merge" ? [] : filesFor(sha),
       });
     },
+    async fileImages() {
+      await delay(latency / 3);
+      // Two versions of a small logo: the new one recolours the leaf and adds a dot.
+      const logo = (leaf: string, dot: boolean) =>
+        "data:image/svg+xml;base64," +
+        btoa(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120">` +
+            `<rect x="20" y="20" width="120" height="80" rx="12" fill="#2f6feb"/>` +
+            `<circle cx="80" cy="60" r="24" fill="${leaf}"/>` +
+            (dot ? `<circle cx="122" cy="34" r="8" fill="#f2cc60"/>` : "") +
+            `</svg>`,
+        );
+      return ok({ old: logo("#3fb950", false), new: logo("#a371f7", true) });
+    },
     async fileDiff(_path, target, file) {
       await delay(latency / 3);
+      if (isImagePath(file))
+        return ok({
+          path: file,
+          oldPath: null,
+          oldText: "",
+          newText: "",
+          binary: true,
+          oldSize: 1840,
+          newSize: 2112,
+          hunks: [],
+        });
       const base = [
         `// ${file}`,
         'import { loadTasks, saveTasks } from "./storage";',
