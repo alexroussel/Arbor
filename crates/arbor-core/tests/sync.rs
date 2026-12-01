@@ -71,6 +71,38 @@ fn create_checkout_rename_and_delete_branches() {
 }
 
 #[test]
+fn delete_several_branches_at_once() {
+    let f = Fixture::new();
+    f.commit("a.txt", "a\n", "A");
+    f.git(&["branch", "one"]);
+    f.git(&["branch", "team/two"]);
+    let g = git();
+    let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+    // One bad name (the current branch, or a missing one) and nothing is deleted.
+    assert!(branch::delete_branches(&g, f.path(), &names(&["one", "main"])).is_err());
+    assert!(branch::delete_branches(&g, f.path(), &names(&["one", "missing"])).is_err());
+    assert!(!f.git(&["branch", "--list", "one"]).trim().is_empty());
+
+    let deleted = branch::delete_branches(&g, f.path(), &names(&["one", "team/two"])).unwrap();
+    assert_eq!(deleted.len(), 2);
+    assert_eq!(
+        f.git(&["branch", "--format=%(refname:short)"]).trim(),
+        "main"
+    );
+    for d in &deleted {
+        assert_eq!(
+            f.git(&["rev-parse", &d.backup]).trim(),
+            d.sha,
+            "restore point kept"
+        );
+    }
+    assert!(branch::delete_branches(&g, f.path(), &[])
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
 fn checkout_detached_and_with_auto_stash() {
     let f = Fixture::new();
     let first = f.commit("a.txt", "a\n", "A");

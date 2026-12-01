@@ -50,6 +50,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::create_branch,
             commands::checkout,
             commands::delete_branch,
+            commands::delete_branches,
             commands::rename_branch,
             commands::set_upstream,
             commands::stash_push,

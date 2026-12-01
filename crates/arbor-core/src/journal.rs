@@ -47,6 +47,10 @@ pub enum Entry {
         name: String,
         sha: String,
     },
+    /// Several branches deleted at once: `(name, sha)` pairs, undone and redone together.
+    BranchesDeleted {
+        branches: Vec<(String, String)>,
+    },
     BranchRenamed {
         from: String,
         to: String,
@@ -107,6 +111,14 @@ impl Entry {
             ),
             Entry::BranchCreated { name, .. } => ("branchCreated", name.clone()),
             Entry::BranchDeleted { name, .. } => ("branchDeleted", name.clone()),
+            Entry::BranchesDeleted { branches } => (
+                "branchesDeleted",
+                branches
+                    .iter()
+                    .map(|(n, _)| n.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
             Entry::BranchRenamed { from, to } => ("branchRenamed", format!("{from} → {to}")),
             Entry::TagCreated { name, .. } => ("tagCreated", name.clone()),
             Entry::TagDeleted { name, .. } => ("tagDeleted", name.clone()),
@@ -228,6 +240,18 @@ pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
         Entry::BranchDeleted { name, sha } => {
             run(git, repo, &["branch", name, sha])?;
         }
+        Entry::BranchesDeleted { branches } => {
+            // All or nothing: a branch recreated meanwhile under one of the names blocks it.
+            if branches
+                .iter()
+                .any(|(name, _)| ref_sha(git, repo, &format!("refs/heads/{name}")).is_some())
+            {
+                return Err(changed());
+            }
+            for (name, sha) in branches {
+                run(git, repo, &["branch", name, sha])?;
+            }
+        }
         Entry::BranchRenamed { from, to } => {
             run(git, repo, &["branch", "-m", to, from])?;
         }
@@ -312,6 +336,14 @@ pub fn redo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
         Entry::BranchDeleted { name, sha } => {
             expect(ref_sha(git, repo, &format!("refs/heads/{name}")), sha)?;
             run(git, repo, &["branch", "-D", name])?;
+        }
+        Entry::BranchesDeleted { branches } => {
+            for (name, sha) in branches {
+                expect(ref_sha(git, repo, &format!("refs/heads/{name}")), sha)?;
+            }
+            for (name, _) in branches {
+                run(git, repo, &["branch", "-D", name])?;
+            }
         }
         Entry::BranchRenamed { from, to } => {
             run(git, repo, &["branch", "-m", from, to])?;

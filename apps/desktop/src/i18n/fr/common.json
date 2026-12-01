@@ -178,7 +178,11 @@
     "hiddenActive_other": "{{count}} branches masquées",
     "showAll": "Tout afficher",
     "hideInGraph": "Tout masquer dans le graphe",
-    "showInGraph": "Tout afficher dans le graphe"
+    "showInGraph": "Tout afficher dans le graphe",
+    "selected_one": "{{count}} branche sélectionnée",
+    "selected_other": "{{count}} branches sélectionnées",
+    "clearSelection": "Vider la sélection",
+    "deleteSelected": "Supprimer"
   },
   "toolbar": {
     "panel": "Panneau",
@@ -341,7 +345,13 @@
     "createTag": "Créer le tag",
     "tagCreated": "Tag {{name}} créé",
     "tagPushed": "Tag {{name}} poussé",
-    "deleteTagTitle": "Supprimer le tag {{name}} ?"
+    "deleteTagTitle": "Supprimer le tag {{name}} ?",
+    "deleteManyTitle": "Supprimer {{count}} branches ?",
+    "deleteManyBody": "Ces branches locales seront supprimées. Un point de restauration est gardé 7 jours, et Annuler les restaure toutes.",
+    "deleteMany_one": "Supprimer {{count}} branche",
+    "deleteMany_other": "Supprimer {{count}} branches",
+    "deletedMany_one": "{{count}} branche supprimée",
+    "deletedMany_other": "{{count}} branches supprimées"
   },
   "stash": {
     "title": "Remiser les modifications",
@@ -414,7 +424,8 @@
       "discard": "abandon de {{detail}}",
       "discardLines": "abandon de lignes dans {{detail}}",
       "stashCreated": "remise",
-      "stashDropped": "suppression de la remise « {{detail}} »"
+      "stashDropped": "suppression de la remise « {{detail}} »",
+      "branchesDeleted": "suppression des branches {{detail}}"
     }
   },
   "palette": {

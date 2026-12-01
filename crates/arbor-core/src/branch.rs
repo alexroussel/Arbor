@@ -228,6 +228,57 @@ pub fn delete_branch(git: &Git, repo: &Path, name: &str, force: bool) -> Result<
     Ok(backup)
 }
 
+/// A branch removed by [`delete_branches`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeletedBranch {
+    pub name: String,
+    pub sha: String,
+    pub backup: String,
+}
+
+/// Deletes several local branches, each behind its own restore point. Every name is checked
+/// first (valid, existing, not the current branch) so nothing is deleted when one is wrong.
+pub fn delete_branches(git: &Git, repo: &Path, names: &[String]) -> Result<Vec<DeletedBranch>> {
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let current = run(git, repo, &["symbolic-ref", "-q", "--short", "HEAD"])
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    let mut tips = Vec::with_capacity(names.len());
+    for name in names {
+        validate_branch_name(name)?;
+        if *name == current {
+            return Err(Error::InvalidInput(format!(
+                "cannot delete the current branch: {name}"
+            )));
+        }
+        let tip = run(
+            git,
+            repo,
+            &["rev-parse", "--verify", &format!("refs/heads/{name}")],
+        )?;
+        tips.push(tip.trim().to_string());
+    }
+    let stamp = now_secs();
+    let mut deleted = Vec::with_capacity(names.len());
+    for (name, sha) in names.iter().zip(tips) {
+        let backup = format!(
+            "{}branch-{}-{stamp}",
+            status::BACKUP_PREFIX,
+            name.replace('/', "-")
+        );
+        run(git, repo, &["update-ref", &backup, &sha])?;
+        run(git, repo, &["branch", "-D", name])?;
+        deleted.push(DeletedBranch {
+            name: name.clone(),
+            sha,
+            backup,
+        });
+    }
+    Ok(deleted)
+}
+
 pub fn rename_branch(git: &Git, repo: &Path, from: &str, to: &str) -> Result<()> {
     validate_branch_name(from)?;
     validate_branch_name(to)?;

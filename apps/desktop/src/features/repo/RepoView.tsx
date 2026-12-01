@@ -151,8 +151,21 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
   const hasUpstream = Boolean(status.data?.upstream);
+  const [pickedBranches, setPickedBranches] = useState<string[]>([]);
+  // Branches deleted or renamed meanwhile drop out of the selection.
+  const branchSelection = useMemo(
+    () =>
+      pickedBranches.filter((n) =>
+        meta.data?.refs.some((r) => r.kind === "local" && r.short === n),
+      ),
+    [pickedBranches, meta.data],
+  );
+  const deleteBranches = (names: string[]) =>
+    void ops.deleteBranches(names).then((done) => done && setPickedBranches([]));
   const menuCtx: MenuContext = {
     ops,
+    selectedBranches: branchSelection,
+    deleteBranches,
     currentBranch: branch,
     hasUpstream,
     layout,
@@ -381,6 +394,9 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     refs={meta.data.refs}
                     onPick={onPickRef}
                     selectedRow={single ?? null}
+                    selection={branchSelection}
+                    onSelectionChange={setPickedBranches}
+                    onDeleteSelection={deleteBranches}
                     onActivate={(r) =>
                       r.kind === "local"
                         ? void ops.checkout(r.short, "local")

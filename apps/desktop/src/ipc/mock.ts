@@ -20,6 +20,8 @@ import type {
 // Timestamps are shifted so the newest commit is a few minutes old.
 const demoRows = graphFixture.rows as GraphRow[];
 const demoRefs = graphFixture.refs as GraphRef[];
+/** Local branches deleted during the session. */
+const deletedBranches = new Set<string>();
 
 const ok = <T>(data: T): Result<T, never> => ({ status: "ok", data });
 const err = (code: string, message: string) =>
@@ -291,14 +293,16 @@ export function createMockBackend(
         maxLanes: graphFixture.maxLanes,
         headRow: graphFixture.headRow,
         headBranch: graphFixture.headBranch,
-        refs: demoRefs.map((r) => ({
-          ...r,
-          message:
-            r.kind === "stash" && stashMessages.has(r.short)
-              ? (stashMessages.get(r.short) ?? r.message)
-              : r.message,
-          hidden: isHidden(r),
-        })),
+        refs: demoRefs
+          .filter((r) => !deletedBranches.has(r.short) || r.kind !== "local")
+          .map((r) => ({
+            ...r,
+            message:
+              r.kind === "stash" && stashMessages.has(r.short)
+                ? (stashMessages.get(r.short) ?? r.message)
+                : r.message,
+            hidden: isHidden(r),
+          })),
         elapsedMs: 4,
       });
     },
@@ -605,7 +609,13 @@ This change keeps the **task list** responsive and adds tests.
     },
     async deleteBranch(_path, name) {
       await delay(latency / 2);
+      deletedBranches.add(name);
       return ok(`refs/arbor/backup/branch-${name}`);
+    },
+    async deleteBranches(_path, names) {
+      await delay(latency / 2);
+      names.forEach((n) => deletedBranches.add(n));
+      return ok(names.map((n) => `refs/arbor/backup/branch-${n.replace(/\//g, "-")}`));
     },
     renameBranch: quick,
     setUpstream: quick,

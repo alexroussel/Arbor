@@ -74,7 +74,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [~] Sections: Local, Remote, Pull Requests, Issues, Teams (phase 3), Tags, Stashes,
   Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters > Note: Local, Remote, Tags, Stashes with counters, collapsible.
 - [x] Folder tree for `/` branches, collapsed state persisted
-- [ ] Multi-select delete with confirmation listing the branches
+- [x] Multi-select delete with confirmation listing the branches (Ctrl/Cmd or Shift + click in the left panel; undone in one step)
 - [x] "+" button on each section header
 - [x] `Ctrl/Cmd + J` toggle, resizable
 

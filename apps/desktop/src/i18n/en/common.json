@@ -178,7 +178,11 @@
     "hiddenActive_other": "{{count}} branches hidden",
     "showAll": "Show all",
     "hideInGraph": "Hide all in the graph",
-    "showInGraph": "Show all in the graph"
+    "showInGraph": "Show all in the graph",
+    "selected_one": "{{count}} branch selected",
+    "selected_other": "{{count}} branches selected",
+    "clearSelection": "Clear selection",
+    "deleteSelected": "Delete"
   },
   "toolbar": {
     "panel": "Panel",
@@ -341,7 +345,13 @@
     "createTag": "Create tag",
     "tagCreated": "Created tag {{name}}",
     "tagPushed": "Pushed tag {{name}}",
-    "deleteTagTitle": "Delete tag {{name}}?"
+    "deleteTagTitle": "Delete tag {{name}}?",
+    "deleteManyTitle": "Delete {{count}} branches?",
+    "deleteManyBody": "These local branches will be deleted. A restore point is kept for 7 days, and Undo brings them all back.",
+    "deleteMany_one": "Delete {{count}} branch",
+    "deleteMany_other": "Delete {{count}} branches",
+    "deletedMany_one": "Deleted {{count}} branch",
+    "deletedMany_other": "Deleted {{count}} branches"
   },
   "stash": {
     "title": "Stash changes",
@@ -414,7 +424,8 @@
       "discard": "discard of {{detail}}",
       "discardLines": "discard of lines in {{detail}}",
       "stashCreated": "stash",
-      "stashDropped": "deletion of stash “{{detail}}”"
+      "stashDropped": "deletion of stash “{{detail}}”",
+      "branchesDeleted": "deletion of branches {{detail}}"
     }
   },
   "palette": {

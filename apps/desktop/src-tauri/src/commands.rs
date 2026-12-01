@@ -1129,6 +1129,27 @@ pub async fn delete_branch(
     .await
 }
 
+/// Deletes several local branches at once (undone as one step); returns the restore points.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_branches(
+    state: State<'_, AppState>,
+    path: String,
+    names: Vec<String>,
+) -> IpcResult<Vec<String>> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let deleted = branch::delete_branches(git, repo, &names)?;
+        let backups = deleted.iter().map(|d| d.backup.clone()).collect();
+        if !deleted.is_empty() {
+            let branches = deleted.into_iter().map(|d| (d.name, d.sha)).collect();
+            record(&journals, repo, Entry::BranchesDeleted { branches });
+        }
+        Ok(backups)
+    })
+    .await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_branch(

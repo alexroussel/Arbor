@@ -333,6 +333,17 @@ async deleteBranch(path: string, name: string, force: boolean) : Promise<Result<
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Deletes several local branches at once (undone as one step); returns the restore points.
+ */
+async deleteBranches(path: string, names: string[]) : Promise<Result<string[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_branches", { path, names }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async renameBranch(path: string, from: string, to: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("rename_branch", { path, from, to }) };

@@ -146,6 +146,20 @@ fn undo_checkout_and_branch_operations() {
     });
     j.undo(&g, f.path()).unwrap();
     assert_eq!(f.git(&["rev-parse", "topic"]).trim(), sha);
+
+    f.git(&["branch", "other"]);
+    let deleted = branch::delete_branches(&g, f.path(), &["topic".into(), "other".into()]).unwrap();
+    j.record(Entry::BranchesDeleted {
+        branches: deleted.into_iter().map(|d| (d.name, d.sha)).collect(),
+    });
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.git(&["rev-parse", "topic"]).trim(), sha);
+    assert_eq!(f.git(&["rev-parse", "other"]).trim(), sha);
+    j.redo(&g, f.path()).unwrap();
+    assert!(f
+        .git(&["branch", "--list", "topic", "other"])
+        .trim()
+        .is_empty());
 }
 
 #[test]

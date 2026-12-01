@@ -65,6 +65,9 @@ export interface MenuContext {
   setLayout: (patch: Partial<GraphLayout>) => void;
   /** Lists the commits of one author (search in filter mode). */
   filterAuthor: (name: string) => void;
+  /** Local branches multi-selected in the left panel. */
+  selectedBranches?: string[];
+  deleteBranches?: (names: string[]) => void;
 }
 
 /** Hide / solo / pin items of a branch (the checked-out one cannot be hidden). */
@@ -122,6 +125,14 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
   const { ops } = ctx;
   if (r.kind === "local") {
     const current = r.short === ctx.currentBranch;
+    const many = ctx.selectedBranches ?? [];
+    if (many.length > 1 && many.includes(r.short) && ctx.deleteBranches) {
+      return (
+        <Item icon={<Trash2 size={13} />} danger onSelect={() => ctx.deleteBranches?.(many)}>
+          {t("refs.deleteMany", { count: many.length })}
+        </Item>
+      );
+    }
     return (
       <>
         {!current && (

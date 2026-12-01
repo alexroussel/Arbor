@@ -277,6 +277,38 @@ export function useRepoOps(path: string) {
       );
     },
 
+    /** Deletes several local branches after one confirmation; resolves `true` when done. */
+    async deleteBranches(names: string[]) {
+      if (names.length === 0) return false;
+      if (names.length === 1 && names[0]) {
+        await ops.deleteBranch(names[0]);
+        return true;
+      }
+      const ok = await confirmDialog({
+        title: t("refs.deleteManyTitle", { count: names.length }),
+        body: (
+          <>
+            <p>{t("refs.deleteManyBody")}</p>
+            <ul className="mt-2 max-h-40 overflow-y-auto rounded-ui bg-bg-2 px-3 py-1.5 font-mono text-[0.885rem]">
+              {names.map((n) => (
+                <li key={n} className="truncate">
+                  {n}
+                </li>
+              ))}
+            </ul>
+          </>
+        ),
+        confirm: t("refs.deleteMany", { count: names.length }),
+        danger: true,
+      });
+      if (!ok) return false;
+      const result = await act(
+        async () => unwrap(await (await commands()).deleteBranches(path, names)),
+        t("refs.deletedMany", { count: names.length }),
+      );
+      return result !== undefined;
+    },
+
     async deleteRemoteBranch(name: string) {
       const ok = await confirmDialog({
         title: t("refs.deleteRemoteTitle", { name }),

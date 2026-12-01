@@ -15,6 +15,8 @@ import {
   Plus,
   Search,
   Tag,
+  Trash2,
+  X,
 } from "lucide-react";
 import type { GraphRef, RemoteInfo } from "../../ipc";
 import { fuzzyMatch } from "../../lib/fuzzy";
@@ -75,6 +77,10 @@ interface Props {
   /** Eye toggle on a section header: show or hide all its refs in the graph. */
   sectionVisibility?: Partial<Record<SectionId, { shown: boolean; toggle: () => void }>>;
   selectedRow: number | null;
+  /** Local branches picked with Ctrl/Cmd or Shift + click (short names). */
+  selection?: string[];
+  onSelectionChange?: (names: string[]) => void;
+  onDeleteSelection?: (names: string[]) => void;
 }
 
 export function LeftPanel({
@@ -89,6 +95,9 @@ export function LeftPanel({
   viewFilter,
   sectionVisibility,
   selectedRow,
+  selection = NO_KEYS,
+  onSelectionChange,
+  onDeleteSelection,
 }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -124,6 +133,35 @@ export function LeftPanel({
     useUi.getState().setCollapsedRefs(repoPath, [...next]);
   };
 
+  const selected = useMemo(() => new Set(selection), [selection]);
+  /** Local branches in display order, filled while rendering, for Shift + click ranges. */
+  const order: string[] = [];
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const selectable = (r: GraphRef) => r.kind === "local" && !r.isHead && !!onSelectionChange;
+
+  const clickRef = (r: GraphRef, e: React.MouseEvent) => {
+    if (selectable(r) && (e.ctrlKey || e.metaKey)) {
+      const next = new Set(selected);
+      if (next.has(r.short)) next.delete(r.short);
+      else next.add(r.short);
+      setAnchor(r.short);
+      onSelectionChange?.([...next]);
+      return;
+    }
+    if (selectable(r) && e.shiftKey) {
+      const from = order.indexOf(anchor ?? r.short);
+      const to = order.indexOf(r.short);
+      const [a, b] = from <= to ? [from, to] : [to, from];
+      const range = order.slice(Math.max(a, 0), b + 1);
+      onSelectionChange?.([...new Set([...selection, ...range])]);
+      return;
+    }
+    if (selection.length) onSelectionChange?.([]);
+    setAnchor(selectable(r) ? r.short : null);
+    // A hidden branch has no row to scroll to.
+    if (!r.hidden) onPick(r);
+  };
+
   const renderTree = (node: TreeNode, depth: number, section: SectionId): React.ReactNode =>
     [...node.children.values()]
       .sort(
@@ -152,6 +190,8 @@ export function LeftPanel({
         }
         const r = child.ref;
         if (!r) return null;
+        if (selectable(r)) order.push(r.short);
+        const isSelected = selected.has(r.short) && r.kind === "local";
         const Icon =
           r.kind === "tag"
             ? Tag
@@ -166,17 +206,19 @@ export function LeftPanel({
           <button
             key={key}
             className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-2 text-left hover:bg-bg-3 ${
-              r.hidden
-                ? "text-fg-3"
-                : selectedRow === r.row
-                  ? "bg-bg-4 text-fg-0"
-                  : r.isHead
-                    ? "text-fg-0 font-medium"
-                    : "text-fg-1"
+              isSelected
+                ? "bg-accent-soft text-fg-0"
+                : r.hidden
+                  ? "text-fg-3"
+                  : selectedRow === r.row
+                    ? "bg-bg-4 text-fg-0"
+                    : r.isHead
+                      ? "text-fg-0 font-medium"
+                      : "text-fg-1"
             }`}
             style={{ paddingLeft: 21 + depth * 14 }}
-            // A hidden branch has no row to scroll to.
-            onClick={() => !r.hidden && onPick(r)}
+            aria-selected={isSelected || undefined}
+            onClick={(e) => clickRef(r, e)}
             onDoubleClick={() => onActivate?.(r)}
             title={r.hidden ? t("panel.hiddenRef", { name: r.short }) : (r.message ?? r.name)}
           >
@@ -222,7 +264,16 @@ export function LeftPanel({
           </div>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
+      <div
+        className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3"
+        onKeyDown={(e) => {
+          if (!selection.length) return;
+          if (e.key === "Delete" || e.key === "Backspace") {
+            e.preventDefault();
+            onDeleteSelection?.(selection);
+          } else if (e.key === "Escape") onSelectionChange?.([]);
+        }}
+      >
         {sections.map((s) => {
           const open = !collapsed.has(s.id);
           const { remote: remoteFilter, text: remoteText } = parseRefFilter(query);
@@ -337,6 +388,30 @@ export function LeftPanel({
           );
         })}
       </div>
+      {selection.length > 0 && (
+        <div className="flex items-center gap-1.5 border-t border-bg-3 bg-bg-2 px-2 py-1.5 text-[0.885rem]">
+          <span className="flex-1 truncate text-fg-1">
+            {t("panel.selected", { count: selection.length })}
+          </span>
+          {onDeleteSelection && (
+            <button
+              className="flex h-6 items-center gap-1 rounded-[4px] px-2 font-medium text-danger hover:bg-bg-3"
+              onClick={() => onDeleteSelection(selection)}
+            >
+              <Trash2 size={12} />
+              {t("panel.deleteSelected")}
+            </button>
+          )}
+          <button
+            className="flex h-6 w-6 items-center justify-center rounded-[4px] text-fg-2 hover:bg-bg-3 hover:text-fg-0"
+            onClick={() => onSelectionChange?.([])}
+            aria-label={t("panel.clearSelection")}
+            title={t("panel.clearSelection")}
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
