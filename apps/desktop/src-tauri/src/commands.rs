@@ -13,6 +13,7 @@ use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
 use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
 use arbor_core::status::{self, CommitRequest, WorkingStatus};
+use arbor_core::worktree::{self, AddWorktree, Submodule, Worktree};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, State};
@@ -613,6 +614,65 @@ pub async fn unstage_paths(
 #[specta::specta]
 pub async fn unstage_all(state: State<'_, AppState>, path: String) -> IpcResult<()> {
     write(&state, &path, status::unstage_all).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_worktrees(state: State<'_, AppState>, path: String) -> IpcResult<Vec<Worktree>> {
+    let git = state.git.clone();
+    blocking(move || worktree::list(&git, &PathBuf::from(path))).await
+}
+
+/// Creates a linked worktree; returns its absolute path.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_worktree(
+    state: State<'_, AppState>,
+    path: String,
+    request: AddWorktree,
+) -> IpcResult<String> {
+    write(&state, &path, move |git, repo| {
+        worktree::add(git, repo, &request)
+    })
+    .await
+}
+
+/// Removes a clean linked worktree (git refuses when it holds unsaved work).
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_worktree(
+    state: State<'_, AppState>,
+    path: String,
+    worktree_path: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        worktree::remove(git, repo, &worktree_path)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_submodules(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<Submodule>> {
+    let git = state.git.clone();
+    blocking(move || worktree::submodules(&git, &PathBuf::from(path))).await
+}
+
+/// Initializes and checks out a submodule at its recorded commit (may fetch).
+#[tauri::command]
+#[specta::specta]
+pub async fn update_submodule(
+    state: State<'_, AppState>,
+    path: String,
+    submodule: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        worktree::update_submodule(git, repo, &submodule)
+    })
+    .await
 }
 
 /// People who authored commits in the repository, most active first (co-author suggestions).

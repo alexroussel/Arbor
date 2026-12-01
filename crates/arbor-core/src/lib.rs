@@ -17,6 +17,7 @@ pub mod status;
 pub mod store;
 pub mod tools;
 pub mod watch;
+pub mod worktree;
 
 pub use error::{Error, Result};
 

@@ -221,6 +221,55 @@ async listAuthors(path: string) : Promise<Result<Author[], IpcError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async listWorktrees(path: string) : Promise<Result<Worktree[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_worktrees", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Creates a linked worktree; returns its absolute path.
+ */
+async addWorktree(path: string, request: AddWorktree) : Promise<Result<string, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_worktree", { path, request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Removes a clean linked worktree (git refuses when it holds unsaved work).
+ */
+async removeWorktree(path: string, worktreePath: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_worktree", { path, worktreePath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listSubmodules(path: string) : Promise<Result<Submodule[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_submodules", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Initializes and checks out a submodule at its recorded commit (may fetch).
+ */
+async updateSubmodule(path: string, submodule: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_submodule", { path, submodule }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Files that differ between two commits (`from` → `to`).
  */
@@ -612,6 +661,22 @@ repoChanged: "repo-changed"
 /** user-defined types **/
 
 /**
+ * What [`add`] checks out in the new worktree.
+ */
+export type AddWorktree = { 
+/**
+ * Folder to create (must not exist, or be empty).
+ */
+path: string; 
+/**
+ * Branch to check out there.
+ */
+branch: string; 
+/**
+ * Create `branch` at `start` (default HEAD) instead of checking out an existing one.
+ */
+create: boolean; start: string | null }
+/**
  * Someone who authored commits in the repository (co-author suggestions).
  */
 export type Author = { name: string; email: string; commits: number }
@@ -884,6 +949,32 @@ export type ScanResult = { found: number;
  * Repositories not known before the scan.
  */
 added: number }
+export type Submodule = { 
+/**
+ * Path relative to the superproject root.
+ */
+path: string; name: string; 
+/**
+ * Commit checked out (or recorded, when not initialized).
+ */
+sha: string; state: SubmoduleState }
+export type SubmoduleState = 
+/**
+ * Checked out at the commit the superproject records.
+ */
+"upToDate" | 
+/**
+ * Registered but never initialized (its folder is empty).
+ */
+"notInitialized" | 
+/**
+ * Checked out at another commit than the recorded one.
+ */
+"modified" | 
+/**
+ * Merge conflict on the submodule entry.
+ */
+"conflict"
 export type ToolKind = "editor" | "terminal"
 export type WorkingStatus = { 
 /**
@@ -894,6 +985,39 @@ head: string | null;
  * `None` when HEAD is detached.
  */
 branch: string | null; upstream: string | null; ahead: number; behind: number; staged: FileChange[]; unstaged: FileChange[]; conflicted: FileChange[] }
+export type Worktree = { 
+/**
+ * Folder of the worktree, as an absolute path.
+ */
+path: string; 
+/**
+ * Display name: the folder name.
+ */
+name: string; 
+/**
+ * Checked-out branch (short name); `None` when detached or bare.
+ */
+branch: string | null; 
+/**
+ * Commit checked out; `None` for a bare main repository or an unborn branch.
+ */
+head: string | null; 
+/**
+ * The repository's own working tree (listed first).
+ */
+isMain: boolean; 
+/**
+ * The worktree this repository was opened from.
+ */
+isCurrent: boolean; locked: boolean; 
+/**
+ * Its folder is gone: `git worktree prune` would remove the entry.
+ */
+prunable: boolean; 
+/**
+ * Uncommitted changes (staged, unstaged and untracked files).
+ */
+changes: number }
 
 /** tauri-specta globals **/
 
