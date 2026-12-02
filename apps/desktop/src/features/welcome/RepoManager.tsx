@@ -337,7 +337,7 @@ export function RepoManager() {
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[var(--overlay)] backdrop-blur-[2px]" />
         <RadixDialog.Content
           aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 z-50 flex h-[min(680px,calc(100vh-48px))] w-[min(980px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[10px] bg-bg-2 shadow-ui outline-none"
+          className="fixed top-1/2 left-1/2 z-50 flex h-[min(680px,calc(100%-48px))] w-[min(980px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[10px] bg-bg-2 shadow-ui outline-none"
           data-testid="repo-manager"
         >
           <div className="flex items-center gap-2 px-5 pt-4 pb-3">

@@ -374,7 +374,7 @@ export function PreferencesDialog() {
           aria-describedby={undefined}
           // Escape cancels a shortcut being recorded rather than closing the screen.
           onEscapeKeyDown={(e) => capturingKeys && e.preventDefault()}
-          className="fixed top-1/2 left-1/2 z-50 flex h-[min(640px,calc(100vh-48px))] w-[min(900px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] bg-bg-2 shadow-ui outline-none"
+          className="fixed top-1/2 left-1/2 z-50 flex h-[min(640px,calc(100%-48px))] w-[min(900px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] bg-bg-2 shadow-ui outline-none"
         >
           <nav className="flex w-56 shrink-0 flex-col gap-0.5 bg-bg-1 p-2.5">
             <RadixDialog.Title className="px-2 pt-1.5 pb-2.5 text-[1.154rem] font-semibold">

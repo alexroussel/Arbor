@@ -151,7 +151,7 @@ export function StatusBar({ gitVersion }: { gitVersion: string | null }) {
             side="top"
             align="end"
             sideOffset={6}
-            className="z-50 max-h-[60vh] min-w-[120px] overflow-auto rounded-ui bg-bg-3 p-1 text-fg-0 shadow-ui"
+            className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[120px] overflow-auto rounded-ui bg-bg-3 p-1 text-fg-0 shadow-ui"
           >
             {ZOOM_STEPS.map((z) => (
               <Menu.Item key={z} className={itemClass} onSelect={() => setZoom(z)}>

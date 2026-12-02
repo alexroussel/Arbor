@@ -30,7 +30,7 @@ export function Dialog({ open, onOpenChange, title, icon, children, footer, lock
               field.focus();
             }
           }}
-          className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[10px] bg-bg-2 shadow-ui outline-none"
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[85%] w-[min(560px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[10px] bg-bg-2 shadow-ui outline-none"
         >
           <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
             {icon}

@@ -110,8 +110,15 @@ function Splitter({ side }: { side: "left" | "right" }) {
   const onPointerDown = (e: ReactPointerEvent) => {
     e.preventDefault();
     const startX = e.clientX;
+    // The rendered width, which the panel's max-width may hold below the saved one.
+    const panel =
+      side === "left" ? e.currentTarget.previousElementSibling : e.currentTarget.nextElementSibling;
     const startW =
-      side === "left" ? useUi.getState().leftPanel.width : useUi.getState().rightPanel.width;
+      panel instanceof HTMLElement
+        ? panel.offsetWidth
+        : side === "left"
+          ? useUi.getState().leftPanel.width
+          : useUi.getState().rightPanel.width;
     const zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
     const move = (ev: PointerEvent) => {
       const delta = (ev.clientX - startX) / zoom;
@@ -417,7 +424,9 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
         <div className="flex min-h-0 flex-1">
           {left.open && (
             <>
-              <div style={{ width: left.width }} className="shrink-0">
+              {/* Side panels give way in a narrow window or at high zoom, so the graph and
+                  diffs keep at least ~40 % of the width. */}
+              <div style={{ width: left.width, maxWidth: "25%" }} className="shrink-0">
                 {meta.data ? (
                   <LeftPanel
                     repoPath={repo.path}
@@ -598,7 +607,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           {right.open && (
             <>
               <Splitter side="right" />
-              <div style={{ width: right.width }} className="shrink-0 bg-bg-1">
+              <div style={{ width: right.width, maxWidth: "33%" }} className="shrink-0 bg-bg-1">
                 {effective.includes(-1) && status.data ? (
                   <WipPanel
                     path={repo.path}

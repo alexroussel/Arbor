@@ -262,7 +262,9 @@ export function WipPanel({
   const over = draft.summary.length - SUMMARY_SOFT_LIMIT;
 
   return (
-    <div className="flex h-full flex-col" data-testid="wip-panel">
+    // When the panel is too short (high zoom, small window), it scrolls as a whole instead of
+    // letting the file lists run under the commit form.
+    <div className="flex h-full flex-col overflow-y-auto" data-testid="wip-panel">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
         <GitCommitHorizontal size={15} className="text-fg-2" />
         <span className="flex-1 truncate font-medium">
@@ -273,7 +275,8 @@ export function WipPanel({
         </span>
         <FileViewToggle />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">
+      {/* Never shorter than its two headers (h-8) and two lists (min-h-12). */}
+      <div className="flex min-h-40 flex-1 flex-col">
         <SectionHeader
           title={t("staging.unstaged")}
           count={status.unstaged.length + status.conflicted.length}

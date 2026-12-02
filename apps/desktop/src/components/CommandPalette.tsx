@@ -87,7 +87,7 @@ export function CommandPalette() {
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[var(--overlay)]" />
         <RadixDialog.Content
           aria-describedby={undefined}
-          className="fixed top-[12vh] left-1/2 z-50 flex max-h-[70vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[10px] bg-bg-2 shadow-ui ring-1 ring-[var(--border-strong)] outline-none"
+          className="fixed top-[12%] left-1/2 z-50 flex max-h-[70%] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[10px] bg-bg-2 shadow-ui ring-1 ring-[var(--border-strong)] outline-none"
         >
           {open && <PaletteBody onClose={() => setOpen(false)} />}
         </RadixDialog.Content>

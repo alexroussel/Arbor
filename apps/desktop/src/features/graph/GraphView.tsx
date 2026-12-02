@@ -378,7 +378,7 @@ export function GraphView(props: Props) {
         <ContextMenu.Trigger asChild>
           <div
             ref={headerRef}
-            className="relative grid h-7 shrink-0 select-none border-b border-border text-[0.846rem] font-medium uppercase tracking-wide text-fg-2"
+            className="relative grid h-7 shrink-0 select-none overflow-hidden border-b border-border text-[0.846rem] font-medium uppercase tracking-wide text-fg-2"
             style={{ gridTemplateColumns: template }}
           >
             {columns.map((id) => (
