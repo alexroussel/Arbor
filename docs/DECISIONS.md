@@ -164,3 +164,14 @@ Short ADRs. Format: context → decision → consequences.
 - **Consequences**: edits saved in the tool on an unstaged file land in the working tree and
   show in Arbor; edits to a temporary copy are discarded. Tools installed elsewhere are not
   found until a setting for a custom command exists.
+
+## ADR-017 — Diffs in a narrow repository view
+
+- **Context**: at 200 % zoom or in a small window, the branch list and the commit panel left
+  a diff about 300 px of code, too little to read a hunk.
+- **Decision**: while a diff is open and the repository view is narrower than 960 CSS px, the
+  branch list is hidden (a container query, no stored state). The commit panel stays, since
+  staging and the commit form work beside the diff. Closing the diff, or a wider view, brings
+  the branch list back.
+- **Consequences**: no setting changes behind the user's back; the left-panel toggle keeps its
+  meaning. Diffs get about 60 % more width at 200 % in a 1440 × 900 window.

@@ -105,7 +105,7 @@ function ToolButton({
   );
 }
 
-function Splitter({ side }: { side: "left" | "right" }) {
+function Splitter({ side, className = "" }: { side: "left" | "right"; className?: string }) {
   const setPanelWidth = useUi((s) => s.setPanelWidth);
   const onPointerDown = (e: ReactPointerEvent) => {
     e.preventDefault();
@@ -136,7 +136,7 @@ function Splitter({ side }: { side: "left" | "right" }) {
     <div
       role="separator"
       aria-orientation="vertical"
-      className="w-1 shrink-0 cursor-col-resize bg-bg-0 transition-colors hover:bg-accent"
+      className={`w-1 shrink-0 cursor-col-resize bg-bg-0 transition-colors hover:bg-accent ${className}`}
       onPointerDown={onPointerDown}
     />
   );
@@ -258,6 +258,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [anchor, setAnchor] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
+  // Classes that hide the branch list beside an open diff when the repository view is narrow.
+  const narrowDiff = openDiff ? "@max-[960px]:hidden" : "";
   const openKey = openDiff ? diffKey(openDiff) : null;
   const headRowIndex = meta.data?.headRow ?? null;
   const effective = useMemo(
@@ -421,12 +423,16 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
             onClick={toggleRight}
           />
         </div>
-        <div className="flex min-h-0 flex-1">
+        <div className="@container flex min-h-0 flex-1">
           {left.open && (
             <>
               {/* Side panels give way in a narrow window or at high zoom, so the graph and
-                  diffs keep at least ~40 % of the width. */}
-              <div style={{ width: left.width, maxWidth: "25%" }} className="shrink-0">
+                  diffs keep at least ~40 % of the width. A diff needs more: below 960 px the
+                  branch list steps aside while one is open. */}
+              <div
+                style={{ width: left.width, maxWidth: "25%" }}
+                className={`shrink-0 ${narrowDiff}`}
+              >
                 {meta.data ? (
                   <LeftPanel
                     repoPath={repo.path}
@@ -525,7 +531,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   </div>
                 )}
               </div>
-              <Splitter side="left" />
+              <Splitter side="left" className={narrowDiff} />
             </>
           )}
           <div className="min-w-0 flex-1">
