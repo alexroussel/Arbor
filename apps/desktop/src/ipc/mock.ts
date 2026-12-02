@@ -736,6 +736,21 @@ This change keeps the **task list** responsive and adds tests.
         { id: "meld", name: "Meld", kind: "diff" as const, program: "/usr/bin/meld" },
       ]);
     },
+    async worktreeFiles() {
+      await delay(latency / 2);
+      return ok(
+        [...wt.staged, ...wt.unstaged]
+          .filter((f) => f.status !== "untracked")
+          .map((f) => ({
+            path: f.path,
+            oldPath: f.oldPath,
+            status: f.status,
+            additions: 3,
+            deletions: 1,
+            binary: false,
+          })),
+      );
+    },
     async resetPreview(_path, target) {
       await delay(latency / 3);
       const head = graphFixture.headRow ?? 0;

@@ -64,11 +64,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       hide tags/remotes/stashes, comfortable (28 px) / compact (22 px) density, keyboard nav > Note: done: click, Shift/Ctrl selection, branch highlight on hover, Go to HEAD, > keyboard nav, density and dim-merges settings, hide/solo branch, pin to lane 0, Ctrl/Cmd+click compare, hiding all > tags/remotes/stashes, double-click checkout, ghost branch on hover.
 - [x] Search `Ctrl/Cmd + F` with `@me`, `message:`, `author:`, `sha:`, `file:`, `change:`,
       `type:stash`, `after:`, `before:`; highlight + counter; filter mode
-- [~] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
-  reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
-  copy SHA/message/remote link, create patch) > Note: checkout, branch here, worktree here, tag here, reset soft/mixed/hard with preview (journaled,
-  restore point before hard), compare with HEAD, copy SHA/message/remote link and save as patch done. Cherry-pick,
-  revert and rebase come with their phase 2.2/2.3 UI; compare with WIP (the working tree) remains.
+- [x] Commit context menu (checkout, branch here, worktree here, tag, cherry-pick, revert,
+      reset soft/mixed/hard with preview, rebase, interactive rebase, compare with HEAD/WIP,
+      copy SHA/message/remote link, create patch) > Note: checkout, branch here, worktree here, tag here, reset soft/mixed/hard with preview (journaled,
+      restore point before hard), compare with HEAD and WIP, copy SHA/message/remote link and save as patch done. Cherry-pick,
+      revert and rebase come with their phase 2.2/2.3 UI; compare with WIP lists the tracked files that differ from the working tree.
 - [~] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
   upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: checkout, pull, push, set upstream, rename, delete local/remote, copy name, hide,
   solo, pin done. Merge and rebase come with phase 2.2; create PR with phase 3.

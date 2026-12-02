@@ -270,12 +270,21 @@ async updateSubmodule(path: string, submodule: string) : Promise<Result<null, Ip
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Files that differ between two commits (`from` → `to`).
- */
 async compareFiles(path: string, from: string, to: string) : Promise<Result<CommitFile[], IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("compare_files", { path, from, to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Files that differ between two commits (`from` → `to`).
+ * Tracked files that differ between a commit and the working tree.
+ */
+async worktreeFiles(path: string, from: string) : Promise<Result<CommitFile[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("worktree_files", { path, from }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -823,7 +832,11 @@ export type DiffTarget =
 /**
  * Two commits compared directly: `from` → `to`.
  */
-{ kind: "compare"; from: string; to: string }
+{ kind: "compare"; from: string; to: string } | 
+/**
+ * A commit compared with the working tree (tracked files): `from` → files on disk.
+ */
+{ kind: "worktree"; from: string }
 /**
  * A line segment in the band between a row and the next one: `(from_lane, to_lane, color)`.
  */

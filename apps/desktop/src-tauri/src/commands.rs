@@ -747,6 +747,18 @@ pub async fn range_files(
 }
 
 /// Files that differ between two commits (`from` → `to`).
+/// Tracked files that differ between a commit and the working tree.
+#[tauri::command]
+#[specta::specta]
+pub async fn worktree_files(
+    state: State<'_, AppState>,
+    path: String,
+    from: String,
+) -> IpcResult<Vec<arbor_core::commit::CommitFile>> {
+    let git = state.git.clone();
+    blocking(move || commit_info::worktree_files(&git, &PathBuf::from(path), &from)).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn compare_files(

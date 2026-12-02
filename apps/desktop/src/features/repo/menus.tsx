@@ -13,6 +13,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FileDiff,
   FileDown,
   Focus,
   GitBranch,
@@ -78,6 +79,8 @@ export interface MenuContext {
   openRepo: (path: string) => void;
   /** Selects HEAD and this commit as a comparison. */
   compareWithHead: (sha: string) => void;
+  /** Shows the files that differ between this commit and the working tree. */
+  compareWithWip: (sha: string) => void;
   /** Sha checked out (`null` on an unborn branch). */
   headSha: string | null;
   /** Remote branch names (`origin/main`…), for "Set upstream". */
@@ -374,6 +377,9 @@ export function CommitMenu({
                     {t("menu.compareWithHead")}
                   </Item>
                 )}
+                <Item icon={<FileDiff size={13} />} onSelect={() => ctx.compareWithWip(row.sha)}>
+                  {t("menu.compareWithWip")}
+                </Item>
                 <Separator />
               </>
             )}
@@ -618,6 +624,9 @@ export function CommitQuickActions({ row, ctx }: { row: GraphRow; ctx: MenuConte
           <GitCompare size={14} />
         </QuickAction>
       )}
+      <QuickAction label={t("menu.compareWithWip")} onClick={() => ctx.compareWithWip(row.sha)}>
+        <FileDiff size={14} />
+      </QuickAction>
       {ctx.remoteWebUrl && (
         <QuickAction
           label={t("menu.copyLink")}

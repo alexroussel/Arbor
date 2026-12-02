@@ -12,7 +12,14 @@ import {
   X,
 } from "lucide-react";
 import { Button, Skeleton, laneColor } from "@arbor/ui";
-import { getBackend, unwrap, type FileChange, type GraphRow, type WorkingStatus } from "../../ipc";
+import {
+  getBackend,
+  unwrap,
+  type DiffTarget,
+  type FileChange,
+  type GraphRow,
+  type WorkingStatus,
+} from "../../ipc";
 import { useQuery } from "@tanstack/react-query";
 import { useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
@@ -603,6 +610,7 @@ export function RangePanel({
   path,
   rows,
   compare = false,
+  worktree = false,
   onClear,
   onOpenFile,
   openPath,
@@ -611,6 +619,8 @@ export function RangePanel({
   rows: GraphRow[];
   /** Two commits compared directly (Ctrl/Cmd+click) rather than combined. */
   compare?: boolean;
+  /** The single commit in `rows` compared with the working tree. */
+  worktree?: boolean;
   onClear: () => void;
   onOpenFile: (file: DiffFile) => void;
   openPath: string | null;
@@ -619,25 +629,36 @@ export function RangePanel({
   const newest = rows[0]?.sha ?? "";
   const oldest = rows[rows.length - 1]?.sha ?? "";
   const files = useQuery({
-    queryKey: ["graph", path, compare ? "compare" : "range", oldest, newest],
+    // Under "diff": refreshed with every working tree change.
+    queryKey: worktree
+      ? ["diff", path, "worktree-files", oldest]
+      : ["graph", path, compare ? "compare" : "range", oldest, newest],
     enabled: Boolean(oldest && newest),
     queryFn: async () => {
       const { commands } = await getBackend();
       return unwrap(
-        compare
-          ? await commands.compareFiles(path, oldest, newest)
-          : await commands.rangeFiles(path, oldest, newest),
+        worktree
+          ? await commands.worktreeFiles(path, oldest)
+          : compare
+            ? await commands.compareFiles(path, oldest, newest)
+            : await commands.rangeFiles(path, oldest, newest),
       );
     },
   });
   const kind = compare ? ("compare" as const) : ("range" as const);
+  const targetOf = (): DiffTarget =>
+    worktree ? { kind: "worktree", from: oldest } : { kind, from: oldest, to: newest };
+  const keyOf = (file: string) =>
+    worktree ? `worktree:${oldest}:${file}` : `${kind}:${oldest}..${newest}:${file}`;
   return (
     <div className="flex h-full flex-col" data-testid="range-panel">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
         <span className="flex-1 truncate font-medium">
-          {compare
-            ? t("commit.compare", { from: oldest.slice(0, 7), to: newest.slice(0, 7) })
-            : t("commit.range", { count: rows.length })}
+          {worktree
+            ? t("commit.compareWorktree", { from: oldest.slice(0, 7) })
+            : compare
+              ? t("commit.compare", { from: oldest.slice(0, 7), to: newest.slice(0, 7) })
+              : t("commit.range", { count: rows.length })}
         </span>
         <IconButton label={t("commit.close")} onClick={onClear}>
           <X size={14} />
@@ -656,7 +677,7 @@ export function RangePanel({
           ))}
         </div>
         <SectionHeader
-          title={compare ? t("commit.comparedFiles") : t("commit.combinedFiles")}
+          title={compare || worktree ? t("commit.comparedFiles") : t("commit.combinedFiles")}
           count={files.data?.length ?? 0}
           action={<FileViewToggle />}
         />
@@ -671,20 +692,20 @@ export function RangePanel({
                 repo={path}
                 path={f.path}
                 exists={f.status !== "deleted"}
-                diff={{ oldPath: f.oldPath, target: { kind, from: oldest, to: newest } }}
+                diff={{ oldPath: f.oldPath, target: targetOf() }}
               >
                 <FileRow
                   path={f.path}
                   oldPath={f.oldPath}
                   status={f.status}
                   depth={depth}
-                  selected={openPath === `${kind}:${oldest}..${newest}:${f.path}`}
+                  selected={openPath === keyOf(f.path)}
                   onClick={() =>
                     onOpenFile({
                       path: f.path,
                       oldPath: f.oldPath,
                       status: f.status,
-                      target: { kind, from: oldest, to: newest },
+                      target: targetOf(),
                     })
                   }
                 />

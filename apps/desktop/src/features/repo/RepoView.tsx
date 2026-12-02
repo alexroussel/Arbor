@@ -20,7 +20,7 @@ import {
   Crosshair,
 } from "lucide-react";
 import { Skeleton } from "@arbor/ui";
-import type { GraphRef, RepoInfo } from "../../ipc";
+import type { GraphRef, GraphRow, RepoInfo } from "../../ipc";
 import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { GraphView, type WorktreeWip } from "../graph/GraphView";
@@ -35,7 +35,9 @@ function diffKey(f: DiffFile) {
       ? t.sha
       : t.kind === "range" || t.kind === "compare"
         ? `${t.kind}:${t.from}..${t.to}`
-        : t.kind;
+        : t.kind === "worktree"
+          ? `worktree:${t.from}`
+          : t.kind;
   return `${at}:${f.path}`;
 }
 import { useGraphMeta, useGraphRows } from "../graph/useGraph";
@@ -208,6 +210,17 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     remoteBranches: (meta.data?.refs ?? [])
       .filter((r) => r.kind === "remote" && !r.short.endsWith("/HEAD"))
       .map((r) => r.short),
+    compareWithWip: (sha) => {
+      for (let i = 0; i < (meta.data?.total ?? 0); i++) {
+        const row = rows.getRow(i);
+        if (row?.sha !== sha) continue;
+        setOpenDiff(null);
+        setSelection([i]);
+        setAnchor(i);
+        setWipCompare(row);
+        return;
+      }
+    },
     compareWithHead: (sha) => {
       const head = meta.data?.headRow ?? null;
       if (head === null) return;
@@ -233,6 +246,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [selection, setSelection] = useState<number[] | null>(null);
   // Ctrl/Cmd+click builds a set to compare; Shift+click a range to combine.
   const [comparing, setComparing] = useState(false);
+  // A commit compared with the working tree, shown instead of the selection's panel.
+  const [wipCompare, setWipCompare] = useState<GraphRow | null>(null);
   const [anchor, setAnchor] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
@@ -264,12 +279,14 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
       setSelection([row]);
       setAnchor(row);
       setComparing(false);
+      setWipCompare(null);
     },
     [anchor],
   );
 
   const jumpToRow = (row: number) => {
     setOpenDiff(null);
+    setWipCompare(null);
     setSelection([row]);
     setAnchor(row);
     setScrollTo(row);
@@ -586,6 +603,15 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   <WipPanel
                     path={repo.path}
                     status={status.data}
+                    onOpenFile={setOpenDiff}
+                    openPath={openKey}
+                  />
+                ) : wipCompare ? (
+                  <RangePanel
+                    path={repo.path}
+                    rows={[wipCompare]}
+                    worktree
+                    onClear={() => setWipCompare(null)}
                     onOpenFile={setOpenDiff}
                     openPath={openKey}
                   />

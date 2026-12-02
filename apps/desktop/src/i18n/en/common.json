@@ -268,7 +268,8 @@
     "authorCommits_other": "{{count}} commits",
     "savePatchTitle": "Save the patch",
     "patchSaved": "Patch saved to {{path}}",
-    "quickActions": "Commit actions"
+    "quickActions": "Commit actions",
+    "compareWorktree": "Comparing {{from}} → working tree"
   },
   "fileStatus": {
     "added": "Added",
@@ -441,7 +442,8 @@
     "compareWithHead": "Compare with HEAD",
     "setUpstream": "Set upstream…",
     "copyLink": "Copy link to commit",
-    "savePatch": "Save as patch…"
+    "savePatch": "Save as patch…",
+    "compareWithWip": "Compare with working tree"
   },
   "auth": {
     "title": "Authentication failed",

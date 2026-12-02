@@ -34,6 +34,8 @@ pub enum DiffTarget {
     Range { from: String, to: String },
     /// Two commits compared directly: `from` → `to`.
     Compare { from: String, to: String },
+    /// A commit compared with the working tree (tracked files): `from` → files on disk.
+    Worktree { from: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -210,6 +212,16 @@ fn sides(
             let new = show(git, repo, &format!("{to}:{path}"));
             (old, new, vec!["diff".into(), from.clone(), to.clone()])
         }
+        DiffTarget::Worktree { from } => {
+            if from.starts_with('-') || from.contains(char::is_whitespace) {
+                return Err(Error::InvalidInput(format!("invalid revision: {from}")));
+            }
+            (
+                show(git, repo, &format!("{from}:{old_name}")),
+                std::fs::read(repo.join(path)).ok(),
+                vec!["diff".into(), from.clone()],
+            )
+        }
     })
 }
 
@@ -219,7 +231,7 @@ pub struct FileVersions {
     /// `None` for a missing side.
     pub old: Option<Vec<u8>>,
     pub new: Option<Vec<u8>>,
-    /// For unstaged changes, the working tree file itself, which the tool may edit in place.
+    /// When the new side is the working tree, the file itself, which the tool may edit in place.
     pub on_disk: Option<std::path::PathBuf>,
 }
 
@@ -231,7 +243,8 @@ pub fn file_versions(
     old_path: Option<&str>,
 ) -> Result<FileVersions> {
     let (old, new, _) = sides(git, repo, target, path, old_path)?;
-    let on_disk = matches!(target, DiffTarget::Unstaged).then(|| repo.join(path));
+    let on_disk = matches!(target, DiffTarget::Unstaged | DiffTarget::Worktree { .. })
+        .then(|| repo.join(path));
     Ok(FileVersions { old, new, on_disk })
 }
 

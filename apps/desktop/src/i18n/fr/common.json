@@ -268,7 +268,8 @@
     "authorCommits_other": "{{count}} commits",
     "savePatchTitle": "Enregistrer le patch",
     "patchSaved": "Patch enregistré dans {{path}}",
-    "quickActions": "Actions sur le commit"
+    "quickActions": "Actions sur le commit",
+    "compareWorktree": "Comparaison {{from}} → copie de travail"
   },
   "fileStatus": {
     "added": "Ajouté",
@@ -441,7 +442,8 @@
     "compareWithHead": "Comparer avec HEAD",
     "setUpstream": "Définir l'upstream…",
     "copyLink": "Copier le lien du commit",
-    "savePatch": "Enregistrer en patch…"
+    "savePatch": "Enregistrer en patch…",
+    "compareWithWip": "Comparer avec la copie de travail"
   },
   "auth": {
     "title": "Échec de l'authentification",

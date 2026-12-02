@@ -361,3 +361,40 @@ fn file_versions_for_an_external_diff_tool() {
 
     assert!(diff::file_versions(&g, f.path(), &DiffTarget::Staged, "../x", None).is_err());
 }
+
+#[test]
+fn compare_a_commit_with_the_working_tree() {
+    let f = Fixture::new();
+    let first = f.commit("a.txt", "one\n", "A");
+    f.commit("b.txt", "b\n", "B");
+    f.write("a.txt", "changed\n");
+    f.git(&["add", "a.txt"]);
+    f.write("c.txt", "staged new\n");
+    f.git(&["add", "c.txt"]);
+    f.write("untracked.txt", "x\n");
+    let g = git();
+
+    let files = arbor_core::commit::worktree_files(&g, f.path(), &first).unwrap();
+    let mut names: Vec<(&str, status::FileStatus)> =
+        files.iter().map(|x| (x.path.as_str(), x.status)).collect();
+    names.sort_by_key(|(p, _)| *p);
+    assert_eq!(
+        names,
+        [
+            ("a.txt", status::FileStatus::Modified),
+            ("b.txt", status::FileStatus::Added),
+            ("c.txt", status::FileStatus::Added),
+        ]
+    );
+    let a = files.iter().find(|x| x.path == "a.txt").unwrap();
+    assert_eq!((a.additions, a.deletions), (1, 1));
+
+    let target = DiffTarget::Worktree { from: first };
+    let d = diff::file_diff(&g, f.path(), &target, "a.txt", None).unwrap();
+    assert_eq!(d.hunks.len(), 1);
+    let v = diff::file_versions(&g, f.path(), &target, "a.txt", None).unwrap();
+    assert_eq!(v.old.as_deref(), Some(&b"one\n"[..]));
+    assert_eq!(v.on_disk, Some(f.path().join("a.txt")));
+
+    assert!(arbor_core::commit::worktree_files(&g, f.path(), "--cached").is_err());
+}

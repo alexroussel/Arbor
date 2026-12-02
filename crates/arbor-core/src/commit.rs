@@ -293,7 +293,25 @@ pub fn changed_files(
         args.extend(range.iter().copied());
         Ok(git.command(args).cwd(repo).run()?.stdout)
     };
+    collect_changes(run)
+}
 
+/// Tracked files that differ between commit `from` and the working tree (staged and
+/// unstaged changes together; untracked files are not part of the comparison).
+pub fn worktree_files(git: &Git, repo: &Path, from: &str) -> Result<Vec<CommitFile>> {
+    validate_rev(from)?;
+    let run = |mode: &str| -> Result<String> {
+        Ok(git
+            .command(["diff", "-z", "-M", "--no-ext-diff", mode, from, "--"])
+            .cwd(repo)
+            .run()?
+            .stdout)
+    };
+    collect_changes(run)
+}
+
+/// Parses `--name-status -z` and `--numstat -z` output, from `run(mode)`, into files.
+fn collect_changes(run: impl Fn(&str) -> Result<String>) -> Result<Vec<CommitFile>> {
     // --name-status -z: "M\0path\0" or "R100\0old\0new\0"
     let names = run("--name-status")?;
     let mut files: Vec<CommitFile> = Vec::new();

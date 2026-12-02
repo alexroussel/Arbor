@@ -43,6 +43,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::list_submodules,
             commands::update_submodule,
             commands::compare_files,
+            commands::worktree_files,
             commands::branch_tracking,
             commands::file_diff,
             commands::file_images,
