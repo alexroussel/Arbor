@@ -29,7 +29,7 @@ export function GhostBranch({
   if (!editing)
     return (
       <button
-        className="flex shrink-0 items-center gap-1 rounded-[4px] border border-dashed border-[var(--border-strong)] px-1.5 text-[0.846rem] text-fg-3 hover:border-accent hover:text-accent"
+        className="flex shrink-0 items-center gap-1 rounded-[4px] border border-dashed border-[var(--border-strong)] px-1.5 text-[0.846rem] text-fg-2 hover:border-accent hover:text-accent"
         style={{ height }}
         onClick={(e) => {
           e.stopPropagation();
