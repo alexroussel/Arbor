@@ -382,3 +382,31 @@ fn hard_reset_keeps_a_restore_point_that_undo_brings_back() {
         .branch
         .is_none());
 }
+
+#[test]
+fn a_commit_a_remote_branch_contains_is_published() {
+    let f = repo();
+    let g = git();
+    f.write("a.txt", "changed\n");
+    status::stage_all(&g, f.path()).unwrap();
+    let mut j = Journal::default();
+    j.record(commit(&f, "Change a", false));
+    assert_eq!(j.state_in(&g, f.path()).undo_published, None);
+
+    f.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    assert_eq!(
+        j.state_in(&g, f.path()).undo_published.as_deref(),
+        Some("origin/main")
+    );
+    assert_eq!(j.state().undo_published, None, "state() never runs git");
+
+    j.record(Entry::BranchCreated {
+        name: "topic".into(),
+        sha: f.head(),
+    });
+    assert_eq!(
+        j.state_in(&g, f.path()).undo_published,
+        None,
+        "only undoing a commit rewrites history"
+    );
+}

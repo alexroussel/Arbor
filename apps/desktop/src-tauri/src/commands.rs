@@ -1,7 +1,7 @@
 //! IPC commands. Every type crossing the boundary derives `specta::Type` so the
 //! TypeScript bindings are generated, never written by hand.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use arbor_core::branch::{self, CheckoutKind, CheckoutResult, ResetMode, ResetPreview};
@@ -1585,11 +1585,12 @@ pub fn journal_state(state: State<'_, AppState>, path: String) -> JournalState {
         .journals
         .lock()
         .expect("journals poisoned")
-        .get(&PathBuf::from(path))
-        .map(|j| j.state())
+        .get(&PathBuf::from(&path))
+        .map(|j| j.state_in(&state.git, Path::new(&path)))
         .unwrap_or(JournalState {
             undo: None,
             redo: None,
+            undo_published: None,
         })
 }
 

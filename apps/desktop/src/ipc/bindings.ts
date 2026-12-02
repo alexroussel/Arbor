@@ -926,7 +926,11 @@ export type InitRequest = { path: string; initialBranch: string | null; gitignor
  * Error returned to the frontend. `code` is stable and maps to a translated message.
  */
 export type IpcError = { code: string; message: string }
-export type JournalState = { undo: EntrySummary | null; redo: EntrySummary | null }
+export type JournalState = { undo: EntrySummary | null; redo: EntrySummary | null; 
+/**
+ * Remote branch that already has the commit the next undo would remove, if any.
+ */
+undoPublished: string | null }
 /**
  * A line picked for a partial operation, by its number on one side of the diff.
  */

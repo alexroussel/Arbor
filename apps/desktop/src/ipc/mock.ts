@@ -235,6 +235,8 @@ export function createMockBackend(
     journal.undo.push({ kind, detail });
     journal.redo = [];
   };
+  // Journal entries [0, published) were pushed: undoing such a commit rewrites published history.
+  let published = 0;
 
   const commands: Commands = {
     async gitInfo() {
@@ -796,6 +798,7 @@ This change keeps the **task list** responsive and adds tests.
       return simulateOp(opId, "pull", ["Receiving objects", "Updating files"]);
     },
     async push(opId, _path, request) {
+      published = journal.undo.length;
       return simulateOp(opId, request.force ? "push --force-with-lease" : "push", [
         "Compressing objects",
         "Writing objects",
@@ -895,12 +898,19 @@ This change keeps the **task list** responsive and adds tests.
       return ok(null);
     },
     async journalState() {
-      return { undo: journal.undo.at(-1) ?? null, redo: journal.redo.at(-1) ?? null };
+      const last = journal.undo.at(-1) ?? null;
+      const rewrites = last !== null && ["commit", "amend"].includes(last.kind);
+      return {
+        undo: last,
+        redo: journal.redo.at(-1) ?? null,
+        undoPublished: rewrites && journal.undo.length <= published ? "origin/main" : null,
+      };
     },
     async undo() {
       await delay(latency / 2);
       const e = journal.undo.pop();
       if (!e) return err("invalid_input", "invalid input: nothing to undo");
+      published = Math.min(published, journal.undo.length);
       journal.redo.push(e);
       return ok(e);
     },

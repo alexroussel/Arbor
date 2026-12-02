@@ -214,6 +214,29 @@ fn switch(git: &Git, repo: &Path, head: &Head) -> Result<()> {
     Ok(())
 }
 
+/// For an entry whose undo rewrites published history (a commit or an amend that a
+/// remote-tracking branch already contains), the first such branch, e.g. `origin/main`.
+pub fn published_on(git: &Git, repo: &Path, entry: &Entry) -> Option<String> {
+    let Entry::Commit { after, .. } = entry else {
+        return None;
+    };
+    let out = try_run(
+        git,
+        repo,
+        &[
+            "branch",
+            "-r",
+            "--contains",
+            after,
+            "--format=%(refname:short)",
+        ],
+    )?;
+    out.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.ends_with("/HEAD"))
+        .map(str::to_string)
+}
+
 /// Reverts `entry`.
 pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
     match entry {
@@ -456,6 +479,8 @@ pub const MAX_ENTRIES: usize = 100;
 pub struct JournalState {
     pub undo: Option<EntrySummary>,
     pub redo: Option<EntrySummary>,
+    /// Remote branch that already has the commit the next undo would remove, if any.
+    pub undo_published: Option<String>,
 }
 
 impl Journal {
@@ -472,6 +497,15 @@ impl Journal {
         JournalState {
             undo: self.undo.last().map(Entry::summary),
             redo: self.redo.last().map(Entry::summary),
+            undo_published: None,
+        }
+    }
+
+    /// Like [`Journal::state`], also telling whether the next undo rewrites published history.
+    pub fn state_in(&self, git: &Git, repo: &Path) -> JournalState {
+        JournalState {
+            undo_published: self.undo.last().and_then(|e| published_on(git, repo, e)),
+            ..self.state()
         }
     }
 

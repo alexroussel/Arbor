@@ -480,7 +480,10 @@
       "stashDropped": "suppression de la remise « {{detail}} »",
       "branchesDeleted": "suppression des branches {{detail}}",
       "reset": "réinitialisation de {{detail}}"
-    }
+    },
+    "publishedTitle": "Annuler un commit déjà poussé ?",
+    "publishedBody": "{{branch}} contient déjà ce commit. L’annuler ici ne change rien sur le dépôt distant : pousser ensuite demandera un push forcé, qui réécrit l’historique de tous ceux qui l’ont récupéré.",
+    "publishedConfirm": "Annuler quand même"
   },
   "palette": {
     "title": "Palette de commandes",

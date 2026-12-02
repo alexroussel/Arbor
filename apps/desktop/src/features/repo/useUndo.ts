@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { getBackend, unwrap, type EntrySummary } from "../../ipc";
 import { registerCommand } from "../../lib/commands";
 import { toast } from "../../components/Toaster";
+import { confirmDialog } from "../../components/Prompt";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { statusKey } from "./useRepoData";
 
@@ -24,6 +25,20 @@ export function useUndo(path: string, active: boolean) {
   const run = async (which: "undo" | "redo") => {
     try {
       const { commands } = await getBackend();
+      if (which === "undo") {
+        // Asked fresh: a push may have happened since the journal was last read.
+        const { undoPublished } = await commands.journalState(path);
+        if (
+          undoPublished !== null &&
+          !(await confirmDialog({
+            title: t("undo.publishedTitle"),
+            body: t("undo.publishedBody", { branch: undoPublished }),
+            confirm: t("undo.publishedConfirm"),
+            danger: true,
+          }))
+        )
+          return;
+      }
       const done = unwrap(await (which === "undo" ? commands.undo(path) : commands.redo(path)));
       toast.success(
         t(which === "undo" ? "undo.undone" : "undo.redone", { action: describe(done) }),

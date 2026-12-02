@@ -480,7 +480,10 @@
       "stashDropped": "deletion of stash “{{detail}}”",
       "branchesDeleted": "deletion of branches {{detail}}",
       "reset": "reset of {{detail}}"
-    }
+    },
+    "publishedTitle": "Undo a commit that was already pushed?",
+    "publishedBody": "{{branch}} already has this commit. Undoing it here leaves the remote unchanged: pushing afterwards needs a force push, which rewrites history for everyone who pulled it.",
+    "publishedConfirm": "Undo anyway"
   },
   "palette": {
     "title": "Command palette",
