@@ -30,9 +30,19 @@ export function useGitInfo() {
   });
 }
 
+// Theme and zoom go on <html> as soon as the store changes, before React renders: canvases
+// (the graph) read theme colors from CSS while drawing, in layout effects that run before
+// any effect of this component would.
+function applyRootStyle({ theme, zoom }: { theme: string; zoom: number }) {
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  // CSS zoom scales everything uniformly (text, icons, borders) on all three webviews.
+  root.style.zoom = String(zoom);
+}
+applyRootStyle(useUi.getState());
+useUi.subscribe(applyRootStyle);
+
 export function App() {
-  const theme = useUi((s) => s.theme);
-  const zoom = useUi((s) => s.zoom);
   const activeTab = useUi(selectActiveTab);
   const setOp = useUi((s) => s.setOp);
   const { i18n } = useTranslation();
@@ -53,12 +63,8 @@ export function App() {
   }, [language, i18n]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = theme;
-    // CSS zoom scales everything uniformly (text, icons, borders) on all three webviews.
-    root.style.zoom = String(zoom);
-    root.lang = i18n.language;
-  }, [theme, zoom, i18n.language]);
+    document.documentElement.lang = i18n.language;
+  }, [i18n.language]);
 
   // Route operation events to the status bar.
   useEffect(() => {
