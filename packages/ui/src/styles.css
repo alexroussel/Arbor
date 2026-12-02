@@ -179,9 +179,11 @@ textarea,
 }
 
 /* Hunk action bar rendered by the diff viewer inside Monaco view zones. */
-.arbor-hunk-bar {
+.arbor-hunk-zone {
   /* View zones sit under Monaco's text layer: lift the bar so its buttons get the mouse. */
   z-index: 5;
+}
+.arbor-hunk-bar {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -197,12 +199,16 @@ textarea,
 }
 .arbor-hunk-label {
   flex: 1;
+  /* Truncated first, so the buttons stay whole in a narrow diff. */
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-family: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 .arbor-hunk-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
   height: 20px;
   padding: 0 8px;
   border-radius: 4px;

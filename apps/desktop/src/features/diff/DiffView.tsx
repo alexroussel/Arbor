@@ -164,8 +164,12 @@ export default function DiffView({
     mod.changeViewZones((acc) => {
       zonesRef.current.forEach((id) => acc.removeZone(id));
       zonesRef.current = hunksRef.current.map((h) => {
+        // Monaco sets inline styles (display: block…) on the zone node: lay out an inner bar.
+        const zone = document.createElement("div");
+        zone.className = "arbor-hunk-zone";
         const dom = document.createElement("div");
         dom.className = "arbor-hunk-bar";
+        zone.appendChild(dom);
         const label = document.createElement("span");
         label.className = "arbor-hunk-label";
         label.textContent = `@@ -${h.hunk.oldStart},${h.hunk.oldLines} +${h.hunk.newStart},${h.hunk.newLines} @@ ${h.hunk.header}`;
@@ -189,7 +193,7 @@ export default function DiffView({
           // Right above the first changed line: always outside collapsed regions.
           afterLineNumber: Math.max(0, h.firstNew - 1),
           heightInPx: 26,
-          domNode: dom,
+          domNode: zone,
         });
       });
     });
@@ -341,9 +345,11 @@ export default function DiffView({
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-bg-1" data-testid="diff-view">
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+      {/* Both bars wrap when the diff is narrow (high zoom, small window) so that every
+          control, close included, stays reachable. */}
+      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-1">
         <StatusBadge status={file.status} />
-        <span className="min-w-0 truncate" title={file.path}>
+        <span className="min-w-24 max-w-full truncate" title={file.path}>
           <span className="font-medium">{file.path.slice(slash + 1)}</span>
           {slash >= 0 && <span className="ml-1.5 text-fg-3">{file.path.slice(0, slash)}</span>}
         </span>
@@ -435,7 +441,7 @@ export default function DiffView({
         </Toggle>
       </div>
       {(kind === "unstaged" || kind === "staged") && (
-        <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border px-3">
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-3 py-1">
           {kind === "unstaged" ? (
             <>
               <Button
