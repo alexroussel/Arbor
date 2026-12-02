@@ -86,9 +86,23 @@ jobs:
           releaseDraft: true
           prerelease: false
 
+      # Expressions have no newline escape, so the JSON list of paths is turned into one
+      # path per line in a shell step.
+      - name: List artifacts
+        id: artifacts
+        shell: bash
+        env:
+          PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+        run: |
+          {
+            echo "paths<<EOF"
+            node -e 'for (const p of JSON.parse(process.env.PATHS)) console.log(p)'
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: arbor-${{ matrix.target }}
-          path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), '\n') }}
+          path: ${{ steps.artifacts.outputs.paths }}
           if-no-files-found: error
