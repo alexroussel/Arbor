@@ -256,7 +256,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 ## Cross-cutting requirements (tracked continuously)
 
 - [ ] Never lose work: restore points before destructive ops + "Recovery" screen
-- [ ] Strict CSP, minimal Tauri permissions per window, sanitized Markdown
+- [x] Strict CSP, minimal Tauri permissions per window, sanitized Markdown > Note: the webview may only listen to events, open https links and reveal a file; > folder pickers open from Rust. Commit messages render as React elements, never HTML.
 - [x] No telemetry
 - [ ] Performance budgets: cold start < 1.5 s, 100k repo graph < 1 s, 60 fps scroll,
       refresh < 200 ms after file change, memory < 400 MB
