@@ -86,15 +86,16 @@ pub fn fetch(
 }
 
 /// When the repository was last fetched, in Unix seconds (modification time of
-/// `FETCH_HEAD`), or `None` if it never was.
+/// `FETCH_HEAD`), or `None` if it never was. A clone that was never fetched since counts
+/// as fetched when it was cloned (the `clone:` entry of HEAD's reflog).
 pub fn last_fetch(git: &Git, repo: &Path) -> Result<Option<i64>> {
     let out = git
         .command(["rev-parse", "--absolute-git-dir"])
         .cwd(repo)
         .run()?;
-    let fetch_head = Path::new(out.stdout.trim()).join("FETCH_HEAD");
-    let Ok(meta) = std::fs::metadata(&fetch_head) else {
-        return Ok(None);
+    let git_dir = Path::new(out.stdout.trim());
+    let Ok(meta) = std::fs::metadata(git_dir.join("FETCH_HEAD")) else {
+        return Ok(cloned_at(git_dir));
     };
     let secs = meta
         .modified()?
@@ -102,6 +103,19 @@ pub fn last_fetch(git: &Git, repo: &Path) -> Result<Option<i64>> {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
     Ok(Some(secs))
+}
+
+/// Time of the `clone:` entry, the first line of `logs/HEAD`:
+/// `<old> <new> <name> <<email>> <time> <tz>`, a tab, then `clone: from <url>`.
+fn cloned_at(git_dir: &Path) -> Option<i64> {
+    let log = std::fs::read_to_string(git_dir.join("logs").join("HEAD")).ok()?;
+    let (who, message) = log.lines().next()?.split_once('\t')?;
+    if !message.starts_with("clone:") {
+        return None;
+    }
+    let mut fields = who.rsplit(' ');
+    fields.next()?; // time zone
+    fields.next()?.parse().ok()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

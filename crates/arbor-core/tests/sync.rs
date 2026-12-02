@@ -428,6 +428,32 @@ fn last_fetch_reads_fetch_head() {
 }
 
 #[test]
+fn last_fetch_of_a_fresh_clone_is_its_clone_time() {
+    let w = world();
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dunce::canonicalize(dir.path()).unwrap().join("clone");
+    let origin = w.local.git(&["remote", "get-url", "origin"]);
+    let info = arbor_core::repo::clone(
+        &git(),
+        origin.trim(),
+        &dest,
+        &Default::default(),
+        &no_cancel(),
+        |_| {},
+    )
+    .unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let at = remote::last_fetch(&git(), &info.path).unwrap();
+    assert!(
+        at.is_some_and(|at| (now - at).abs() < 120),
+        "cloned at {at:?}, now {now}"
+    );
+}
+
+#[test]
 fn tracking_counts_ahead_and_behind() {
     let w = world();
     let g = git();
