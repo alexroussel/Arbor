@@ -234,7 +234,11 @@ export default function DiffView({
     const subs = [
       editor.getModifiedEditor().onDidChangeCursorSelection(updateSelection),
       editor.getOriginalEditor().onDidChangeCursorSelection(updateSelection),
-      editor.onDidUpdateDiff(() => renderZones()),
+      editor.onDidUpdateDiff(() => {
+        renderZones();
+        // After staging, the selected lines may no longer be changes: count them again.
+        updateSelection();
+      }),
     ];
     return () => {
       subs.forEach((s) => s.dispose());
