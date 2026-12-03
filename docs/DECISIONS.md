@@ -175,3 +175,14 @@ Short ADRs. Format: context → decision → consequences.
   the branch list back.
 - **Consequences**: no setting changes behind the user's back; the left-panel toggle keeps its
   meaning. Diffs get about 60 % more width at 200 % in a 1440 × 900 window.
+
+## ADR-018 — Phase 2 starts with one Phase 1 check open
+
+- **Context**: every Phase 1 acceptance criterion is met except the visual check in the
+  WebKit webviews (macOS, Linux), which needs those machines. The release build now produces
+  installers for both.
+- **Decision**: the project owner chose to start Phase 2. The criterion stays `[~]` in
+  `ROADMAP.md` and is checked with the release installers when a Mac and a Linux desktop
+  are at hand.
+- **Consequences**: WebKit-specific layout bugs may surface later; fixes for them are
+  Phase 1 work and take priority over Phase 2 features when found.
