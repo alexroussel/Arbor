@@ -443,7 +443,12 @@
     "setUpstream": "Définir l'upstream…",
     "copyLink": "Copier le lien du commit",
     "savePatch": "Enregistrer en patch…",
-    "compareWithWip": "Comparer avec la copie de travail"
+    "compareWithWip": "Comparer avec la copie de travail",
+    "mergeInto": "Fusionner {{name}} dans {{branch}}…",
+    "rebaseOnto": "Rebaser {{branch}} sur {{name}}…",
+    "cherryPick_one": "Cherry-pick sur {{branch}}",
+    "cherryPick_other": "Cherry-pick de {{count}} commits sur {{branch}}",
+    "revert": "Annuler le commit (revert)"
   },
   "auth": {
     "title": "Échec de l'authentification",
@@ -690,5 +695,69 @@
     "hardHintDirty_other": "Abandonner les modifications, dont {{count}} fichiers non commités (un point de restauration est conservé). Les fichiers non suivis sont conservés.",
     "confirm": "Réinitialiser",
     "done": "{{branch}} réinitialisée sur {{sha}}"
+  },
+  "merge": {
+    "title": "Fusionner {{target}} dans {{branch}}",
+    "upToDate": "{{branch}} contient déjà {{target}}.",
+    "conflicts_one": "{{count}} fichier sera en conflit :",
+    "conflicts_other": "{{count}} fichiers seront en conflit :",
+    "more_one": "et {{count}} autre",
+    "more_other": "et {{count}} autres",
+    "noConflicts": "Aucun conflit prévu.",
+    "auto": "Par défaut",
+    "autoHint": "Créer un commit de fusion.",
+    "autoHintFf": "Avance rapide : la branche avance, sans nouveau commit.",
+    "noFf": "Toujours un commit de fusion",
+    "noFfHint": "Garder un commit de fusion même si l'avance rapide est possible.",
+    "ffOnly": "Avance rapide uniquement",
+    "ffOnlyHint": "Avancer la branche ; s'arrêter si ce n'est pas possible.",
+    "squash": "Squash",
+    "squashHint": "Indexer tous les changements en un seul, à commiter ensuite.",
+    "confirm": "Fusionner",
+    "done": "{{target}} fusionnée dans {{branch}}",
+    "nothing": "Rien à faire : déjà à jour.",
+    "staged": "Changements regroupés et indexés : écrivez le message de commit pour terminer."
+  },
+  "rebase": {
+    "title": "Rebaser {{branch}} sur {{onto}} ?",
+    "body": "Les commits de {{branch}} absents de {{onto}} sont rejoués par-dessus, en nouveaux commits. Les changements non commités sont mis de côté puis restaurés. Un point de restauration est conservé, et Annuler remet la branche en place.",
+    "confirm": "Rebaser",
+    "done": "{{branch}} rebasée sur {{onto}}"
+  },
+  "cherryPick": {
+    "done_one": "Commit appliqué (cherry-pick)",
+    "done_other": "{{count}} commits appliqués (cherry-pick)",
+    "file": "Cherry-pick du changement de ce fichier",
+    "fileDone": "Changement de {{file}} appliqué et indexé",
+    "fileConflicts": "Changement de {{file}} appliqué avec des conflits à résoudre"
+  },
+  "revert": {
+    "mergeTitle": "Annuler le commit de fusion {{sha}}",
+    "mergeBody": "Un commit de fusion a plusieurs parents. Choisissez celui auquel revenir : les changements apportés par l'autre côté sont annulés.",
+    "parent": "Parent {{n}}",
+    "parentFirstHint": "En général la branche de destination : annule les changements de la branche fusionnée.",
+    "parentOtherHint": "Annule plutôt les changements faits du côté du parent 1.",
+    "confirm": "Annuler le commit",
+    "done": "Commit {{sha}} annulé"
+  },
+  "paused": {
+    "region": "Opération en pause",
+    "merge": "Fusion de {{target}}",
+    "mergeUnknown": "Fusion en cours",
+    "rebase": "Rebase de {{branch}} : étape {{step}} sur {{total}}",
+    "cherryPick": "Cherry-pick de {{sha}}",
+    "revert": "Annulation de {{sha}}",
+    "conflicts_one": "{{count}} fichier en conflit",
+    "conflicts_other": "{{count}} fichiers en conflit",
+    "resolved": "Conflits résolus : prêt à continuer",
+    "continue": "Continuer",
+    "continueBlocked": "Résolvez et indexez d'abord chaque fichier en conflit.",
+    "skip": "Passer",
+    "abort": "Abandonner",
+    "abortTitle": "Abandonner cette opération ?",
+    "abortBody": "La branche revient à son état d'avant. Les résolutions de conflits déjà faites sont perdues.",
+    "openFile": "Ouvrir {{file}}",
+    "aborted": "Opération abandonnée",
+    "done": "Opération terminée"
   }
 }

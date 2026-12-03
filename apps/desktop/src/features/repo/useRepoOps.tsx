@@ -5,6 +5,9 @@ import {
   IpcFailure,
   unwrap,
   type CheckoutKind,
+  type MergeMode,
+  type OpOutcome,
+  type PausedAction,
   type PullMode,
   type ResetMode,
 } from "../../ipc";
@@ -53,7 +56,8 @@ export function useRepoOps(path: string) {
     try {
       const v = await fn();
       await refresh();
-      if (success) toast.success(typeof success === "function" ? success(v) : success);
+      const message = typeof success === "function" ? success(v) : success;
+      if (message) toast.success(message);
       return v;
     } catch (e) {
       await refresh();
@@ -63,6 +67,23 @@ export function useRepoOps(path: string) {
   }
 
   const commands = async () => (await getBackend()).commands;
+
+  /** The toast for a merge-like outcome (none for a pause). */
+  const outcomeMessage = (o: OpOutcome, done: string) => {
+    switch (o.status) {
+      case "upToDate":
+        return t("merge.nothing");
+      case "staged":
+        return t("merge.staged");
+      case "paused":
+        // The banner above the graph shows the pause and what is left to resolve.
+        return "";
+      case "aborted":
+        return t("paused.aborted");
+      default:
+        return done;
+    }
+  };
 
   const validateRef = (v: string) => (isValidRefName(v) ? null : t("refs.invalidName"));
 
@@ -316,6 +337,146 @@ export function useRepoOps(path: string) {
       await act(
         async () => unwrap(await (await commands()).resetBranch(path, sha, mode as ResetMode)),
         t("reset.done", { branch: preview.branch, sha: short }),
+      );
+    },
+
+    /**
+     * Merges `target` into the current branch after showing the predicted conflicts and
+     * letting the user pick how (fast-forward, merge commit, squash).
+     */
+    async merge(target: string, into: string) {
+      let preview;
+      try {
+        preview = unwrap(await (await commands()).mergePreview(path, target));
+      } catch (e) {
+        fail(e);
+        return;
+      }
+      if (preview.upToDate) {
+        toast.success(t("merge.upToDate", { target, branch: into }));
+        return;
+      }
+      const conflicts = preview.conflicts;
+      const options = [
+        {
+          value: "auto",
+          label: t("merge.auto"),
+          hint: preview.fastForward ? t("merge.autoHintFf") : t("merge.autoHint"),
+        },
+        { value: "noFastForward", label: t("merge.noFf"), hint: t("merge.noFfHint") },
+        ...(preview.fastForward
+          ? [{ value: "fastForwardOnly", label: t("merge.ffOnly"), hint: t("merge.ffOnlyHint") }]
+          : []),
+        { value: "squash", label: t("merge.squash"), hint: t("merge.squashHint") },
+      ];
+      const mode = await choiceDialog({
+        title: t("merge.title", { target, branch: into }),
+        body:
+          conflicts.length > 0 ? (
+            <div className="rounded-ui bg-[color-mix(in_srgb,var(--warning)_12%,transparent)] p-2">
+              <p className="font-medium text-warning">
+                {t("merge.conflicts", { count: conflicts.length })}
+              </p>
+              <ul className="mt-1 font-mono text-[0.846rem] text-fg-1">
+                {conflicts.slice(0, 6).map((c) => (
+                  <li key={c} className="truncate">
+                    {c}
+                  </li>
+                ))}
+                {conflicts.length > 6 && (
+                  <li className="text-fg-2">{t("merge.more", { count: conflicts.length - 6 })}</li>
+                )}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-success">{t("merge.noConflicts")}</p>
+          ),
+        options,
+        initial: "auto",
+        confirm: t("merge.confirm"),
+      });
+      if (!mode) return;
+      await act(
+        async () => unwrap(await (await commands()).mergeBranch(path, target, mode as MergeMode)),
+        (o) => outcomeMessage(o, t("merge.done", { target, branch: into })),
+      );
+    },
+
+    /** Replays the current branch on top of `onto`, after a confirmation. */
+    async rebase(branch: string, onto: string) {
+      const ok = await confirmDialog({
+        title: t("rebase.title", { branch, onto }),
+        body: t("rebase.body", { branch, onto }),
+        confirm: t("rebase.confirm"),
+      });
+      if (!ok) return;
+      await act(
+        async () => unwrap(await (await commands()).rebaseOnto(path, onto)),
+        (o) => outcomeMessage(o, t("rebase.done", { branch, onto })),
+      );
+    },
+
+    /** Applies the commits `shas` on top of the current branch (oldest first). */
+    async cherryPick(shas: string[]) {
+      await act(
+        async () => unwrap(await (await commands()).cherryPick(path, shas)),
+        (o) => outcomeMessage(o, t("cherryPick.done", { count: shas.length })),
+      );
+    },
+
+    /** Applies the change commit `sha` made to `file`, staged, with conflict markers if needed. */
+    async cherryPickFile(sha: string, file: string) {
+      await act(
+        async () => unwrap(await (await commands()).cherryPickFile(path, sha, file)),
+        (conflicts) =>
+          conflicts.length > 0
+            ? t("cherryPick.fileConflicts", { file })
+            : t("cherryPick.fileDone", { file }),
+      );
+    },
+
+    /**
+     * Reverts commit `sha` with a new commit. A merge commit (`parents` > 1) first asks which
+     * parent is the mainline to keep.
+     */
+    async revert(sha: string, parents: number) {
+      const short = sha.slice(0, 7);
+      let parent: number | null = null;
+      if (parents > 1) {
+        const pick = await choiceDialog({
+          title: t("revert.mergeTitle", { sha: short }),
+          body: <p className="text-fg-1">{t("revert.mergeBody")}</p>,
+          options: Array.from({ length: parents }, (_, i) => ({
+            value: String(i + 1),
+            label: t("revert.parent", { n: i + 1 }),
+            hint: i === 0 ? t("revert.parentFirstHint") : t("revert.parentOtherHint"),
+          })),
+          initial: "1",
+          confirm: t("revert.confirm"),
+        });
+        if (!pick) return;
+        parent = Number(pick);
+      }
+      await act(
+        async () => unwrap(await (await commands()).revertCommit(path, sha, parent)),
+        (o) => outcomeMessage(o, t("revert.done", { sha: short })),
+      );
+    },
+
+    /** Continues, skips or aborts the paused operation. Abort asks first. */
+    async resume(action: PausedAction) {
+      if (action === "abort") {
+        const ok = await confirmDialog({
+          title: t("paused.abortTitle"),
+          body: t("paused.abortBody"),
+          confirm: t("paused.abort"),
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      await act(
+        async () => unwrap(await (await commands()).resumeOperation(path, action)),
+        (o) => outcomeMessage(o, t("paused.done")),
       );
     },
 

@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getBackend, unwrap, type CommitRequest, type Commands } from "../../ipc";
 
 export const statusKey = (path: string) => ["status", path] as const;
+/** Under the status key, so every status refresh also re-reads the paused operation. */
+export const pausedKey = (path: string) => ["status", path, "paused"] as const;
 export const remotesKey = (path: string) => ["remotes", path] as const;
 
 export function useRemotes(path: string) {
@@ -90,4 +92,12 @@ export function useStaging(path: string) {
     refreshGraph: true,
   });
   return { stage, unstage, stageAll, unstageAll, discard, commit };
+}
+
+/** The merge, rebase, cherry-pick or revert git has paused, or `null`. */
+export function usePausedOperation(path: string) {
+  return useQuery({
+    queryKey: pausedKey(path),
+    queryFn: async () => unwrap(await (await getBackend()).commands.pausedOperation(path)),
+  });
 }

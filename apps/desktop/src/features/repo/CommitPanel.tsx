@@ -28,7 +28,7 @@ import { renderMarkdown } from "../../lib/markdown";
 import { formatKeys } from "../../lib/keys";
 import { initials } from "../graph/drawGraph";
 import { FileRow, FileTree } from "./FileList";
-import { useCommitDetails, useStaging } from "./useRepoData";
+import { useCommitDetails, useStaging, useWorkingStatus } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useDrafts } from "./drafts";
 import type { DiffFile } from "../diff/DiffView";
@@ -464,6 +464,8 @@ export function CommitInfoPanel({
   const { t, i18n } = useTranslation();
   const theme = useUi((s) => s.theme) === "light" ? "light" : "dark";
   const { data, isLoading } = useCommitDetails(path, row.sha);
+  const ops = useRepoOps(path);
+  const head = useWorkingStatus(path).data?.head ?? null;
   const color = laneColor(row.color, theme);
   const fmt = useMemo(
     () => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }),
@@ -564,6 +566,11 @@ export function CommitInfoPanel({
                 path={f.path}
                 exists={f.status !== "deleted"}
                 diff={{ oldPath: f.oldPath, target: { kind: "commit", sha: row.sha } }}
+                cherryPick={
+                  row.kind === "commit" && row.sha !== head
+                    ? () => void ops.cherryPickFile(row.sha, f.path)
+                    : undefined
+                }
               >
                 <FileRow
                   path={f.path}

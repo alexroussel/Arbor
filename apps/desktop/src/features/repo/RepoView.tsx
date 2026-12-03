@@ -24,6 +24,7 @@ import type { GraphRef, GraphRow, RepoInfo } from "../../ipc";
 import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { GraphView, type WorktreeWip } from "../graph/GraphView";
+import { PausedBanner } from "./PausedBanner";
 import type { DiffFile } from "../diff/DiffView";
 
 const DiffView = lazy(() => import("../diff/DiffView"));
@@ -199,6 +200,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     ops,
     selectedBranches: branchSelection,
     deleteBranches,
+    // Read when a menu opens, after `rangeRows` below is computed.
+    selectedShas: () => rangeRows.filter((r) => r.kind !== "stash").map((r) => r.sha),
     currentBranch: branch,
     hasUpstream,
     layout,
@@ -534,81 +537,90 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
               <Splitter side="left" className={narrowDiff} />
             </>
           )}
-          <div className="min-w-0 flex-1">
-            {meta.isError ? (
-              <div className="flex h-full items-center justify-center text-danger">
-                {errorMessage(meta.error)}
-              </div>
-            ) : openDiff ? (
-              <Suspense fallback={<div className="h-full bg-bg-1" />}>
-                <DiffView
-                  key={openKey}
-                  repoPath={repo.path}
-                  file={openDiff}
-                  onClose={() => setOpenDiff(null)}
-                />
-              </Suspense>
-            ) : meta.data ? (
-              meta.data.total === 0 && !wip ? (
-                <div className="flex h-full items-center justify-center text-fg-2">
-                  {t("graph.empty")}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <PausedBanner path={repo.path} ops={ops} onOpenFile={setOpenDiff} />
+            <div className="min-h-0 flex-1">
+              {meta.isError ? (
+                <div className="flex h-full items-center justify-center text-danger">
+                  {errorMessage(meta.error)}
                 </div>
-              ) : (
-                <div className="flex h-full flex-col">
-                  {search.open && (
-                    <GraphSearch
-                      search={search}
-                      onGoTo={(row) => {
-                        setSelection([row]);
-                        setAnchor(row);
-                        setScrollTo(row);
-                      }}
-                    />
-                  )}
-                  <div className="min-h-0 flex-1">
-                    <GraphView
-                      layoutKey={repo.path}
-                      highlight={search.open && search.query.trim() ? search.matchSet : null}
-                      rowMap={
-                        search.open && search.filter && search.query.trim() ? search.matches : null
-                      }
-                      meta={meta.data}
-                      getRow={rows.getRow}
-                      ensure={rows.ensure}
-                      version={rows.version}
-                      selected={selectedSet}
-                      onSelect={onSelect}
-                      wip={wip}
-                      wipSelected={effective.includes(-1)}
-                      scrollToRow={scrollTo}
-                      wrapRow={(i, refs, el) => (
-                        <CommitMenu row={rows.getRow(i)} refs={refs} ctx={menuCtx}>
-                          {el}
-                        </CommitMenu>
-                      )}
-                      onCreateBranch={(sha, name) => ops.createBranchAt(name, sha)}
-                      worktreeWip={worktreeWip}
-                      onActivate={(i, refs) => {
-                        const local = refs.find((r) => r.kind === "local");
-                        const remote = refs.find((r) => r.kind === "remote");
-                        const row = rows.getRow(i);
-                        if (local) {
-                          if (local.short !== branch) void ops.checkout(local.short, "local");
-                        } else if (remote) void ops.checkout(remote.short, "remote");
-                        else if (row && row.kind !== "stash")
-                          void ops.checkout(row.sha, "detached");
-                      }}
-                    />
+              ) : openDiff ? (
+                <Suspense fallback={<div className="h-full bg-bg-1" />}>
+                  <DiffView
+                    key={openKey}
+                    repoPath={repo.path}
+                    file={openDiff}
+                    onClose={() => setOpenDiff(null)}
+                  />
+                </Suspense>
+              ) : meta.data ? (
+                meta.data.total === 0 && !wip ? (
+                  <div className="flex h-full items-center justify-center text-fg-2">
+                    {t("graph.empty")}
                   </div>
+                ) : (
+                  <div className="flex h-full flex-col">
+                    {search.open && (
+                      <GraphSearch
+                        search={search}
+                        onGoTo={(row) => {
+                          setSelection([row]);
+                          setAnchor(row);
+                          setScrollTo(row);
+                        }}
+                      />
+                    )}
+                    <div className="min-h-0 flex-1">
+                      <GraphView
+                        layoutKey={repo.path}
+                        highlight={search.open && search.query.trim() ? search.matchSet : null}
+                        rowMap={
+                          search.open && search.filter && search.query.trim()
+                            ? search.matches
+                            : null
+                        }
+                        meta={meta.data}
+                        getRow={rows.getRow}
+                        ensure={rows.ensure}
+                        version={rows.version}
+                        selected={selectedSet}
+                        onSelect={onSelect}
+                        wip={wip}
+                        wipSelected={effective.includes(-1)}
+                        scrollToRow={scrollTo}
+                        wrapRow={(i, refs, el) => (
+                          <CommitMenu row={rows.getRow(i)} refs={refs} ctx={menuCtx}>
+                            {el}
+                          </CommitMenu>
+                        )}
+                        onCreateBranch={(sha, name) => ops.createBranchAt(name, sha)}
+                        worktreeWip={worktreeWip}
+                        onActivate={(i, refs) => {
+                          const local = refs.find((r) => r.kind === "local");
+                          const remote = refs.find((r) => r.kind === "remote");
+                          const row = rows.getRow(i);
+                          if (local) {
+                            if (local.short !== branch) void ops.checkout(local.short, "local");
+                          } else if (remote) void ops.checkout(remote.short, "remote");
+                          else if (row && row.kind !== "stash")
+                            void ops.checkout(row.sha, "detached");
+                        }}
+                      />
+                    </div>
+                  </div>
+                )
+              ) : (
+                <div className="space-y-2.5 p-4">
+                  {Array.from({ length: 14 }, (_, i) => (
+                    <Skeleton
+                      key={i}
+                      className="h-4"
+                      style={{ width: `${90 - ((i * 13) % 40)}%` }}
+                    />
+                  ))}
                 </div>
-              )
-            ) : (
-              <div className="space-y-2.5 p-4">
-                {Array.from({ length: 14 }, (_, i) => (
-                  <Skeleton key={i} className="h-4" style={{ width: `${90 - ((i * 13) % 40)}%` }} />
-                ))}
-              </div>
-            )}
+              )}
+            </div>
           </div>
           {right.open && (
             <>

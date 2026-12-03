@@ -21,6 +21,10 @@ import {
   FolderGit2,
   FolderOpen,
   GitCompare,
+  GitMerge,
+  GitPullRequestArrow,
+  CopyPlus,
+  Undo2,
   Link2,
   RefreshCw,
   RotateCcw,
@@ -90,6 +94,8 @@ export interface MenuContext {
   /** Local branches multi-selected in the left panel. */
   selectedBranches?: string[];
   deleteBranches?: (names: string[]) => void;
+  /** The commits selected in the graph (newest first), for multi-commit actions. */
+  selectedShas?: () => string[];
 }
 
 /** Hide / solo / pin items of a branch (the checked-out one cannot be hidden). */
@@ -175,6 +181,7 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
             </Item>
           </>
         )}
+        {!current && <IntegrateItems name={r.short} ctx={ctx} />}
         {!current && (
           <Item
             icon={<FolderGit2 size={13} />}
@@ -216,6 +223,7 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
         <Item icon={<Check size={13} />} onSelect={() => void ops.checkout(r.short, "remote")}>
           {t("menu.checkout", { name: r.short })}
         </Item>
+        <IntegrateItems name={r.short} ctx={ctx} />
         <Item
           icon={<Trash2 size={13} />}
           danger
@@ -262,6 +270,38 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
         {t("stash.drop")}
       </Item>
     </>
+  );
+}
+
+/** Merge `name` into, or rebase onto it, the current branch. */
+function IntegrateItems({ name, ctx }: { name: string; ctx: MenuContext }) {
+  const { t } = useTranslation();
+  const current = ctx.currentBranch;
+  if (!current) return null;
+  return (
+    <>
+      <Item icon={<GitMerge size={13} />} onSelect={() => void ctx.ops.merge(name, current)}>
+        {t("menu.mergeInto", { name, branch: current })}
+      </Item>
+      <Item
+        icon={<GitPullRequestArrow size={13} />}
+        onSelect={() => void ctx.ops.rebase(current, name)}
+      >
+        {t("menu.rebaseOnto", { name, branch: current })}
+      </Item>
+    </>
+  );
+}
+
+/** Cherry-picks this commit, or every selected commit when it is part of a selection. */
+function CherryPickItem({ sha, ctx }: { sha: string; ctx: MenuContext }) {
+  const { t } = useTranslation();
+  const selected = ctx.selectedShas?.() ?? [];
+  const shas = selected.length > 1 && selected.includes(sha) ? selected : [sha];
+  return (
+    <Item icon={<CopyPlus size={13} />} onSelect={() => void ctx.ops.cherryPick(shas)}>
+      {t("menu.cherryPick", { count: shas.length, branch: ctx.currentBranch ?? "" })}
+    </Item>
   );
 }
 
@@ -369,6 +409,15 @@ export function CommitMenu({
                     {t("menu.resetHere", { branch: ctx.currentBranch })}
                   </Item>
                 )}
+                {ctx.currentBranch && row.kind === "commit" && row.sha !== ctx.headSha && (
+                  <CherryPickItem sha={row.sha} ctx={ctx} />
+                )}
+                <Item
+                  icon={<Undo2 size={13} />}
+                  onSelect={() => void ops.revert(row.sha, row.parents.length)}
+                >
+                  {t("menu.revert")}
+                </Item>
                 {ctx.headSha && row.sha !== ctx.headSha && (
                   <Item
                     icon={<GitCompare size={13} />}

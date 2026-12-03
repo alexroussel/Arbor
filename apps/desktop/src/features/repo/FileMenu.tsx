@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import * as Menu from "@radix-ui/react-context-menu";
 import { useTranslation } from "react-i18next";
-import { Code, Copy, FolderOpen, GitCompare } from "lucide-react";
+import { Code, Copy, CopyPlus, FolderOpen, GitCompare } from "lucide-react";
 import type { DiffTarget } from "../../ipc";
 import { openDiffInTool, openInTool, useDefaultTool } from "../tools/useExternalTools";
 import { revealInFileManager } from "../../lib/openUrl";
@@ -19,6 +19,7 @@ export function FileMenu({
   path,
   exists = true,
   diff,
+  cherryPick,
   children,
 }: {
   repo: string;
@@ -27,6 +28,8 @@ export function FileMenu({
   exists?: boolean;
   /** The change this row shows, for "Open diff in <tool>". */
   diff?: { oldPath: string | null; target: DiffTarget };
+  /** Applies this file's change from a commit to the working tree. */
+  cherryPick?: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -69,6 +72,11 @@ export function FileMenu({
           >
             <FolderOpen size={13} /> {t("tabs.reveal")}
           </Menu.Item>
+          {cherryPick && (
+            <Menu.Item className={itemClass} onSelect={cherryPick}>
+              <CopyPlus size={13} /> {t("cherryPick.file")}
+            </Menu.Item>
+          )}
           <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
           <Menu.Item className={itemClass} onSelect={() => copy(path)}>
             <Copy size={13} /> {t("tools.copyPath")}

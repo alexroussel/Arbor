@@ -432,6 +432,7 @@ export function createMockBackend(
       return ok(null);
     },
     async stageAll() {
+      if (paused) paused.conflicts = [];
       wt.unstaged = move(wt.unstaged, wt.staged, null);
       return ok(null);
     },

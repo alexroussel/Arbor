@@ -443,7 +443,12 @@
     "setUpstream": "Set upstream…",
     "copyLink": "Copy link to commit",
     "savePatch": "Save as patch…",
-    "compareWithWip": "Compare with working tree"
+    "compareWithWip": "Compare with working tree",
+    "mergeInto": "Merge {{name}} into {{branch}}…",
+    "rebaseOnto": "Rebase {{branch}} onto {{name}}…",
+    "cherryPick_one": "Cherry-pick onto {{branch}}",
+    "cherryPick_other": "Cherry-pick {{count}} commits onto {{branch}}",
+    "revert": "Revert commit"
   },
   "auth": {
     "title": "Authentication failed",
@@ -690,5 +695,69 @@
     "hardHintDirty_other": "Discard the changes, including {{count}} uncommitted files (a restore point is kept). Untracked files are kept.",
     "confirm": "Reset",
     "done": "{{branch}} reset to {{sha}}"
+  },
+  "merge": {
+    "title": "Merge {{target}} into {{branch}}",
+    "upToDate": "{{branch}} already contains {{target}}.",
+    "conflicts_one": "{{count}} file will conflict:",
+    "conflicts_other": "{{count}} files will conflict:",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "noConflicts": "No conflicts expected.",
+    "auto": "Default",
+    "autoHint": "Create a merge commit.",
+    "autoHintFf": "Fast-forward: move the branch, no new commit.",
+    "noFf": "Always a merge commit",
+    "noFfHint": "Keep a merge commit even when a fast-forward is possible.",
+    "ffOnly": "Fast-forward only",
+    "ffOnlyHint": "Move the branch; stop if that is not possible.",
+    "squash": "Squash",
+    "squashHint": "Stage every change as one, for you to commit.",
+    "confirm": "Merge",
+    "done": "{{target}} merged into {{branch}}",
+    "nothing": "Nothing to do: already up to date.",
+    "staged": "Changes squashed and staged: write the commit message to finish."
+  },
+  "rebase": {
+    "title": "Rebase {{branch}} onto {{onto}}?",
+    "body": "The commits of {{branch}} that are not in {{onto}} are replayed on top of it, as new commits. Uncommitted changes are set aside and restored. A restore point is kept, and Undo puts the branch back.",
+    "confirm": "Rebase",
+    "done": "{{branch}} rebased onto {{onto}}"
+  },
+  "cherryPick": {
+    "done_one": "Commit cherry-picked",
+    "done_other": "{{count}} commits cherry-picked",
+    "file": "Cherry-pick this file's change",
+    "fileDone": "Change to {{file}} applied and staged",
+    "fileConflicts": "Change to {{file}} applied with conflicts to resolve"
+  },
+  "revert": {
+    "mergeTitle": "Revert merge commit {{sha}}",
+    "mergeBody": "A merge commit has several parents. Pick the one to go back to: the changes the other side brought in are undone.",
+    "parent": "Parent {{n}}",
+    "parentFirstHint": "Usually the branch merged into: undoes the merged branch's changes.",
+    "parentOtherHint": "Undoes the changes made on parent 1's side instead.",
+    "confirm": "Revert",
+    "done": "Commit {{sha}} reverted"
+  },
+  "paused": {
+    "region": "Paused operation",
+    "merge": "Merging {{target}}",
+    "mergeUnknown": "Merge in progress",
+    "rebase": "Rebasing {{branch}}: step {{step}} of {{total}}",
+    "cherryPick": "Cherry-picking {{sha}}",
+    "revert": "Reverting {{sha}}",
+    "conflicts_one": "{{count}} conflicted file",
+    "conflicts_other": "{{count}} conflicted files",
+    "resolved": "Conflicts resolved: ready to continue",
+    "continue": "Continue",
+    "continueBlocked": "Resolve and stage every conflicted file first.",
+    "skip": "Skip",
+    "abort": "Abort",
+    "abortTitle": "Abort this operation?",
+    "abortBody": "The branch goes back to where it was before it started. Conflict resolutions made so far are lost.",
+    "openFile": "Open {{file}}",
+    "aborted": "Operation aborted",
+    "done": "Operation completed"
   }
 }
