@@ -216,6 +216,19 @@ impl GitCommand {
             .map(|(out, _)| out)
     }
 
+    /// Runs to completion and returns the exit code with both outputs, even on failure: for
+    /// commands whose non-zero exit carries a result (`merge-tree` reporting conflicts).
+    pub fn run_unchecked(self) -> Result<(Option<i32>, GitOutput)> {
+        let (code, stdout, stderr) = self.run_status(&CancelToken::new(), |_| {})?;
+        Ok((
+            code,
+            GitOutput {
+                stdout: String::from_utf8_lossy(&stdout).into_owned(),
+                stderr,
+            },
+        ))
+    }
+
     /// Runs the command, forwarding progress updates and honouring cancellation.
     pub fn run_with(
         self,
@@ -232,8 +245,22 @@ impl GitCommand {
     fn run_raw(
         self,
         cancel: &CancelToken,
-        mut on_progress: impl FnMut(Progress),
+        on_progress: impl FnMut(Progress),
     ) -> Result<(Vec<u8>, String)> {
+        match self.run_status(cancel, on_progress)? {
+            (Some(0), stdout, stderr) => Ok((stdout, stderr)),
+            (code, _, stderr) => Err(Error::GitFailed {
+                code,
+                stderr: stderr.trim().to_string(),
+            }),
+        }
+    }
+
+    fn run_status(
+        self,
+        cancel: &CancelToken,
+        mut on_progress: impl FnMut(Progress),
+    ) -> Result<(Option<i32>, Vec<u8>, String)> {
         let mut cmd = Command::new(&self.program);
         cmd.args(&self.args)
             .env("LC_ALL", "C")
@@ -329,14 +356,13 @@ impl GitCommand {
         }
         let stderr = String::from_utf8_lossy(&stderr_bytes).into_owned();
 
-        if status.success() {
-            Ok((stdout, stderr))
+        // A signal-killed process has no code: report it as a failure, never as success.
+        let code = if status.success() {
+            Some(0)
         } else {
-            Err(Error::GitFailed {
-                code: status.code(),
-                stderr: stderr.trim().to_string(),
-            })
-        }
+            status.code().filter(|&c| c != 0).or(Some(-1))
+        };
+        Ok((code, stdout, stderr))
     }
 }
 
