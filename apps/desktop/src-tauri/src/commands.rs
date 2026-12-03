@@ -10,6 +10,9 @@ use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
 use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
+use arbor_core::merge::{
+    self, MergeMode, MergePreview, OpOutcome, OpStatus, PausedAction, PausedState,
+};
 use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
 use arbor_core::status::{self, CommitRequest, WorkingStatus};
@@ -1702,6 +1705,152 @@ pub async fn reopen_repositories(paths: Vec<String>) -> IpcResult<Vec<Option<Rep
             .iter()
             .map(|p| repo::discover(&PathBuf::from(p)).ok().map(RepoInfo::from))
             .collect())
+    })
+    .await
+}
+
+// ---------------------------------------------------------------------------------------
+// Merge, rebase, cherry-pick, revert
+
+/// Journals an operation that finished on a branch, so it undoes in one step.
+fn record_outcome(journals: &crate::state::Journals, repo: &std::path::Path, out: &OpOutcome) {
+    if let (OpStatus::Done, Some(branch)) = (out.status, &out.branch) {
+        if out.before != out.after && !out.label.is_empty() {
+            record(
+                journals,
+                repo,
+                Entry::BranchMoved {
+                    label: out.label.clone(),
+                    branch: branch.clone(),
+                    before: out.before.clone(),
+                    after: out.after.clone(),
+                },
+            );
+        }
+    }
+}
+
+/// What merging `target` into HEAD would do (conflict prediction), without touching anything.
+#[tauri::command]
+#[specta::specta]
+pub async fn merge_preview(
+    state: State<'_, AppState>,
+    path: String,
+    target: String,
+) -> IpcResult<MergePreview> {
+    let git = state.git.clone();
+    blocking(move || merge::merge_preview(&git, &PathBuf::from(path), &target)).await
+}
+
+/// The merge, rebase, cherry-pick or revert git has paused, if any.
+#[tauri::command]
+#[specta::specta]
+pub async fn paused_operation(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Option<PausedState>> {
+    let git = state.git.clone();
+    blocking(move || merge::paused(&git, &PathBuf::from(path))).await
+}
+
+/// Merges `target` into the current branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn merge_branch(
+    state: State<'_, AppState>,
+    path: String,
+    target: String,
+    mode: MergeMode,
+) -> IpcResult<OpOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = merge::merge(git, repo, &target, mode)?;
+        record_outcome(&journals, repo, &out);
+        Ok(out)
+    })
+    .await
+}
+
+/// Rebases the current branch onto `onto`.
+#[tauri::command]
+#[specta::specta]
+pub async fn rebase_onto(
+    state: State<'_, AppState>,
+    path: String,
+    onto: String,
+) -> IpcResult<OpOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = merge::rebase(git, repo, &onto)?;
+        record_outcome(&journals, repo, &out);
+        Ok(out)
+    })
+    .await
+}
+
+/// Applies `shas` on top of HEAD, oldest first.
+#[tauri::command]
+#[specta::specta]
+pub async fn cherry_pick(
+    state: State<'_, AppState>,
+    path: String,
+    shas: Vec<String>,
+) -> IpcResult<OpOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = merge::cherry_pick(git, repo, &shas)?;
+        record_outcome(&journals, repo, &out);
+        Ok(out)
+    })
+    .await
+}
+
+/// Applies one commit's change to one file, staged; returns files left with conflicts.
+#[tauri::command]
+#[specta::specta]
+pub async fn cherry_pick_file(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+    file: String,
+) -> IpcResult<Vec<String>> {
+    write(&state, &path, move |git, repo| {
+        merge::cherry_pick_file(git, repo, &sha, &file)
+    })
+    .await
+}
+
+/// Reverts `sha`; a merge commit needs the 1-based `parent` whose side is kept.
+#[tauri::command]
+#[specta::specta]
+pub async fn revert_commit(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+    parent: Option<u32>,
+) -> IpcResult<OpOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = merge::revert(git, repo, &sha, parent)?;
+        record_outcome(&journals, repo, &out);
+        Ok(out)
+    })
+    .await
+}
+
+/// Continues, skips a step of, or aborts the paused operation.
+#[tauri::command]
+#[specta::specta]
+pub async fn resume_operation(
+    state: State<'_, AppState>,
+    path: String,
+    action: PausedAction,
+) -> IpcResult<OpOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = merge::resume(git, repo, action)?;
+        record_outcome(&journals, repo, &out);
+        Ok(out)
     })
     .await
 }

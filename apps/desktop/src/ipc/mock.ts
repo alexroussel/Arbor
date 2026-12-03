@@ -14,6 +14,10 @@ import type {
   FileChange,
   GraphRef,
   GraphRow,
+  OpOutcome,
+  OpStatus,
+  PausedOp,
+  PausedState,
   Submodule,
   WorkingStatus,
   Worktree,
@@ -193,8 +197,36 @@ export function createMockBackend(
     behind: 0,
     staged: [...wt.staged],
     unstaged: [...wt.unstaged],
-    conflicted: [],
+    conflicted: (paused?.conflicts ?? []).map((path) => ({
+      path,
+      oldPath: null,
+      status: "conflicted" as const,
+    })),
   });
+  // Merge / rebase / cherry-pick / revert. Targets whose name mentions "sync" or "redesign"
+  // conflict, like the "conflicts" fixture; staging a conflicted file marks it resolved.
+  let paused: PausedState | null = null;
+  const conflictsWith = (target: string) =>
+    /sync|redesign/.test(target) ? ["src/sync/queue.ts", "src/app.ts"] : [];
+  const outcome = (status: OpStatus, label: string, conflicts: string[] = []): OpOutcome => ({
+    status,
+    label,
+    branch: graphFixture.headBranch,
+    before: demoRows[0]?.sha ?? "",
+    after: demoRows[0]?.sha ?? "",
+    conflicts,
+  });
+  const startOp = async (op: PausedOp, label: string, target: string) => {
+    await delay(latency);
+    if (paused) return err("invalid_input", "invalid input: another operation is in progress");
+    const conflicts = conflictsWith(target);
+    if (conflicts.length) {
+      paused = { op, conflicts, canSkip: op.kind !== "merge" };
+      return ok(outcome("paused", label, conflicts));
+    }
+    journaled("branchMoved", label.replace("{branch}", graphFixture.headBranch));
+    return ok(outcome("done", label));
+  };
   const filesFor = (sha: string): CommitFile[] => {
     const n = (parseInt(sha.slice(0, 4), 16) % 4) + 1;
     const names = ["src/app.ts", "src/tasks.ts", "src/storage.ts", "README.md", "docs/usage.md"];
@@ -395,6 +427,7 @@ export function createMockBackend(
       return ok(status());
     },
     async stagePaths(_path, paths) {
+      if (paused) paused.conflicts = paused.conflicts.filter((c) => !paths.includes(c));
       wt.unstaged = move(wt.unstaged, wt.staged, paths);
       return ok(null);
     },
@@ -769,6 +802,56 @@ This change keeps the **task list** responsive and adds tests.
       await delay(latency / 2);
       console.info(`format-patch ${sha}`);
       return ok(`${path}/${fileName}`);
+    },
+    async mergePreview(_path, target) {
+      await delay(latency / 2);
+      const conflicts = conflictsWith(target);
+      return ok({ upToDate: target === "main", fastForward: false, conflicts });
+    },
+    async pausedOperation() {
+      return ok(paused ? { ...paused, conflicts: [...paused.conflicts] } : null);
+    },
+    async mergeBranch(_path, target, mode) {
+      const label = `merge ${target} into`;
+      if (mode === "squash") {
+        await delay(latency);
+        return ok(outcome("staged", label, conflictsWith(target)));
+      }
+      return startOp({ kind: "merge", target }, label, target);
+    },
+    async rebaseOnto(_path, onto) {
+      return startOp(
+        { kind: "rebase", branch: graphFixture.headBranch, step: 2, total: 3, stoppedAt: null },
+        `rebase {branch} onto ${onto}`,
+        onto,
+      );
+    },
+    async cherryPick(_path, shas) {
+      const label =
+        shas.length === 1
+          ? `cherry-pick ${(shas[0] ?? "").slice(0, 7)} onto`
+          : `cherry-pick ${shas.length} commits onto`;
+      return startOp({ kind: "cherryPick", sha: shas[0] ?? "" }, label, "");
+    },
+    async cherryPickFile() {
+      await delay(latency / 2);
+      return ok([]);
+    },
+    async revertCommit(_path, sha) {
+      return startOp({ kind: "revert", sha }, `revert ${sha.slice(0, 7)} on`, "");
+    },
+    async resumeOperation(_path, action) {
+      await delay(latency);
+      if (!paused) return err("invalid_input", "invalid input: no operation is in progress");
+      if (action === "continue" && paused.conflicts.length)
+        return err(
+          "invalid_input",
+          `invalid input: ${paused.conflicts.length} file(s) still have conflicts: resolve them first`,
+        );
+      if (action === "skip" && !paused.canSkip)
+        return err("invalid_input", "invalid input: a merge has no step to skip");
+      paused = null;
+      return ok(outcome(action === "abort" ? "aborted" : "done", ""));
     },
     async resetBranch(_path, target, mode) {
       await delay(latency);

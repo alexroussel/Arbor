@@ -695,6 +695,94 @@ async reopenRepositories(paths: string[]) : Promise<Result<(RepoInfo | null)[], 
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * What merging `target` into HEAD would do (conflict prediction), without touching anything.
+ */
+async mergePreview(path: string, target: string) : Promise<Result<MergePreview, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("merge_preview", { path, target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The merge, rebase, cherry-pick or revert git has paused, if any.
+ */
+async pausedOperation(path: string) : Promise<Result<PausedState | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("paused_operation", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Merges `target` into the current branch.
+ */
+async mergeBranch(path: string, target: string, mode: MergeMode) : Promise<Result<OpOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("merge_branch", { path, target, mode }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Rebases the current branch onto `onto`.
+ */
+async rebaseOnto(path: string, onto: string) : Promise<Result<OpOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rebase_onto", { path, onto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Applies `shas` on top of HEAD, oldest first.
+ */
+async cherryPick(path: string, shas: string[]) : Promise<Result<OpOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cherry_pick", { path, shas }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Applies one commit's change to one file, staged; returns files left with conflicts.
+ */
+async cherryPickFile(path: string, sha: string, file: string) : Promise<Result<string[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cherry_pick_file", { path, sha, file }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Reverts `sha`; a merge commit needs the 1-based `parent` whose side is kept.
+ */
+async revertCommit(path: string, sha: string, parent: number | null) : Promise<Result<OpOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("revert_commit", { path, sha, parent }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Continues, skips a step of, or aborts the paused operation.
+ */
+async resumeOperation(path: string, action: PausedAction) : Promise<Result<OpOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("resume_operation", { path, action }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -939,13 +1027,83 @@ export type LineRef = {
  * `true`: a removed line, numbered in the old file; `false`: an added line, numbered in the new file.
  */
 old: boolean; line: number }
+export type MergeMode = 
+/**
+ * Fast-forward when possible, merge commit otherwise.
+ */
+"auto" | 
+/**
+ * Always a merge commit.
+ */
+"noFastForward" | 
+/**
+ * Fast-forward or nothing.
+ */
+"fastForwardOnly" | 
+/**
+ * The changes staged as one set, committed by the user.
+ */
+"squash"
+/**
+ * What merging `target` into HEAD would do, computed without touching the working tree.
+ */
+export type MergePreview = { 
+/**
+ * HEAD already contains `target`.
+ */
+upToDate: boolean; 
+/**
+ * HEAD is an ancestor of `target`: a fast-forward is possible.
+ */
+fastForward: boolean; 
+/**
+ * Files that would conflict.
+ */
+conflicts: string[] }
 export type NodeKind = "commit" | "merge" | "stash"
 /**
  * Emitted as `op-event` for every long-running operation.
  */
 export type OpEvent = { opId: string; event: OpEventKind }
 export type OpEventKind = { kind: "start"; label: string } | { kind: "progress"; phase: string; percent: number | null; line: string } | { kind: "done" } | { kind: "error"; code: string; message: string }
+/**
+ * Result of an operation. When `status` is `Done` and `branch` is set, `before`/`after` are
+ * what the journal records so the whole operation undoes in one step.
+ */
+export type OpOutcome = { status: OpStatus; label: string; branch: string | null; before: string; after: string; conflicts: string[] }
+export type OpStatus = 
+/**
+ * Nothing to do (already merged, nothing to pick).
+ */
+"upToDate" | 
+/**
+ * Finished: the branch moved from `before` to `after`.
+ */
+"done" | 
+/**
+ * Changes are staged for the user to commit (squash merge).
+ */
+"staged" | 
+/**
+ * Paused on conflicts (or a rebase step): see [`paused`].
+ */
+"paused" | 
+/**
+ * Aborted: the branch is back where it started.
+ */
+"aborted"
 export type PartialOp = "stage" | "unstage" | "discard"
+export type PausedAction = "continue" | "skip" | "abort"
+/**
+ * An operation git has paused (on a conflict, or a rebase step), with what the UI needs to
+ * offer continue / skip / abort.
+ */
+export type PausedOp = { kind: "merge"; target: string | null } | { kind: "rebase"; branch: string | null; step: number; total: number; stoppedAt: string | null } | { kind: "cherryPick"; sha: string } | { kind: "revert"; sha: string }
+export type PausedState = { op: PausedOp; conflicts: string[]; 
+/**
+ * Skip is possible (rebase, cherry-pick and revert steps; not a merge).
+ */
+canSkip: boolean }
 export type PullMode = 
 /**
  * Fast-forward when possible, merge otherwise.

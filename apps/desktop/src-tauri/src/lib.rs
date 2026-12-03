@@ -88,6 +88,14 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::get_setting,
             commands::set_setting,
             commands::reopen_repositories,
+            commands::merge_preview,
+            commands::paused_operation,
+            commands::merge_branch,
+            commands::rebase_onto,
+            commands::cherry_pick,
+            commands::cherry_pick_file,
+            commands::revert_commit,
+            commands::resume_operation,
         ])
         .events(collect_events![OpEvent, RepoChanged])
 }
