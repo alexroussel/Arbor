@@ -10,6 +10,7 @@ pub mod error;
 pub mod git_exec;
 pub mod graph;
 pub mod journal;
+pub mod merge;
 pub mod remote;
 pub mod repo;
 pub mod search;

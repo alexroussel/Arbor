@@ -29,7 +29,8 @@ pub enum Entry {
         before: Option<String>,
         after: String,
     },
-    /// The current branch moved from `before` to `after` (pull, fast-forward…).
+    /// The current branch moved from `before` to `after` (pull, merge, rebase, cherry-pick,
+    /// revert…).
     BranchMoved {
         label: String,
         branch: String,
@@ -109,9 +110,15 @@ impl Entry {
             Entry::Commit { summary, amend, .. } => {
                 (if *amend { "amend" } else { "commit" }, summary.clone())
             }
-            Entry::BranchMoved { label, branch, .. } => {
-                ("branchMoved", format!("{label} {branch}"))
-            }
+            // A label either names the branch with `{branch}` or ends where it goes.
+            Entry::BranchMoved { label, branch, .. } => (
+                "branchMoved",
+                if label.contains("{branch}") {
+                    label.replace("{branch}", branch)
+                } else {
+                    format!("{label} {branch}")
+                },
+            ),
             Entry::Reset { branch, after, .. } => (
                 "reset",
                 format!("{branch} → {}", after.chars().take(7).collect::<String>()),
