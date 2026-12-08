@@ -156,7 +156,10 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [ ] 2.1 Drag & drop: branch→branch menu (merge, rebase, interactive rebase, fast-forward,
       create PR, reset), local→remote (push, force with lease, ff), commits→branch
       (cherry-pick), stash→WIP (apply), file→terminal (insert path)
-- [ ] 2.2 Merge (commit / ff / squash) with dry-run conflict prediction badge; rebase with
+      _Done: branch→branch (merge, fast-forward, rebase, reset, or checkout then merge),
+      local→remote (push, force with lease), commits→branch, stash→WIP. Waiting on later
+      items: interactive rebase (2.3), create PR (phase 3), file→terminal (2.7)._
+- [x] 2.2 Merge (commit / ff / squash) with dry-run conflict prediction badge; rebase with
       pause banner (step n/m — continue, skip, abort); multi cherry-pick; single-file
       cherry-pick; revert incl. merge commits (parent choice explained)
 - [ ] 2.3 Visual interactive rebase: Pick/Reword/Squash/Fixup/Drop (`P R S F D`), drag to
