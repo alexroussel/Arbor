@@ -10,8 +10,58 @@ use crate::git_exec::Git;
 use crate::merge::git_dir;
 use crate::{Error, Result};
 
-/// Long conflict markers, so a line of the file never looks like one.
-const MARKER: usize = 41;
+/// Shortest conflict marker used; longer when a version has a longer run of marker characters,
+/// so a line of the file never looks like a marker.
+const MIN_MARKER: usize = 41;
+
+/// A marker length longer than any run of `<`, `|`, `=` or `>` in `versions`.
+fn marker_size(versions: &[&[u8]]) -> usize {
+    let mut longest = 0;
+    for v in versions {
+        let mut run = 0;
+        let mut prev = 0u8;
+        for &b in *v {
+            run = if matches!(b, b'<' | b'|' | b'=' | b'>') && b == prev {
+                run + 1
+            } else {
+                1
+            };
+            prev = b;
+            longest = longest.max(run);
+        }
+    }
+    MIN_MARKER.max(longest + 1)
+}
+
+/// Settles conflicted files: `git` with paths taken literally (no pathspec magic or globs).
+fn literal<'a, I: IntoIterator<Item = &'a str>>(git: &Git, repo: &Path, args: I) -> Result<()> {
+    git.command(args)
+        .cwd(repo)
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .run()?;
+    Ok(())
+}
+
+/// Fails unless `path` is a conflicted (unmerged) entry of the index.
+fn ensure_conflicted(git: &Git, repo: &Path, path: &str) -> Result<()> {
+    validate_path(path)?;
+    let out = git
+        .command(["ls-files", "-u", "-z", "--", path])
+        .cwd(repo)
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .run()?;
+    let unmerged = out
+        .stdout
+        .split('\0')
+        .filter_map(|e| e.split_once('\t'))
+        .any(|(_, name)| name == path);
+    if !unmerged {
+        return Err(Error::InvalidInput(format!(
+            "not a conflicted file: {path}"
+        )));
+    }
+    Ok(())
+}
 
 /// A stretch of the merged file: lines both sides agree on (or that git merged cleanly), or a
 /// conflict between the two sides.
@@ -64,12 +114,13 @@ fn stage(git: &Git, repo: &Path, n: u8, path: &str) -> Option<Vec<u8>> {
         .ok()
 }
 
-/// Splits `git merge-file --diff3` output into regions.
-pub fn parse_merged(text: &str) -> Vec<MergeRegion> {
-    let open = "<".repeat(MARKER);
-    let base_mark = "|".repeat(MARKER);
-    let sep = "=".repeat(MARKER);
-    let close = ">".repeat(MARKER);
+/// Splits `git merge-file --diff3` output (markers of `size` characters, labelled `ours`,
+/// `base` and `theirs`) into regions.
+pub fn parse_merged(text: &str, size: usize) -> Vec<MergeRegion> {
+    let open = format!("{} ours", "<".repeat(size));
+    let base_mark = format!("{} base", "|".repeat(size));
+    let sep = "=".repeat(size);
+    let close = format!("{} theirs", ">".repeat(size));
     enum At {
         Same,
         Ours,
@@ -85,7 +136,7 @@ pub fn parse_merged(text: &str) -> Vec<MergeRegion> {
         return regions;
     }
     for line in body.split('\n') {
-        let marker = |m: &str| line.strip_suffix('\r').unwrap_or(line).starts_with(m);
+        let marker = |m: &str| line.strip_suffix('\r').unwrap_or(line) == m;
         match at {
             At::Same if marker(&open) => {
                 if !same.is_empty() {
@@ -155,9 +206,10 @@ pub fn conflict_file(git: &Git, repo: &Path, path: &str) -> Result<ConflictFile>
     let work = git_dir(git, repo)?.join("arbor-merge");
     std::fs::create_dir_all(&work)?;
     std::fs::write(work.join("ours"), &ours)?;
-    std::fs::write(work.join("base"), base.unwrap_or_default())?;
+    std::fs::write(work.join("base"), base.as_deref().unwrap_or_default())?;
     std::fs::write(work.join("theirs"), &theirs)?;
-    let marker = format!("--marker-size={MARKER}");
+    let size = marker_size(&[&ours, base.as_deref().unwrap_or_default(), &theirs]);
+    let marker = format!("--marker-size={size}");
     let (code, out) = git
         .command([
             "merge-file",
@@ -184,27 +236,25 @@ pub fn conflict_file(git: &Git, repo: &Path, path: &str) -> Result<ConflictFile>
             out.stderr.trim()
         )));
     }
-    file.regions = parse_merged(&out.stdout);
+    file.regions = parse_merged(&out.stdout, size);
     Ok(file)
 }
 
 /// Writes `content` as the resolution of `path` and marks it resolved (stages it).
 pub fn resolve(git: &Git, repo: &Path, path: &str, content: &str) -> Result<()> {
-    validate_path(path)?;
+    ensure_conflicted(git, repo, path)?;
     write_worktree_file(repo, path, content.as_bytes())?;
-    git.command(["add", "--", path]).cwd(repo).run()?;
+    literal(git, repo, ["add", "--", path])?;
     Ok(())
 }
 
 /// Marks `path` resolved as it is in the working tree (after an external tool edited it).
 pub fn mark_resolved(git: &Git, repo: &Path, path: &str) -> Result<()> {
-    validate_path(path)?;
+    ensure_conflicted(git, repo, path)?;
     if repo.join(path).exists() {
-        git.command(["add", "--", path]).cwd(repo).run()?;
+        literal(git, repo, ["add", "--", path])?;
     } else {
-        git.command(["rm", "-q", "--cached", "--", path])
-            .cwd(repo)
-            .run()?;
+        literal(git, repo, ["rm", "-q", "--cached", "--", path])?;
     }
     Ok(())
 }
@@ -217,23 +267,63 @@ pub fn take_side(git: &Git, repo: &Path, paths: &[String], side: Side) -> Result
         Side::Theirs => 3,
     };
     for path in paths {
-        validate_path(path)?;
+        ensure_conflicted(git, repo, path)?;
         if stage(git, repo, n, path).is_some() {
             let flag = match side {
                 Side::Ours => "--ours",
                 Side::Theirs => "--theirs",
             };
-            git.command(["checkout", flag, "--", path])
-                .cwd(repo)
-                .run()?;
-            git.command(["add", "--", path]).cwd(repo).run()?;
+            literal(git, repo, ["checkout", flag, "--", path])?;
+            literal(git, repo, ["add", "--", path])?;
         } else {
-            git.command(["rm", "-q", "-f", "--", path])
-                .cwd(repo)
-                .run()?;
+            literal(git, repo, ["rm", "-q", "-f", "--", path])?;
         }
     }
     Ok(())
+}
+
+/// What an external merge tool needs for conflicted `path`: the base, ours and theirs versions
+/// (`None` for a missing one) and the working file it writes the result to.
+pub struct MergeInputs {
+    pub base: Option<Vec<u8>>,
+    pub ours: Option<Vec<u8>>,
+    pub theirs: Option<Vec<u8>>,
+    pub merged: std::path::PathBuf,
+}
+
+/// The inputs of an external merge for `path`. The working file must be a regular file inside
+/// the repository (never a symbolic link), since the tool writes to it.
+pub fn merge_inputs(git: &Git, repo: &Path, path: &str) -> Result<MergeInputs> {
+    ensure_conflicted(git, repo, path)?;
+    let rel = Path::new(path);
+    if rel
+        .components()
+        .any(|c| !matches!(c, std::path::Component::Normal(_)))
+    {
+        return Err(Error::InvalidInput(format!("invalid path: {path}")));
+    }
+    let full = repo.join(rel);
+    let meta = std::fs::symlink_metadata(&full).map_err(|_| {
+        Error::InvalidInput(format!(
+            "{path} is not in the working tree: take a side instead"
+        ))
+    })?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(Error::InvalidInput(format!("not a regular file: {path}")));
+    }
+    let root = dunce::canonicalize(repo)?;
+    let merged = dunce::canonicalize(&full)?;
+    if !merged.starts_with(&root) {
+        return Err(Error::InvalidInput(format!(
+            "path outside the repository: {path}"
+        )));
+    }
+    Ok(MergeInputs {
+        base: stage(git, repo, 1, path),
+        ours: stage(git, repo, 2, path),
+        theirs: stage(git, repo, 3, path),
+        merged,
+    })
 }
 
 #[cfg(test)]
@@ -242,7 +332,7 @@ mod tests {
 
     #[test]
     fn parses_regions() {
-        let m = |c: char| c.to_string().repeat(MARKER);
+        let m = |c: char| c.to_string().repeat(MIN_MARKER);
         let text = format!(
             "a\n{} ours\nO\n{} base\nB\n{}\nT1\nT2\n{} theirs\nz\n",
             m('<'),
@@ -251,7 +341,7 @@ mod tests {
             m('>')
         );
         assert_eq!(
-            parse_merged(&text),
+            parse_merged(&text, MIN_MARKER),
             vec![
                 MergeRegion::Same {
                     lines: vec!["a".into()]
@@ -266,6 +356,21 @@ mod tests {
                 },
             ]
         );
-        assert!(parse_merged("").is_empty());
+        assert!(parse_merged("", MIN_MARKER).is_empty());
+        // A line that only starts like a marker is content.
+        let fake = format!("{} oursx\n", m('<'));
+        assert_eq!(
+            parse_merged(&fake, MIN_MARKER),
+            vec![MergeRegion::Same {
+                lines: vec![fake.trim_end().to_string()]
+            }]
+        );
+    }
+
+    #[test]
+    fn markers_outgrow_the_content() {
+        assert_eq!(marker_size(&[b"a\n"]), MIN_MARKER);
+        let long = "<".repeat(60);
+        assert_eq!(marker_size(&[b"x", long.as_bytes()]), 61);
     }
 }

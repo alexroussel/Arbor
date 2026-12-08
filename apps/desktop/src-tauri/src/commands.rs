@@ -1966,20 +1966,15 @@ pub async fn open_conflict_in_tool(
             .find(|t| t.id == tool && t.kind == arbor_core::tools::ToolKind::Diff)
             .ok_or_else(|| arbor_core::Error::InvalidInput(format!("tool not found: {tool}")))?;
         let repo = PathBuf::from(path);
-        let show = |n: u8| {
-            git.command(["show", &format!(":{n}:{file}")])
-                .cwd(&repo)
-                .run_bytes()
-                .ok()
-        };
+        let inputs = conflict::merge_inputs(&git, &repo, &file)?;
         let (base, ours, theirs) = arbor_core::tools::write_merge_files(
             &root,
             &file,
-            show(1).as_deref(),
-            show(2).as_deref(),
-            show(3).as_deref(),
+            inputs.base.as_deref(),
+            inputs.ours.as_deref(),
+            inputs.theirs.as_deref(),
         )?;
-        let merged = repo.join(&file);
+        let merged = inputs.merged;
         arbor_core::tools::launch_merge(&found, &repo, &base, &ours, &theirs, &merged)
     })
     .await

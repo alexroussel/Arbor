@@ -115,3 +115,43 @@ fn marking_resolved_stages_the_file_as_edited() {
     conflict::mark_resolved(&g, f.path(), "a.txt").unwrap();
     assert_eq!(f.git(&["show", ":a.txt"]), "edited in another tool\n");
 }
+
+#[test]
+fn refuses_files_that_are_not_conflicted() {
+    let f = conflicted();
+    let g = git();
+    f.write(
+        "clean.txt",
+        "x
+",
+    );
+    assert!(conflict::take_side(&g, f.path(), &["clean.txt".into()], Side::Ours).is_err());
+    assert!(conflict::take_side(&g, f.path(), &["*.txt".into()], Side::Theirs).is_err());
+    assert!(f.path().join("clean.txt").exists());
+    assert!(conflict::resolve(&g, f.path(), "clean.txt", "y").is_err());
+    assert!(conflict::mark_resolved(&g, f.path(), "*").is_err());
+    assert_eq!(merge::conflicted_files(&g, f.path()).unwrap().len(), 3);
+}
+
+#[test]
+fn gives_an_external_tool_the_three_versions_and_the_working_file() {
+    let f = conflicted();
+    let g = git();
+    let m = conflict::merge_inputs(&g, f.path(), "a.txt").unwrap();
+    assert_eq!(
+        m.ours.as_deref(),
+        Some(
+            &b"one changed
+two
+three ours
+four
+five
+"[..]
+        )
+    );
+    assert!(m.merged.ends_with("a.txt"));
+    // Deleted on our side: nothing on disk for the tool to write.
+    let gone = conflict::merge_inputs(&g, f.path(), "gone.txt");
+    assert!(gone.is_ok());
+    assert!(conflict::merge_inputs(&g, f.path(), "clean.txt").is_err());
+}
