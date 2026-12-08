@@ -741,6 +741,28 @@ async rebaseOnto(path: string, onto: string) : Promise<Result<OpOutcome, IpcErro
 }
 },
 /**
+ * The commits an interactive rebase of the current branch onto `onto` would replay.
+ */
+async rebasePlan(path: string, onto: string) : Promise<Result<RebasePlan, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rebase_plan", { path, onto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Runs an interactive rebase onto `onto` with `steps` (oldest first).
+ */
+async interactiveRebase(path: string, onto: string, steps: RebaseStep[]) : Promise<Result<OpOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("interactive_rebase", { path, onto, steps }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Applies `shas` on top of HEAD, oldest first.
  */
 async cherryPick(path: string, shas: string[]) : Promise<Result<OpOutcome, IpcError>> {
@@ -1104,6 +1126,14 @@ export type PausedState = { op: PausedOp; conflicts: string[];
  * Skip is possible (rebase, cherry-pick and revert steps; not a merge).
  */
 canSkip: boolean }
+/**
+ * One commit of an interactive rebase plan.
+ */
+export type PlanCommit = { sha: string; summary: string; 
+/**
+ * Full message (subject and body).
+ */
+message: string; author: string }
 export type PullMode = 
 /**
  * Fast-forward when possible, merge otherwise.
@@ -1139,6 +1169,25 @@ force: boolean;
  * its upstream. Needs `remote`.
  */
 to?: string | null }
+export type RebaseAction = "pick" | "reword" | "squash" | "fixup" | "drop"
+/**
+ * The commits an interactive rebase onto `onto` would replay, newest first.
+ */
+export type RebasePlan = { branch: string | null; onto: string; commits: PlanCommit[]; 
+/**
+ * Merge commits in the range: they cannot be replayed one by one, so the plan is
+ * read-only.
+ */
+merges: string[] }
+/**
+ * One line of the plan to run, oldest first.
+ */
+export type RebaseStep = { sha: string; action: RebaseAction; 
+/**
+ * New message of the commit this step ends (reword, or the last step of a squash
+ * group). `None` keeps git's message.
+ */
+message?: string | null }
 export type RecentRepo = { path: string; name: string; 
 /**
  * Unix time in milliseconds; 0 for a repository found by a scan and never opened.

@@ -18,6 +18,7 @@ import type {
   OpStatus,
   PausedOp,
   PausedState,
+  PlanCommit,
   Submodule,
   WorkingStatus,
   Worktree,
@@ -824,6 +825,40 @@ This change keeps the **task list** responsive and adds tests.
       return startOp(
         { kind: "rebase", branch: graphFixture.headBranch, step: 2, total: 3, stoppedAt: null },
         `rebase {branch} onto ${onto}`,
+        onto,
+      );
+    },
+    async rebasePlan(_path, onto) {
+      await delay(latency / 2);
+      // Walks first parents from the newest row down to `onto`.
+      const commits: PlanCommit[] = [];
+      const merges: string[] = [];
+      let i: number | undefined = 0;
+      while (i !== undefined && commits.length < 60) {
+        const row: GraphRow | undefined = demoRows[i];
+        if (!row || row.sha === onto || row.sha.startsWith(onto)) break;
+        commits.push({
+          sha: row.sha,
+          summary: row.summary,
+          message: row.summary,
+          author: row.authorName,
+        });
+        if (row.parents.length > 1) merges.push(row.sha);
+        i = row.parents[0];
+      }
+      return ok({ branch: graphFixture.headBranch, onto, commits, merges });
+    },
+    async interactiveRebase(_path, onto, steps) {
+      if (steps.length === 0) return err("invalid_input", "invalid input: empty rebase plan");
+      return startOp(
+        {
+          kind: "rebase",
+          branch: graphFixture.headBranch,
+          step: 1,
+          total: steps.length,
+          stoppedAt: null,
+        },
+        `interactive rebase {branch} onto ${onto.slice(0, 7)}`,
         onto,
       );
     },

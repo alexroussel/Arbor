@@ -11,7 +11,8 @@ use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
 use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
 use arbor_core::merge::{
-    self, MergeMode, MergePreview, OpOutcome, OpStatus, PausedAction, PausedState,
+    self, MergeMode, MergePreview, OpOutcome, OpStatus, PausedAction, PausedState, RebasePlan,
+    RebaseStep,
 };
 use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
@@ -1782,6 +1783,36 @@ pub async fn rebase_onto(
     let journals = state.journals.clone();
     write(&state, &path, move |git, repo| {
         let out = merge::rebase(git, repo, &onto)?;
+        record_outcome(&journals, repo, &out);
+        Ok(out)
+    })
+    .await
+}
+
+/// The commits an interactive rebase of the current branch onto `onto` would replay.
+#[tauri::command]
+#[specta::specta]
+pub async fn rebase_plan(
+    state: State<'_, AppState>,
+    path: String,
+    onto: String,
+) -> IpcResult<RebasePlan> {
+    let git = state.git.clone();
+    blocking(move || merge::rebase_plan(&git, &PathBuf::from(path), &onto)).await
+}
+
+/// Runs an interactive rebase onto `onto` with `steps` (oldest first).
+#[tauri::command]
+#[specta::specta]
+pub async fn interactive_rebase(
+    state: State<'_, AppState>,
+    path: String,
+    onto: String,
+    steps: Vec<RebaseStep>,
+) -> IpcResult<OpOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = merge::interactive_rebase(git, repo, &onto, &steps)?;
         record_outcome(&journals, repo, &out);
         Ok(out)
     })
