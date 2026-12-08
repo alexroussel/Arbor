@@ -550,6 +550,205 @@ pub fn revert(git: &Git, repo: &Path, sha: &str, parent: Option<u32>) -> Result<
 // ---------------------------------------------------------------------------------------
 // Continue / skip / abort
 
+// ---------------------------------------------------------------------------------------
+// Interactive rebase
+
+/// One commit of an interactive rebase plan.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PlanCommit {
+    pub sha: String,
+    pub summary: String,
+    /// Full message (subject and body).
+    pub message: String,
+    pub author: String,
+}
+
+/// The commits an interactive rebase onto `onto` would replay, newest first.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct RebasePlan {
+    pub branch: Option<String>,
+    pub onto: String,
+    pub commits: Vec<PlanCommit>,
+    /// Merge commits in the range: they cannot be replayed one by one, so the plan is
+    /// read-only.
+    pub merges: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum RebaseAction {
+    Pick,
+    Reword,
+    Squash,
+    Fixup,
+    Drop,
+}
+
+/// One line of the plan to run, oldest first.
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct RebaseStep {
+    pub sha: String,
+    pub action: RebaseAction,
+    /// New message of the commit this step ends (reword, or the last step of a squash
+    /// group). `None` keeps git's message.
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+const PLAN_SEP: &str = "\x1f";
+
+/// Lists what `rebase -i onto` would replay on the current branch.
+pub fn rebase_plan(git: &Git, repo: &Path, onto: &str) -> Result<RebasePlan> {
+    validate_rev(onto)?;
+    let branch = match journal::current_head(git, repo)? {
+        Head::Branch(b) => Some(b),
+        Head::Detached(_) => None,
+    };
+    let range = format!("{onto}..HEAD");
+    let out = run(
+        git,
+        repo,
+        &["log", "--format=%H%x1f%P%x1f%an%x1f%B%x1e", &range, "--"],
+    )?;
+    let mut commits = Vec::new();
+    let mut merges = Vec::new();
+    for rec in out.split('\x1e') {
+        let rec = rec.trim_start_matches('\n');
+        if rec.is_empty() {
+            continue;
+        }
+        let mut f = rec.splitn(4, PLAN_SEP);
+        let sha = f.next().unwrap_or_default().to_string();
+        let parents = f.next().unwrap_or_default();
+        let author = f.next().unwrap_or_default().to_string();
+        let message = f.next().unwrap_or_default().trim_end().to_string();
+        if parents.split_whitespace().count() > 1 {
+            merges.push(sha.clone());
+        }
+        commits.push(PlanCommit {
+            summary: message.lines().next().unwrap_or_default().to_string(),
+            sha,
+            message,
+            author,
+        });
+    }
+    Ok(RebasePlan {
+        branch,
+        onto: onto.to_string(),
+        commits,
+        merges,
+    })
+}
+
+/// Shell-quotes a path for git's `sh` (forward slashes, single quotes).
+fn sh_quote(path: &Path) -> String {
+    let p = path.to_string_lossy().replace('\\', "/");
+    format!("'{}'", p.replace('\'', "'\\''"))
+}
+
+/// Replays the commits after `onto` following `steps` (oldest first): every commit of the
+/// range appears once, in the new order, with its action.
+pub fn interactive_rebase(
+    git: &Git,
+    repo: &Path,
+    onto: &str,
+    steps: &[RebaseStep],
+) -> Result<OpOutcome> {
+    let plan = rebase_plan(git, repo, onto)?;
+    if !plan.merges.is_empty() {
+        return Err(Error::InvalidInput(
+            "the range has merge commits: an interactive rebase cannot replay them".into(),
+        ));
+    }
+    let mut expected: Vec<&str> = plan.commits.iter().map(|c| c.sha.as_str()).collect();
+    let mut given: Vec<&str> = steps.iter().map(|s| s.sha.as_str()).collect();
+    expected.sort_unstable();
+    given.sort_unstable();
+    if expected != given {
+        return Err(Error::InvalidInput(
+            "the plan must list every commit of the range once".into(),
+        ));
+    }
+    let kept: Vec<&RebaseStep> = steps
+        .iter()
+        .filter(|s| s.action != RebaseAction::Drop)
+        .collect();
+    if matches!(
+        kept.first().map(|s| s.action),
+        Some(RebaseAction::Squash | RebaseAction::Fixup)
+    ) {
+        return Err(Error::InvalidInput(
+            "the first commit kept cannot be squashed: there is nothing before it".into(),
+        ));
+    }
+
+    let dir = git_dir(git, repo)?;
+    let work = dir.join("arbor-rebase");
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work)?;
+    let mut todo = String::new();
+    for (i, step) in kept.iter().enumerate() {
+        validate_rev(&step.sha)?;
+        let verb = match step.action {
+            RebaseAction::Pick | RebaseAction::Reword => "pick",
+            // The group's message is set by the `exec` below when given; otherwise git
+            // keeps every message (squash) or the first (fixup).
+            RebaseAction::Squash => "squash",
+            RebaseAction::Fixup => "fixup",
+            RebaseAction::Drop => unreachable!(),
+        };
+        todo.push_str(&format!("{verb} {}\n", step.sha));
+        let group_ends = !matches!(
+            kept.get(i + 1).map(|s| s.action),
+            Some(RebaseAction::Squash | RebaseAction::Fixup)
+        );
+        if !group_ends {
+            continue;
+        }
+        if let Some(message) = &step.message {
+            let file = work.join(format!("msg-{i}"));
+            std::fs::write(&file, message)?;
+            todo.push_str(&format!(
+                "exec git commit --amend --allow-empty -q -F {}\n",
+                sh_quote(&file)
+            ));
+        }
+    }
+    if kept.is_empty() {
+        todo.push_str("noop\n");
+    }
+    let todo_file = work.join("todo");
+    std::fs::write(&todo_file, &todo)?;
+
+    let label = format!("interactive rebase {{branch}} onto {}", short(onto));
+    let pending = start_op(git, repo, &label, "rebase")?;
+    let editor = format!("cp {}", sh_quote(&todo_file));
+    let result = git
+        .command(["rebase", "-i", "--autostash", onto])
+        .cwd(repo)
+        .env("GIT_EDITOR", "true")
+        .env("GIT_SEQUENCE_EDITOR", editor)
+        .env("GIT_MERGE_AUTOEDIT", "no")
+        .run()
+        .map(|o| o.stdout);
+    finish(git, repo, pending, result)
+}
+
+fn short(rev: &str) -> &str {
+    if rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit()) {
+        &rev[..7]
+    } else {
+        rev
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
