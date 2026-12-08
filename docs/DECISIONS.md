@@ -186,3 +186,16 @@ Short ADRs. Format: context → decision → consequences.
   are at hand.
 - **Consequences**: WebKit-specific layout bugs may surface later; fixes for them are
   Phase 1 work and take priority over Phase 2 features when found.
+
+## ADR-019 — The merge tool starts from git's diff3 regions
+
+- **Context**: the merge tool needs ours, base and theirs for each conflict, and a result the
+  user can pick lines into or edit freely.
+- **Decision**: the backend re-runs `git merge-file --diff3` on the three index stages and
+  sends parsed regions (same / conflict), not the working file with markers. The result
+  editor starts with the unchanged lines and an empty slot per conflict; checkboxes fill the
+  slot, typing in it counts as resolving it. Mark resolved writes the editor text and stages
+  it. Binary files and files deleted on one side are settled by keeping a whole side.
+- **Consequences**: edits made to the working file before opening the tool are not shown
+  (the user can still open the file in an external tool). Marker lines inside the content
+  cannot be mistaken for conflicts, since the marker size grows past the longest run.

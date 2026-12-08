@@ -165,7 +165,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] 2.3 Visual interactive rebase: Pick/Reword/Squash/Fixup/Drop (`P R S F D`), drag to
       reorder, reword modal, squash message preview, live result graph, start/reset/cancel,
       undo afterwards; disabled on merge commits with explanation
-- [ ] 2.4 Merge tool: conflict list with "2/5 resolved", take all ours/theirs, 3-pane view
+- [x] 2.4 Merge tool: conflict list with "2/5 resolved", take all ours/theirs, 3-pane view
       (ours, theirs, editable output), per-hunk/per-line checkboxes, take both (order),
       prev/next conflict, base toggle, mark resolved, open in external tool
 - [ ] 2.5 File history (rename-aware) and blame (age color bar, jump to commit); folder history
@@ -176,7 +176,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 **AC Phase 2**
 
-- [ ] Beginner resolves 3 conflicts on the "conflicts" fixture with the mouse only
+- [x] Beginner resolves 3 conflicts on the "conflicts" fixture with the mouse only
 - [x] 10-commit interactive rebase (reorder + squash + reword + drop) by drag & drop, then Undo
 - [ ] Every context menu of section 1.2 works
 
