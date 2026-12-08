@@ -176,6 +176,61 @@ fn builds_diff_commands() {
 }
 
 #[test]
+fn builds_merge_commands() {
+    let repo = Path::new("/work/repo");
+    let (b, o, t, m) = (
+        Path::new("/c/base"),
+        Path::new("/c/ours"),
+        Path::new("/c/theirs"),
+        Path::new("/work/repo/a.ts"),
+    );
+    let run = |id: &str| {
+        let cmd =
+            tools::merge_command(&tool(id, ToolKind::Diff, "/bin/x"), repo, b, o, t, m).unwrap();
+        args(&cmd)
+    };
+    assert_eq!(
+        run("meld"),
+        [
+            "/c/ours",
+            "/c/base",
+            "/c/theirs",
+            "--output",
+            "/work/repo/a.ts"
+        ]
+    );
+    assert_eq!(
+        run("kdiff3"),
+        ["/c/base", "/c/ours", "/c/theirs", "-o", "/work/repo/a.ts"]
+    );
+    assert_eq!(
+        run("vscode-diff"),
+        [
+            "--wait",
+            "--merge",
+            "/c/ours",
+            "/c/theirs",
+            "/c/base",
+            "/work/repo/a.ts"
+        ]
+    );
+    let editor = tool("vscode", ToolKind::Editor, "/bin/code");
+    assert!(tools::merge_command(&editor, repo, b, o, t, m).is_err());
+}
+
+#[test]
+fn writes_three_versions_for_a_merge_tool() {
+    let root = tempfile::tempdir().unwrap();
+    let (b, o, t) =
+        tools::write_merge_files(root.path(), "src/a.ts", Some(b"base"), Some(b"ours"), None)
+            .unwrap();
+    assert_eq!(std::fs::read(&b).unwrap(), b"base");
+    assert_eq!(std::fs::read(&o).unwrap(), b"ours");
+    assert_eq!(std::fs::read(&t).unwrap(), b"");
+    assert!(t.ends_with("a.ts"));
+}
+
+#[test]
 fn writes_both_versions_for_a_diff_tool() {
     let root = tempfile::tempdir().unwrap();
     let (old, new) =

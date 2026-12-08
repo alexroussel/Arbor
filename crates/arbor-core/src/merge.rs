@@ -44,7 +44,7 @@ fn sequencer_cmd(git: &Git, repo: &Path, args: &[&str]) -> crate::git_exec::GitC
         .env("GIT_MERGE_AUTOEDIT", "no")
 }
 
-fn git_dir(git: &Git, repo: &Path) -> Result<PathBuf> {
+pub(crate) fn git_dir(git: &Git, repo: &Path) -> Result<PathBuf> {
     let out = git
         .command(["rev-parse", "--absolute-git-dir"])
         .cwd(repo)

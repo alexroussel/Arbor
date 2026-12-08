@@ -86,7 +86,7 @@ pub enum PartialOp {
     Discard,
 }
 
-fn validate_path(path: &str) -> Result<()> {
+pub(crate) fn validate_path(path: &str) -> Result<()> {
     // Repository paths are relative and never step out of the working tree.
     let escapes = Path::new(path).is_absolute()
         || path.starts_with(['/', '\\'])
@@ -136,7 +136,7 @@ fn show(git: &Git, repo: &Path, spec: &str) -> Option<Vec<u8>> {
     git.command(["show", spec]).cwd(repo).run_bytes().ok()
 }
 
-fn looks_binary(bytes: &[u8]) -> bool {
+pub(crate) fn looks_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8000).any(|&b| b == 0)
 }
 

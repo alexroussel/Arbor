@@ -476,6 +476,90 @@ pub fn diff_command(tool: &ExternalTool, repo: &Path, old: &Path, new: &Path) ->
     Ok(cmd)
 }
 
+/// The command that opens a three-way merge in `tool`, writing the result to `merged`.
+pub fn merge_command(
+    tool: &ExternalTool,
+    repo: &Path,
+    base: &Path,
+    ours: &Path,
+    theirs: &Path,
+    merged: &Path,
+) -> Result<Command> {
+    let known = known(tool)?;
+    let (b, o, t, m) = (
+        base.as_os_str(),
+        ours.as_os_str(),
+        theirs.as_os_str(),
+        merged.as_os_str(),
+    );
+    let args: Vec<&std::ffi::OsStr> = match known.id {
+        "vscode-diff" | "cursor-diff" => vec!["--wait".as_ref(), "--merge".as_ref(), o, t, b, m],
+        "meld" => vec![o, b, t, "--output".as_ref(), m],
+        "kdiff3" => vec![b, o, t, "-o".as_ref(), m],
+        "p4merge" => vec![b, o, t, m],
+        "beyond-compare" => vec![o, t, b, m],
+        "winmerge" => vec!["/u".as_ref(), "/e".as_ref(), o, b, t, "/o".as_ref(), m],
+        "kaleidoscope" => vec![
+            "--merge".as_ref(),
+            "--output".as_ref(),
+            m,
+            "--base".as_ref(),
+            b,
+            o,
+            t,
+        ],
+        _ => {
+            return Err(Error::InvalidInput(format!(
+                "not a merge tool: {}",
+                tool.id
+            )))
+        }
+    };
+    let mut cmd = if tool.program.extension().is_some_and(|e| e == "app") {
+        let mut c = Command::new("open");
+        c.arg("-n").arg("-a").arg(&tool.program).arg("--args");
+        c
+    } else {
+        Command::new(&tool.program)
+    };
+    cmd.args(args).current_dir(repo);
+    Ok(cmd)
+}
+
+/// Opens a three-way merge in `tool` without waiting for it.
+pub fn launch_merge(
+    tool: &ExternalTool,
+    repo: &Path,
+    base: &Path,
+    ours: &Path,
+    theirs: &Path,
+    merged: &Path,
+) -> Result<()> {
+    spawn(tool, merge_command(tool, repo, base, ours, theirs, merged)?)
+}
+
+/// Writes the base, ours and theirs versions of `path` under a fresh folder of `root`, for an
+/// external merge tool, and returns their paths in that order. A missing side is an empty file.
+pub fn write_merge_files(
+    root: &Path,
+    path: &str,
+    base: Option<&[u8]>,
+    ours: Option<&[u8]>,
+    theirs: Option<&[u8]>,
+) -> Result<(PathBuf, PathBuf, PathBuf)> {
+    let (b, o) = write_diff_files(root, path, base, ours, None)?;
+    let dir = b
+        .parent()
+        .and_then(Path::parent)
+        .ok_or_else(|| Error::InvalidInput(format!("invalid path: {path}")))?
+        .to_path_buf();
+    let name = b.file_name().map(PathBuf::from).unwrap_or_default();
+    let t = dir.join("theirs").join(name);
+    std::fs::create_dir_all(dir.join("theirs"))?;
+    std::fs::write(&t, theirs.unwrap_or_default())?;
+    Ok((b, o, t))
+}
+
 /// Starts `tool` on `repo` without waiting for it.
 pub fn launch(tool: &ExternalTool, repo: &Path, file: Option<&str>) -> Result<()> {
     spawn(tool, launch_command(tool, repo, file)?)
