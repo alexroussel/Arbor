@@ -18,7 +18,6 @@ import type {
   OpStatus,
   PausedOp,
   PausedState,
-  PlanCommit,
   Submodule,
   WorkingStatus,
   Worktree,
@@ -830,23 +829,41 @@ This change keeps the **task list** responsive and adds tests.
     },
     async rebasePlan(_path, onto) {
       await delay(latency / 2);
-      // Walks first parents from the newest row down to `onto`.
-      const commits: PlanCommit[] = [];
-      const merges: string[] = [];
-      let i: number | undefined = 0;
-      while (i !== undefined && commits.length < 60) {
-        const row: GraphRow | undefined = demoRows[i];
-        if (!row || row.sha === onto || row.sha.startsWith(onto)) break;
-        commits.push({
+      // `onto..HEAD`: the rows reachable from HEAD but not from `onto`, newest first.
+      const rowOf = (rev: string) => {
+        const ref = demoRefs.find((r) => r.short === rev && r.kind !== "stash");
+        if (ref) return ref.row;
+        const i = demoRows.findIndex((r) => r.sha.startsWith(rev));
+        return i < 0 ? undefined : i;
+      };
+      const reach = (from: number | undefined) => {
+        const seen = new Set<number>();
+        const stack = from === undefined ? [] : [from];
+        while (stack.length) {
+          const i = stack.pop() as number;
+          if (seen.has(i)) continue;
+          seen.add(i);
+          stack.push(...(demoRows[i]?.parents ?? []));
+        }
+        return seen;
+      };
+      const base = rowOf(onto);
+      if (base === undefined) return err("invalid_input", `unknown revision ${onto}`);
+      const head = demoRefs.find((r) => r.kind === "local" && r.isHead)?.row ?? 0;
+      const excluded = reach(base);
+      const range = [...reach(head)].filter((i) => !excluded.has(i)).sort((a, b) => a - b);
+      const rows = range.map((i) => demoRows[i] as GraphRow);
+      return ok({
+        branch: graphFixture.headBranch,
+        onto,
+        commits: rows.map((row) => ({
           sha: row.sha,
           summary: row.summary,
           message: row.summary,
           author: row.authorName,
-        });
-        if (row.parents.length > 1) merges.push(row.sha);
-        i = row.parents[0];
-      }
-      return ok({ branch: graphFixture.headBranch, onto, commits, merges });
+        })),
+        merges: rows.filter((r) => r.parents.length > 1).map((r) => r.sha),
+      });
     },
     async interactiveRebase(_path, onto, steps) {
       if (steps.length === 0) return err("invalid_input", "invalid input: empty rebase plan");

@@ -448,7 +448,9 @@
     "rebaseOnto": "Rebase {{branch}} onto {{name}}…",
     "cherryPick_one": "Cherry-pick onto {{branch}}",
     "cherryPick_other": "Cherry-pick {{count}} commits onto {{branch}}",
-    "revert": "Revert commit"
+    "revert": "Revert commit",
+    "interactiveRebaseOnto": "Interactive rebase {{branch}} onto {{name}}…",
+    "interactiveRebaseHere": "Interactive rebase {{branch}} onto this commit…"
   },
   "auth": {
     "title": "Authentication failed",
@@ -778,6 +780,40 @@
     "forcePush": "Force push {{branch}} to {{dest}}…",
     "forcePushTitle": "Force push {{branch}} to {{dest}}?",
     "forcePushBody": "{{dest}} is replaced by {{branch}}, unless someone pushed to it since the last fetch (--force-with-lease).",
-    "pushed": "{{branch}} pushed to {{dest}}"
+    "pushed": "{{branch}} pushed to {{dest}}",
+    "interactiveRebase": "Interactive rebase {{branch}} onto {{onto}}…"
+  },
+  "rebaseEditor": {
+    "title": "Interactive rebase of {{branch}} onto {{onto}}",
+    "keysHint": "pick, reword, squash, fixup, drop · Alt+↑↓ to move",
+    "commits_one": "{{count}} commit",
+    "commits_other": "{{count}} commits",
+    "result_one": "Result: {{count}} commit",
+    "result_other": "Result: {{count}} commits",
+    "dropped_one": "{{count}} dropped",
+    "dropped_other": "{{count}} dropped",
+    "onto": "onto {{onto}}",
+    "nothing": "{{branch}} has no commit that is not in {{onto}}: nothing to rebase.",
+    "merges_one": "This range has a merge commit. An interactive rebase cannot replay merges: rebase from a commit above it, or use a plain rebase.",
+    "merges_other": "This range has {{count}} merge commits. An interactive rebase cannot replay merges: rebase from a commit above them, or use a plain rebase.",
+    "leadingSquash": "The oldest commit kept cannot be squashed: there is nothing below it.",
+    "action": {
+      "pick": "Pick: keep the commit (P)",
+      "reword": "Reword: keep it and edit its message (R)",
+      "squash": "Squash: meld into the commit below, keeping both messages (S)",
+      "fixup": "Fixup: meld into the commit below, discarding this message (F)",
+      "drop": "Drop: remove the commit (D)"
+    },
+    "messageTitle": "Message of {{sha}}",
+    "summary": "Summary",
+    "description": "Description",
+    "saveMessage": "Save message",
+    "editMessage": "Edit message",
+    "reworded": "new message",
+    "squashed": "{{count}} commits squashed",
+    "reset": "Reset",
+    "cancel": "Cancel",
+    "start": "Start rebase",
+    "done": "{{branch}} rebased: Undo restores it"
   }
 }

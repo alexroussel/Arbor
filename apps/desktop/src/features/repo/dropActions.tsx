@@ -6,6 +6,7 @@ import {
   FastForward,
   GitMerge,
   GitPullRequestArrow,
+  ListRestart,
   RotateCcw,
   TriangleAlert,
 } from "lucide-react";
@@ -34,10 +35,22 @@ export function dropActions(
     current: string | null;
     getRow: (i: number) => GraphRow | undefined;
     t: TFunction;
+    /** Opens the interactive rebase editor for the current branch onto `onto`. */
+    interactiveRebase?: (onto: string, label: string) => void;
   },
 ): DropAction[] {
   const { ops, current, getRow, t } = ctx;
   const icon = (I: typeof GitMerge) => <I size={13} />;
+  const interactive = (onto: string): DropAction[] =>
+    current && ctx.interactiveRebase
+      ? [
+          {
+            label: t("drag.interactiveRebase", { branch: current, onto }),
+            icon: icon(ListRestart),
+            run: () => ctx.interactiveRebase?.(onto, onto),
+          },
+        ]
+      : [];
 
   if (source.kind === "stash") {
     if (target.kind !== "wip") return [];
@@ -112,6 +125,7 @@ export function dropActions(
         icon: icon(GitPullRequestArrow),
         run: () => void ops.rebase(current, sName),
       },
+      ...interactive(sName),
     );
     if (sSha)
       actions.push({
@@ -126,6 +140,7 @@ export function dropActions(
         icon: icon(GitPullRequestArrow),
         run: () => void ops.rebase(current, tName),
       },
+      ...interactive(tName),
       {
         label: t("drag.merge", { source: tName, target: current }),
         icon: icon(GitMerge),

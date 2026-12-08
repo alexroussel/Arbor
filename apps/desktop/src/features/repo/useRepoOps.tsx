@@ -9,6 +9,7 @@ import {
   type OpOutcome,
   type PausedAction,
   type PullMode,
+  type RebaseStep,
   type ResetMode,
 } from "../../ipc";
 import { useUi } from "../../app/store";
@@ -452,6 +453,15 @@ export function useRepoOps(path: string) {
         async () => unwrap(await (await commands()).rebaseOnto(path, onto)),
         (o) => outcomeMessage(o, t("rebase.done", { branch, onto })),
       );
+    },
+
+    /** Runs a prepared interactive rebase (`steps` oldest first). Resolves `true` unless it failed. */
+    async interactiveRebase(branch: string, onto: string, steps: RebaseStep[]) {
+      const o = await act(
+        async () => unwrap(await (await commands()).interactiveRebase(path, onto, steps)),
+        (o) => outcomeMessage(o, t("rebaseEditor.done", { branch })),
+      );
+      return o !== undefined;
     },
 
     /** Applies the commits `shas` on top of the current branch (oldest first). */

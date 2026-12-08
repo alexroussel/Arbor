@@ -23,6 +23,7 @@ import {
   GitCompare,
   GitMerge,
   GitPullRequestArrow,
+  ListRestart,
   CopyPlus,
   Undo2,
   Link2,
@@ -94,6 +95,8 @@ export interface MenuContext {
   /** Local branches multi-selected in the left panel. */
   selectedBranches?: string[];
   deleteBranches?: (names: string[]) => void;
+  /** Opens the interactive rebase editor for the current branch onto `onto`. */
+  interactiveRebase?: (onto: string, label: string) => void;
   /** The commits selected in the graph (newest first), for multi-commit actions. */
   selectedShas?: () => string[];
 }
@@ -289,6 +292,11 @@ function IntegrateItems({ name, ctx }: { name: string; ctx: MenuContext }) {
       >
         {t("menu.rebaseOnto", { name, branch: current })}
       </Item>
+      {ctx.interactiveRebase && (
+        <Item icon={<ListRestart size={13} />} onSelect={() => ctx.interactiveRebase?.(name, name)}>
+          {t("menu.interactiveRebaseOnto", { name, branch: current })}
+        </Item>
+      )}
     </>
   );
 }
@@ -411,6 +419,14 @@ export function CommitMenu({
                 )}
                 {ctx.currentBranch && row.kind === "commit" && row.sha !== ctx.headSha && (
                   <CherryPickItem sha={row.sha} ctx={ctx} />
+                )}
+                {ctx.currentBranch && ctx.interactiveRebase && row.sha !== ctx.headSha && (
+                  <Item
+                    icon={<ListRestart size={13} />}
+                    onSelect={() => ctx.interactiveRebase?.(row.sha, row.sha.slice(0, 7))}
+                  >
+                    {t("menu.interactiveRebaseHere", { branch: ctx.currentBranch })}
+                  </Item>
                 )}
                 <Item
                   icon={<Undo2 size={13} />}

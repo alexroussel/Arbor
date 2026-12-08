@@ -25,6 +25,7 @@ import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { GraphView, type WorktreeWip } from "../graph/GraphView";
 import { PausedBanner } from "./PausedBanner";
+import { RebaseEditor } from "../rebase/RebaseEditor";
 import { dropActions } from "./dropActions";
 import type { DiffFile } from "../diff/DiffView";
 
@@ -199,6 +200,10 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     void ops.deleteBranches(names).then((done) => done && setPickedBranches([]));
   const menuCtx: MenuContext = {
     ops,
+    interactiveRebase: (onto, label) => {
+      setOpenDiff(null);
+      setRebase({ onto, label });
+    },
     selectedBranches: branchSelection,
     deleteBranches,
     // Read when a menu opens, after `rangeRows` below is computed.
@@ -262,6 +267,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [anchor, setAnchor] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
+  /** The interactive rebase being prepared, shown in place of the graph. */
+  const [rebase, setRebase] = useState<{ onto: string; label: string } | null>(null);
   // Classes that hide the branch list beside an open diff when the repository view is narrow.
   const narrowDiff = openDiff ? "@max-[960px]:hidden" : "";
   const openKey = openDiff ? diffKey(openDiff) : null;
@@ -545,6 +552,15 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                 <div className="flex h-full items-center justify-center text-danger">
                   {errorMessage(meta.error)}
                 </div>
+              ) : rebase ? (
+                <RebaseEditor
+                  key={rebase.onto}
+                  path={repo.path}
+                  onto={rebase.onto}
+                  ontoLabel={rebase.label}
+                  onClose={() => setRebase(null)}
+                  onStart={(b, steps) => ops.interactiveRebase(b, rebase.onto, steps)}
+                />
               ) : openDiff ? (
                 <Suspense fallback={<div className="h-full bg-bg-1" />}>
                   <DiffView
@@ -599,6 +615,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                         getDropActions={(source, target) =>
                           dropActions(source, target, {
                             ops,
+                            interactiveRebase: menuCtx.interactiveRebase,
                             current: branch,
                             getRow: rows.getRow,
                             t,

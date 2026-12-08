@@ -448,7 +448,9 @@
     "rebaseOnto": "Rebaser {{branch}} sur {{name}}…",
     "cherryPick_one": "Cherry-pick sur {{branch}}",
     "cherryPick_other": "Cherry-pick de {{count}} commits sur {{branch}}",
-    "revert": "Annuler le commit (revert)"
+    "revert": "Annuler le commit (revert)",
+    "interactiveRebaseOnto": "Rebase interactif de {{branch}} sur {{name}}…",
+    "interactiveRebaseHere": "Rebase interactif de {{branch}} sur ce commit…"
   },
   "auth": {
     "title": "Échec de l'authentification",
@@ -778,6 +780,40 @@
     "forcePush": "Pousser {{branch}} vers {{dest}} en force…",
     "forcePushTitle": "Pousser {{branch}} vers {{dest}} en force ?",
     "forcePushBody": "{{dest}} est remplacée par {{branch}}, sauf si quelqu'un l'a poussée depuis le dernier fetch (--force-with-lease).",
-    "pushed": "{{branch}} poussée vers {{dest}}"
+    "pushed": "{{branch}} poussée vers {{dest}}",
+    "interactiveRebase": "Rebase interactif de {{branch}} sur {{onto}}…"
+  },
+  "rebaseEditor": {
+    "title": "Rebase interactif de {{branch}} sur {{onto}}",
+    "keysHint": "garder, reformuler, fusionner, absorber, supprimer · Alt+↑↓ pour déplacer",
+    "commits_one": "{{count}} commit",
+    "commits_other": "{{count}} commits",
+    "result_one": "Résultat : {{count}} commit",
+    "result_other": "Résultat : {{count}} commits",
+    "dropped_one": "{{count}} supprimé",
+    "dropped_other": "{{count}} supprimés",
+    "onto": "sur {{onto}}",
+    "nothing": "{{branch}} n'a aucun commit absent de {{onto}} : rien à rebaser.",
+    "merges_one": "Cette plage contient un commit de fusion. Un rebase interactif ne peut pas rejouer les fusions : partez d'un commit au-dessus, ou faites un rebase simple.",
+    "merges_other": "Cette plage contient {{count}} commits de fusion. Un rebase interactif ne peut pas rejouer les fusions : partez d'un commit au-dessus, ou faites un rebase simple.",
+    "leadingSquash": "Le plus ancien commit conservé ne peut pas être fusionné : il n'y a rien en dessous.",
+    "action": {
+      "pick": "Garder le commit (P)",
+      "reword": "Reformuler : garder et modifier le message (R)",
+      "squash": "Fusionner (squash) dans le commit du dessous, en gardant les deux messages (S)",
+      "fixup": "Absorber (fixup) dans le commit du dessous, sans garder ce message (F)",
+      "drop": "Supprimer le commit (D)"
+    },
+    "messageTitle": "Message de {{sha}}",
+    "summary": "Résumé",
+    "description": "Description",
+    "saveMessage": "Enregistrer le message",
+    "editMessage": "Modifier le message",
+    "reworded": "nouveau message",
+    "squashed": "{{count}} commits fusionnés",
+    "reset": "Réinitialiser",
+    "cancel": "Annuler",
+    "start": "Lancer le rebase",
+    "done": "{{branch}} rebasée : Annuler la restaure"
   }
 }
