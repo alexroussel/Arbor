@@ -291,6 +291,51 @@ fn push_with_upstream_then_pull_in_another_clone() {
 }
 
 #[test]
+fn push_a_branch_to_another_remote_branch() {
+    let w = world();
+    let g = git();
+    w.local.git(&["switch", "-q", "-c", "topic"]);
+    w.local.commit("t.txt", "t\n", "T");
+    let topic = w.local.head();
+    w.local.git(&["switch", "-q", "main"]);
+    // Without a remote the target cannot be resolved.
+    let err = remote::push(
+        &g,
+        w.local.path(),
+        &PushRequest {
+            branch: Some("topic".into()),
+            to: Some("review".into()),
+            ..Default::default()
+        },
+        &no_cancel(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "invalid_input");
+    remote::push(
+        &g,
+        w.local.path(),
+        &PushRequest {
+            branch: Some("topic".into()),
+            remote: Some("origin".into()),
+            to: Some("review".into()),
+            ..Default::default()
+        },
+        &no_cancel(),
+        |_| {},
+    )
+    .unwrap();
+    let pushed = w.local.git(&["ls-remote", "origin", "refs/heads/review"]);
+    assert!(pushed.starts_with(&topic));
+    // No upstream was set by a drag push.
+    assert!(git()
+        .command(["rev-parse", "--abbrev-ref", "topic@{upstream}"])
+        .cwd(w.local.path())
+        .run()
+        .is_err());
+}
+
+#[test]
 fn rejected_push_and_force_with_lease() {
     let w = world();
     let g = git();

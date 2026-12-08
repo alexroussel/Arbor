@@ -161,6 +161,10 @@ pub struct PushRequest {
     pub set_upstream: bool,
     /// Force push, always as `--force-with-lease`.
     pub force: bool,
+    /// Push `branch` to this branch of `remote` (a drag onto a remote branch) instead of
+    /// its upstream. Needs `remote`.
+    #[serde(default)]
+    pub to: Option<String>,
 }
 
 pub fn push(
@@ -174,7 +178,26 @@ pub fn push(
     if req.force {
         args.push("--force-with-lease".into());
     }
-    if req.set_upstream {
+    if let Some(to) = &req.to {
+        let branch = match &req.branch {
+            Some(b) => b.clone(),
+            None => git
+                .command(["symbolic-ref", "--short", "HEAD"])
+                .cwd(repo)
+                .run()?
+                .stdout
+                .trim()
+                .to_string(),
+        };
+        validate_branch_name(&branch)?;
+        validate_branch_name(to)?;
+        let remote = req
+            .remote
+            .clone()
+            .ok_or_else(|| Error::InvalidInput("push to a remote branch needs a remote".into()))?;
+        validate_name(&remote)?;
+        args.extend([remote, format!("refs/heads/{branch}:refs/heads/{to}")]);
+    } else if req.set_upstream {
         let branch = match &req.branch {
             Some(b) => b.clone(),
             None => git

@@ -1133,7 +1133,12 @@ setUpstream: boolean;
 /**
  * Force push, always as `--force-with-lease`.
  */
-force: boolean }
+force: boolean; 
+/**
+ * Push `branch` to this branch of `remote` (a drag onto a remote branch) instead of
+ * its upstream. Needs `remote`.
+ */
+to?: string | null }
 export type RecentRepo = { path: string; name: string; 
 /**
  * Unix time in milliseconds; 0 for a repository found by a scan and never opened.
