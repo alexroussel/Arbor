@@ -26,10 +26,13 @@ import { Tip } from "../../components/Tip";
 import { GraphView, type WorktreeWip } from "../graph/GraphView";
 import { PausedBanner } from "./PausedBanner";
 import { RebaseEditor } from "../rebase/RebaseEditor";
+import { useConflictSession } from "../merge/useConflictSession";
+import { sideLabels } from "../merge/labels";
 import { dropActions } from "./dropActions";
 import type { DiffFile } from "../diff/DiffView";
 
 const DiffView = lazy(() => import("../diff/DiffView"));
+const MergeTool = lazy(() => import("../merge/MergeTool"));
 
 function diffKey(f: DiffFile) {
   const t = f.target;
@@ -46,7 +49,13 @@ function diffKey(f: DiffFile) {
 import { useGraphMeta, useGraphRows } from "../graph/useGraph";
 import { LeftPanel } from "./LeftPanel";
 import { CommitInfoPanel, RangePanel, WipPanel } from "./CommitPanel";
-import { useRemotes, useSubmodules, useWorkingStatus, useWorktrees } from "./useRepoData";
+import {
+  usePausedOperation,
+  useRemotes,
+  useSubmodules,
+  useWorkingStatus,
+  useWorktrees,
+} from "./useRepoData";
 import { useErrorMessage, useOpenRepository } from "../welcome/useRepoActions";
 import { useRepoOps } from "./useRepoOps";
 import { webUrl } from "../../lib/remoteUrl";
@@ -267,6 +276,11 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [anchor, setAnchor] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
+  const paused = usePausedOperation(repo.path);
+  const conflictSession = useConflictSession(
+    repo.path,
+    (status.data?.conflicted ?? []).map((f) => f.path),
+  );
   /** The interactive rebase being prepared, shown in place of the graph. */
   const [rebase, setRebase] = useState<{ onto: string; label: string } | null>(null);
   // Classes that hide the branch list beside an open diff when the repository view is narrow.
@@ -561,6 +575,25 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   onClose={() => setRebase(null)}
                   onStart={(b, steps) => ops.interactiveRebase(b, rebase.onto, steps)}
                 />
+              ) : openDiff?.status === "conflicted" ? (
+                <Suspense fallback={<div className="h-full bg-bg-1" />}>
+                  <MergeTool
+                    repoPath={repo.path}
+                    file={openDiff.path}
+                    files={conflictSession.files}
+                    labels={sideLabels(paused.data ?? null, branch, t)}
+                    ops={ops}
+                    onSelect={(path) =>
+                      setOpenDiff({
+                        path,
+                        oldPath: null,
+                        status: "conflicted",
+                        target: { kind: "unstaged" },
+                      })
+                    }
+                    onClose={() => setOpenDiff(null)}
+                  />
+                </Suspense>
               ) : openDiff ? (
                 <Suspense fallback={<div className="h-full bg-bg-1" />}>
                   <DiffView

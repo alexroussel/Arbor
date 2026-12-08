@@ -74,6 +74,16 @@ export async function openDiffInTool(
   }
 }
 
+/** Opens conflicted `file` in the merge tool `tool`, which writes the result to it. */
+export async function openConflictInTool(repo: string, tool: ExternalTool, file: string) {
+  try {
+    unwrap(await (await getBackend()).commands.openConflictInTool(repo, file, tool.id));
+  } catch (e) {
+    const detail = e instanceof IpcFailure ? e.message : String(e);
+    toast.error(i18n.t("tools.failed", { name: tool.name, detail }));
+  }
+}
+
 /** Palette entries "Open in <tool>" for the repository shown in this view. */
 export function useOpenInPalette(repo: string) {
   const tools = useExternalTools();

@@ -10,6 +10,7 @@ import {
   type PausedAction,
   type PullMode,
   type RebaseStep,
+  type Side,
   type ResetMode,
 } from "../../ipc";
 import { useUi } from "../../app/store";
@@ -462,6 +463,36 @@ export function useRepoOps(path: string) {
         (o) => outcomeMessage(o, t("rebaseEditor.done", { branch })),
       );
       return o !== undefined;
+    },
+
+    /** Saves `content` as the resolution of conflicted `file` and stages it. */
+    async resolveConflict(file: string, content: string) {
+      const done = await act(
+        async () => unwrap(await (await commands()).resolveConflict(path, file, content)),
+        t("mergeTool.resolved", { file }),
+      );
+      return done !== undefined;
+    },
+
+    /** Stages conflicted `file` as it is on disk (after an external merge tool). */
+    async markConflictResolved(file: string) {
+      const done = await act(
+        async () => unwrap(await (await commands()).markConflictResolved(path, file)),
+        t("mergeTool.resolved", { file }),
+      );
+      return done !== undefined;
+    },
+
+    /** Keeps one side of each of `files` as a whole. */
+    async takeConflictSide(files: string[], side: Side) {
+      const done = await act(
+        async () => unwrap(await (await commands()).takeConflictSide(path, files, side)),
+        t(side === "ours" ? "mergeTool.tookOurs" : "mergeTool.tookTheirs", {
+          count: files.length,
+          file: files[0] ?? "",
+        }),
+      );
+      return done !== undefined;
     },
 
     /** Applies the commits `shas` on top of the current branch (oldest first). */
