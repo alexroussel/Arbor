@@ -156,13 +156,13 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [ ] 2.1 Drag & drop: branch→branch menu (merge, rebase, interactive rebase, fast-forward,
       create PR, reset), local→remote (push, force with lease, ff), commits→branch
       (cherry-pick), stash→WIP (apply), file→terminal (insert path)
-      _Done: branch→branch (merge, fast-forward, rebase, reset, or checkout then merge),
-      local→remote (push, force with lease), commits→branch, stash→WIP. Waiting on later
-      items: interactive rebase (2.3), create PR (phase 3), file→terminal (2.7)._
+      _Done: branch→branch (merge, fast-forward, rebase, interactive rebase, reset, or
+      checkout then merge), local→remote (push, force with lease), commits→branch,
+      stash→WIP. Waiting on later items: create PR (phase 3), file→terminal (2.7)._
 - [x] 2.2 Merge (commit / ff / squash) with dry-run conflict prediction badge; rebase with
       pause banner (step n/m — continue, skip, abort); multi cherry-pick; single-file
       cherry-pick; revert incl. merge commits (parent choice explained)
-- [ ] 2.3 Visual interactive rebase: Pick/Reword/Squash/Fixup/Drop (`P R S F D`), drag to
+- [x] 2.3 Visual interactive rebase: Pick/Reword/Squash/Fixup/Drop (`P R S F D`), drag to
       reorder, reword modal, squash message preview, live result graph, start/reset/cancel,
       undo afterwards; disabled on merge commits with explanation
 - [ ] 2.4 Merge tool: conflict list with "2/5 resolved", take all ours/theirs, 3-pane view
@@ -177,7 +177,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 **AC Phase 2**
 
 - [ ] Beginner resolves 3 conflicts on the "conflicts" fixture with the mouse only
-- [ ] 10-commit interactive rebase (reorder + squash + reword + drop) by drag & drop, then Undo
+- [x] 10-commit interactive rebase (reorder + squash + reword + drop) by drag & drop, then Undo
 - [ ] Every context menu of section 1.2 works
 
 ---
