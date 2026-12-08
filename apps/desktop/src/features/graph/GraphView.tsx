@@ -21,6 +21,16 @@ import { drawGraph, drawWip, graphWidth, type GraphGeometry } from "./drawGraph"
 import { RefPills, groupRefs } from "./RefPills";
 import { useCommitStats } from "./useCommitStats";
 import { GhostBranch } from "./GhostBranch";
+import {
+  DragGhost,
+  DropMenu,
+  useGraphDrag,
+  type DragSource,
+  type DropAction,
+  type DropTarget,
+} from "./useGraphDrag";
+
+export type { DragSource, DropAction, DropTarget };
 
 export const ROW_HEIGHT = { comfortable: 28, compact: 22 } as const;
 
@@ -82,6 +92,8 @@ interface Props {
   onCreateBranch?: (sha: string, name: string) => Promise<boolean>;
   /** Dirty linked worktrees, by the sha they have checked out. */
   worktreeWip?: ReadonlyMap<string, WorktreeWip[]>;
+  /** What dropping `source` on `target` offers; empty when nothing. Enables dragging. */
+  getDropActions?: (source: DragSource, target: DropTarget) => DropAction[];
 }
 
 function useElementSize<T extends HTMLElement>() {
@@ -117,6 +129,7 @@ export function GraphView(props: Props) {
     rowMap,
     onCreateBranch,
     worktreeWip,
+    getDropActions,
   } = props;
   const { t, i18n } = useTranslation();
   const uiTheme = useUi((s) => s.theme);
@@ -265,6 +278,62 @@ export function GraphView(props: Props) {
   }, [scrollToRow, offset, rowHeight, scrollRef, visibleOf]);
 
   const lastClicked = useRef<number | null>(null);
+
+  const rowOf = (el: Element) => {
+    const r = el.closest<HTMLElement>("[data-row]");
+    return r ? Number(r.dataset.row) : null;
+  };
+  const groupOf = (el: Element, row: number) => {
+    const key = el.closest<HTMLElement>("[data-ref-key]")?.dataset.refKey;
+    return key ? refsByRow.get(row)?.find((g) => g.key === key) : undefined;
+  };
+  const resolveSource = useCallback(
+    (el: Element): DragSource | null => {
+      const row = rowOf(el);
+      if (row === null) return null;
+      const group = groupOf(el, row);
+      if (group?.kind === "branch") return { kind: "branch", row, group };
+      const stash = refsByRow
+        .get(row)
+        ?.find((g) => g.kind === "stash")
+        ?.refs.at(0);
+      if (stash && (group?.kind === "stash" || getRow(row)?.kind === "stash"))
+        return { kind: "stash", row, ref: stash };
+      if (group) return null;
+      const rows = selected.has(row)
+        ? [...selected].filter((r) => r >= 0).sort((a, b) => a - b)
+        : [row];
+      return { kind: "commits", rows };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [refsByRow, selected, getRow],
+  );
+  const resolveTarget = useCallback(
+    (el: Element): DropTarget | null => {
+      if (el.closest("[data-wip]")) return { kind: "wip" };
+      const row = rowOf(el);
+      if (row === null) return null;
+      const group = groupOf(el, row);
+      if (group?.kind === "branch") return { kind: "branch", row, group };
+      return { kind: "commit", row };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [refsByRow],
+  );
+  const drag = useGraphDrag({ resolveSource, resolveTarget, getActions: getDropActions });
+  const dragTarget = drag.active && drag.active.actions.length > 0 ? drag.active.target : null;
+  const dragLabel = (source: DragSource) => {
+    switch (source.kind) {
+      case "branch":
+        return source.group.label;
+      case "stash":
+        return source.ref.short;
+      case "commits":
+        return source.rows.length > 1
+          ? t("drag.commits", { count: source.rows.length })
+          : (getRow(source.rows[0] ?? -1)?.summary ?? "");
+    }
+  };
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
       // Navigation happens in visible-index space (-1 is the WIP row).
@@ -512,11 +581,17 @@ export function GraphView(props: Props) {
           {wip && !filtered && (
             <div
               role="row"
+              data-wip
               aria-selected={wipSelected}
               className={`absolute inset-x-0 grid cursor-default items-center ${
                 wipSelected ? "bg-accent-soft" : "hover:bg-bg-3"
               }`}
-              style={{ top: 0, height: rowHeight, gridTemplateColumns: template }}
+              style={{
+                top: 0,
+                height: rowHeight,
+                gridTemplateColumns: template,
+                boxShadow: dragTarget?.kind === "wip" ? "inset 0 0 0 2px var(--accent)" : undefined,
+              }}
               onClick={() => {
                 lastClicked.current = -1;
                 onSelect(-1, "single");
@@ -561,9 +636,16 @@ export function GraphView(props: Props) {
                   gridTemplateColumns: template,
                   background: isSelected && color ? `${color}2e` : undefined,
                   opacity: dimmed && !isSelected ? 0.42 : undefined,
-                  boxShadow: matched ? "inset 3px 0 0 var(--accent)" : undefined,
+                  boxShadow:
+                    dragTarget?.kind === "commit" && dragTarget.row === i
+                      ? "inset 0 0 0 2px var(--accent)"
+                      : matched
+                        ? "inset 3px 0 0 var(--accent)"
+                        : undefined,
                 }}
+                onPointerDown={drag.onPointerDown}
                 onClick={(e) => {
+                  if (drag.shouldIgnoreClick()) return;
                   const mode = e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "single";
                   lastClicked.current = i;
                   onSelect(i, mode);
@@ -588,6 +670,11 @@ export function GraphView(props: Props) {
                             refs={refs}
                             color={laneColor(row.color, theme)}
                             rowHeight={rowHeight}
+                            dropKey={
+                              dragTarget?.kind === "branch" && dragTarget.row === i
+                                ? dragTarget.group.key
+                                : null
+                            }
                           />
                         )}
                         {row &&
@@ -679,6 +766,24 @@ ${t("worktrees.changes", { count: w.changes })}`}
           })}
         </div>
       </div>
+      {drag.active && (
+        <DragGhost
+          x={drag.active.x}
+          y={drag.active.y}
+          zoom={zoom}
+          valid={drag.active.actions.length > 0}
+          label={<span className="truncate">{dragLabel(drag.active.source)}</span>}
+        />
+      )}
+      {drag.menu && (
+        <DropMenu
+          x={drag.menu.x}
+          y={drag.menu.y}
+          zoom={zoom}
+          actions={drag.menu.actions}
+          onClose={drag.closeMenu}
+        />
+      )}
     </div>
   );
 }

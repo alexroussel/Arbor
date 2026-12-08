@@ -396,9 +396,47 @@ export function useRepoOps(path: string) {
         confirm: t("merge.confirm"),
       });
       if (!mode) return;
+      await ops.mergeWith(target, into, mode as MergeMode);
+    },
+
+    /** Merges `target` into the current branch `into` in `mode`, without asking. */
+    async mergeWith(target: string, into: string, mode: MergeMode) {
       await act(
-        async () => unwrap(await (await commands()).mergeBranch(path, target, mode as MergeMode)),
+        async () => unwrap(await (await commands()).mergeBranch(path, target, mode)),
         (o) => outcomeMessage(o, t("merge.done", { target, branch: into })),
+      );
+    },
+
+    /**
+     * Pushes local `branch` to `remote`/`to` (a drag onto a remote branch). `force` uses
+     * `--force-with-lease` after a typed confirmation.
+     */
+    async pushTo(branch: string, remote: string, to: string, force: boolean) {
+      const dest = `${remote}/${to}`;
+      if (force) {
+        const ok = await confirmDialog({
+          title: t("drag.forcePushTitle", { branch, dest }),
+          body: `${t("drag.forcePushBody", { branch, dest })} ${t("sync.notUndoable")}`,
+          confirm: t("sync.forcePush"),
+          danger: true,
+          typeToConfirm: dest,
+        });
+        if (!ok) return;
+      }
+      await act(
+        async () =>
+          unwrap(
+            await (
+              await commands()
+            ).push(newOpId("push"), path, {
+              branch,
+              remote,
+              setUpstream: false,
+              force,
+              to,
+            }),
+          ),
+        t("drag.pushed", { branch, dest }),
       );
     },
 
@@ -536,25 +574,29 @@ export function useRepoOps(path: string) {
       return done !== undefined;
     },
 
-    async checkout(target: string, kind: CheckoutKind) {
+    /** Resolves `true` once `target` is checked out cleanly. */
+    async checkout(target: string, kind: CheckoutKind): Promise<boolean> {
       if (kind === "detached") {
         const ok = await confirmDialog({
           title: t("refs.detachTitle"),
           body: t("refs.detachBody", { sha: target.slice(0, 7) }),
           confirm: t("refs.checkout"),
         });
-        if (!ok) return;
+        if (!ok) return false;
       }
       const autoStash = useUi.getState().autoStash;
       const result = await act(async () =>
         unwrap(await (await commands()).checkout(path, target, kind, autoStash)),
       );
-      if (!result) return;
-      if (result.stashConflict) toast.error(t("refs.stashConflict"));
-      else
-        toast.success(
-          result.branch ? t("refs.checkedOut", { name: result.branch }) : t("refs.detached"),
-        );
+      if (!result) return false;
+      if (result.stashConflict) {
+        toast.error(t("refs.stashConflict"));
+        return false;
+      }
+      toast.success(
+        result.branch ? t("refs.checkedOut", { name: result.branch }) : t("refs.detached"),
+      );
+      return true;
     },
 
     async renameBranch(name: string) {

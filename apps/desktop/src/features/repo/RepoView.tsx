@@ -25,6 +25,7 @@ import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { GraphView, type WorktreeWip } from "../graph/GraphView";
 import { PausedBanner } from "./PausedBanner";
+import { dropActions } from "./dropActions";
 import type { DiffFile } from "../diff/DiffView";
 
 const DiffView = lazy(() => import("../diff/DiffView"));
@@ -595,6 +596,14 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                         )}
                         onCreateBranch={(sha, name) => ops.createBranchAt(name, sha)}
                         worktreeWip={worktreeWip}
+                        getDropActions={(source, target) =>
+                          dropActions(source, target, {
+                            ops,
+                            current: branch,
+                            getRow: rows.getRow,
+                            t,
+                          })
+                        }
                         onActivate={(i, refs) => {
                           const local = refs.find((r) => r.kind === "local");
                           const remote = refs.find((r) => r.kind === "remote");

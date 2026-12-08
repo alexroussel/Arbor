@@ -71,10 +71,13 @@ export function RefPills({
   refs,
   color,
   rowHeight,
+  dropKey,
 }: {
   refs: RefGroup[];
   color: string;
   rowHeight: number;
+  /** The pill a drag is over, outlined. */
+  dropKey?: string | null;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = refs;
@@ -83,12 +86,16 @@ export function RefPills({
   const pill = (g: RefGroup) => (
     <span
       key={g.key}
+      data-ref-key={g.key}
       className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[5px] px-1.5 text-[0.885rem] font-medium"
       style={{
         height,
         background: g.isHead ? color : `${color}33`,
         color: g.isHead ? "var(--bg-0)" : "var(--fg-0)",
-        boxShadow: `inset 0 0 0 1px ${color}${g.isHead ? "" : "88"}`,
+        boxShadow:
+          dropKey === g.key
+            ? "0 0 0 2px var(--accent)"
+            : `inset 0 0 0 1px ${color}${g.isHead ? "" : "88"}`,
       }}
     >
       {g.isHead && <Check size={12} strokeWidth={3} aria-label={t("graph.checkedOut")} />}

@@ -759,5 +759,25 @@
     "openFile": "Ouvrir {{file}}",
     "aborted": "Opération abandonnée",
     "done": "Opération terminée"
+  },
+  "drag": {
+    "commits_one": "{{count}} commit",
+    "commits_other": "{{count}} commits",
+    "merge": "Fusionner {{source}} dans {{target}}…",
+    "fastForward": "Avancer {{target}} jusqu'à {{source}} (avance rapide)",
+    "rebase": "Rebaser {{branch}} sur {{onto}}…",
+    "reset": "Réinitialiser {{branch}} sur {{to}}…",
+    "checkoutMerge": "Basculer sur {{target}} et y fusionner {{source}}…",
+    "cherryPick_one": "Cherry-pick sur {{branch}}",
+    "cherryPick_other": "Cherry-pick de {{count}} commits sur {{branch}}",
+    "checkoutCherryPick_one": "Basculer sur {{branch}} et y appliquer le commit (cherry-pick)",
+    "checkoutCherryPick_other": "Basculer sur {{branch}} et y appliquer {{count}} commits (cherry-pick)",
+    "applyStash": "Appliquer {{name}}",
+    "popStash": "Appliquer et supprimer {{name}}",
+    "push": "Pousser {{branch}} vers {{dest}}",
+    "forcePush": "Pousser {{branch}} vers {{dest}} en force…",
+    "forcePushTitle": "Pousser {{branch}} vers {{dest}} en force ?",
+    "forcePushBody": "{{dest}} est remplacée par {{branch}}, sauf si quelqu'un l'a poussée depuis le dernier fetch (--force-with-lease).",
+    "pushed": "{{branch}} poussée vers {{dest}}"
   }
 }
