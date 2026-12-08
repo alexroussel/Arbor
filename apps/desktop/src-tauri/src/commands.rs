@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use arbor_core::branch::{self, CheckoutKind, CheckoutResult, ResetMode, ResetPreview};
 use arbor_core::commit::{self as commit_info, CommitDetails};
+use arbor_core::conflict::{self, ConflictFile, Side};
 use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
@@ -1882,6 +1883,104 @@ pub async fn resume_operation(
         let out = merge::resume(git, repo, action)?;
         record_outcome(&journals, repo, &out);
         Ok(out)
+    })
+    .await
+}
+
+/// The versions of a conflicted file and git's merge of them, for the merge tool.
+#[tauri::command]
+#[specta::specta]
+pub async fn conflict_file(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+) -> IpcResult<ConflictFile> {
+    let git = state.git.clone();
+    blocking(move || conflict::conflict_file(&git, &PathBuf::from(path), &file)).await
+}
+
+/// Writes `content` as the resolution of `file` and stages it.
+#[tauri::command]
+#[specta::specta]
+pub async fn resolve_conflict(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    content: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        conflict::resolve(git, repo, &file, &content)
+    })
+    .await
+}
+
+/// Stages `file` as it is on disk (after an external merge tool).
+#[tauri::command]
+#[specta::specta]
+pub async fn mark_conflict_resolved(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        conflict::mark_resolved(git, repo, &file)
+    })
+    .await
+}
+
+/// Settles each of `files` by keeping one side as a whole.
+#[tauri::command]
+#[specta::specta]
+pub async fn take_conflict_side(
+    state: State<'_, AppState>,
+    path: String,
+    files: Vec<String>,
+    side: Side,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        conflict::take_side(git, repo, &files, side)
+    })
+    .await
+}
+
+/// Opens conflicted `file` in the external merge tool `tool`, which writes the working file.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_conflict_in_tool(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    tool: String,
+) -> IpcResult<()> {
+    use tauri::Manager;
+    let root = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| arbor_core::Error::InvalidInput(format!("no cache folder: {e}")))?
+        .join("diff");
+    let git = state.git.clone();
+    blocking(move || {
+        let found = arbor_core::tools::detect()
+            .into_iter()
+            .find(|t| t.id == tool && t.kind == arbor_core::tools::ToolKind::Diff)
+            .ok_or_else(|| arbor_core::Error::InvalidInput(format!("tool not found: {tool}")))?;
+        let repo = PathBuf::from(path);
+        let show = |n: u8| {
+            git.command(["show", &format!(":{n}:{file}")])
+                .cwd(&repo)
+                .run_bytes()
+                .ok()
+        };
+        let (base, ours, theirs) = arbor_core::tools::write_merge_files(
+            &root,
+            &file,
+            show(1).as_deref(),
+            show(2).as_deref(),
+            show(3).as_deref(),
+        )?;
+        let merged = repo.join(&file);
+        arbor_core::tools::launch_merge(&found, &repo, &base, &ours, &theirs, &merged)
     })
     .await
 }

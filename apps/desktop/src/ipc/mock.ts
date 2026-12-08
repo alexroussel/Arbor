@@ -827,6 +827,67 @@ This change keeps the **task list** responsive and adds tests.
         onto,
       );
     },
+    async conflictFile(_path, file) {
+      await delay(latency / 2);
+      if (!paused?.conflicts.includes(file))
+        return err("invalid_input", `not a conflicted file: ${file}`);
+      const name = file.split("/").pop() ?? file;
+      return ok({
+        path: file,
+        hasBase: true,
+        hasOurs: true,
+        hasTheirs: true,
+        binary: false,
+        finalNewline: true,
+        regions: [
+          {
+            kind: "same",
+            lines: [
+              `// ${name}`,
+              'import { Task } from "./tasks";',
+              "",
+              "export function sync(tasks: Task[]) {",
+            ],
+          },
+          {
+            kind: "conflict",
+            ours: ["  const queue = createQueue({ retries: 3 });", "  queue.push(...tasks);"],
+            base: ["  const queue = createQueue();", "  queue.push(...tasks);"],
+            theirs: ["  const queue = new SyncQueue(tasks);", "  queue.onError(retryLater);"],
+          },
+          {
+            kind: "same",
+            lines: ["  return queue.flush();", "}", "", "export function reset() {"],
+          },
+          {
+            kind: "conflict",
+            ours: ["  clearCache();"],
+            base: [],
+            theirs: ["  storage.clear();", '  emit("reset");'],
+          },
+          { kind: "same", lines: ["}"] },
+        ],
+      });
+    },
+    async resolveConflict(_path, file) {
+      await delay(latency / 2);
+      if (paused) paused.conflicts = paused.conflicts.filter((c) => c !== file);
+      return ok(null);
+    },
+    async markConflictResolved(_path, file) {
+      await delay(latency / 2);
+      if (paused) paused.conflicts = paused.conflicts.filter((c) => c !== file);
+      return ok(null);
+    },
+    async takeConflictSide(_path, files) {
+      await delay(latency / 2);
+      if (paused) paused.conflicts = paused.conflicts.filter((c) => !files.includes(c));
+      return ok(null);
+    },
+    async openConflictInTool() {
+      await delay(latency / 2);
+      return ok(null);
+    },
     async rebasePlan(_path, onto) {
       await delay(latency / 2);
       // `onto..HEAD`: the rows reachable from HEAD but not from `onto`, newest first.

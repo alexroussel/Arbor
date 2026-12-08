@@ -763,6 +763,61 @@ async interactiveRebase(path: string, onto: string, steps: RebaseStep[]) : Promi
 }
 },
 /**
+ * The versions of a conflicted file and git's merge of them, for the merge tool.
+ */
+async conflictFile(path: string, file: string) : Promise<Result<ConflictFile, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("conflict_file", { path, file }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes `content` as the resolution of `file` and stages it.
+ */
+async resolveConflict(path: string, file: string, content: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("resolve_conflict", { path, file, content }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stages `file` as it is on disk (after an external merge tool).
+ */
+async markConflictResolved(path: string, file: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("mark_conflict_resolved", { path, file }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Settles each of `files` by keeping one side as a whole.
+ */
+async takeConflictSide(path: string, files: string[], side: Side) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("take_conflict_side", { path, files, side }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens conflicted `file` in the external merge tool `tool`, which writes the working file.
+ */
+async openConflictInTool(path: string, file: string, tool: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_conflict_in_tool", { path, file, tool }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Applies `shas` on top of HEAD, oldest first.
  */
 async cherryPick(path: string, shas: string[]) : Promise<Result<OpOutcome, IpcError>> {
@@ -919,6 +974,26 @@ coAuthors: string[] }
  * Size of a commit's change against its first parent, for the graph's Changes column.
  */
 export type CommitStats = { sha: string; files: number; additions: number; deletions: number }
+/**
+ * A conflicted file, as the merge tool shows it.
+ */
+export type ConflictFile = { path: string; 
+/**
+ * Whether each version exists (`false`: the file was deleted on that side).
+ */
+hasBase: boolean; hasOurs: boolean; hasTheirs: boolean; 
+/**
+ * A binary file can only be settled by taking one side.
+ */
+binary: boolean; 
+/**
+ * Every version ends with a newline (the usual case).
+ */
+finalNewline: boolean; 
+/**
+ * Empty for a binary file or when a side is missing.
+ */
+regions: MergeRegion[] }
 /**
  * Which pair of versions to compare.
  */
@@ -1082,6 +1157,11 @@ fastForward: boolean;
  * Files that would conflict.
  */
 conflicts: string[] }
+/**
+ * A stretch of the merged file: lines both sides agree on (or that git merged cleanly), or a
+ * conflict between the two sides.
+ */
+export type MergeRegion = { kind: "same"; lines: string[] } | { kind: "conflict"; ours: string[]; base: string[]; theirs: string[] }
 export type NodeKind = "commit" | "merge" | "stash"
 /**
  * Emitted as `op-event` for every long-running operation.
@@ -1264,6 +1344,10 @@ export type ScanResult = { found: number;
  * Repositories not known before the scan.
  */
 added: number }
+/**
+ * Which side to keep for a whole file.
+ */
+export type Side = "ours" | "theirs"
 export type Submodule = { 
 /**
  * Path relative to the superproject root.
