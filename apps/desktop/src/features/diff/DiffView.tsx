@@ -6,10 +6,12 @@ import {
   ArrowUpFromLine,
   ChevronDown,
   ChevronUp,
+  FileClock,
   FileCode,
   Image as ImageIcon,
   Map as MapIcon,
   Save,
+  ScanText,
   Trash2,
   WrapText,
   GitCompare,
@@ -29,6 +31,7 @@ import { useRepoMutation } from "../repo/useRepoData";
 import { StatusBadge } from "../repo/FileList";
 import { analyzeHunks, linesInNewRange, linesInOldRange, type HunkInfo } from "./hunks";
 import { applyTheme, languageFor, monaco } from "./monaco";
+import { openBlame, openHistory } from "../history/store";
 
 export interface DiffFile {
   path: string;
@@ -426,6 +429,31 @@ export default function DiffView({
               <MapIcon size={15} />
             </Toggle>
           </>
+        )}
+        {file.status !== "untracked" &&
+          !(file.status === "added" && (kind === "unstaged" || kind === "staged")) && (
+            <Toggle
+              label={t("history.open")}
+              active={false}
+              onClick={() => {
+                openHistory(repoPath, file.path);
+                onClose();
+              }}
+            >
+              <FileClock size={15} />
+            </Toggle>
+          )}
+        {file.status !== "deleted" && (kind === "unstaged" || kind === "staged") && (
+          <Toggle
+            label={t("history.openBlame")}
+            active={false}
+            onClick={() => {
+              openBlame(repoPath, file.path);
+              onClose();
+            }}
+          >
+            <ScanText size={15} />
+          </Toggle>
         )}
         {diffTool && file.status !== "conflicted" && (
           <Toggle

@@ -862,5 +862,33 @@
     "rebaseOnto": "Base (rebased onto)",
     "commit": "Commit {{sha}}",
     "revertOf": "Revert of {{sha}}"
+  },
+  "history": {
+    "title": "File history",
+    "folderTitle": "Folder history",
+    "view": "View",
+    "modes": {
+      "history": "History",
+      "blame": "Blame"
+    },
+    "close": "Close the history",
+    "empty": "No commit changed this file yet.",
+    "emptyFolder": "No commit changed this folder yet.",
+    "renamedFrom": "Renamed from {{path}}",
+    "files_one": "{{count}} file changed",
+    "files_other": "{{count}} files changed",
+    "showInGraph": "Show in the graph",
+    "blameHere": "Blame this version",
+    "noChange": "No change to show for this commit.",
+    "binary": "Binary files have no blame.",
+    "at": "At {{sha}}",
+    "before": "Before {{sha}}",
+    "backToWorkingTree": "Back to the working tree",
+    "blameParent": "Blame before this change",
+    "uncommitted": "Not committed yet",
+    "notInGraph": "This commit is not in the graph",
+    "open": "File history",
+    "openBlame": "Blame",
+    "openFolder": "Folder history"
   }
 }

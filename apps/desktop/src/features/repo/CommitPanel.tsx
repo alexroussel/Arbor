@@ -88,15 +88,17 @@ function Files<T extends { path: string }>({
   items,
   render,
   folderActions,
+  repo,
 }: {
   items: readonly T[];
   /** `depth` is undefined in the flat view. */
   render: (item: T, depth?: number) => React.ReactNode;
   folderActions?: (items: T[]) => React.ReactNode;
+  repo?: string;
 }) {
   const view = useUi((s) => s.fileView);
   return view === "tree" ? (
-    <FileTree items={items} renderFile={render} folderActions={folderActions} />
+    <FileTree items={items} renderFile={render} folderActions={folderActions} repo={repo} />
   ) : (
     <>{items.map((item) => render(item))}</>
   );
@@ -303,6 +305,7 @@ export function WipPanel({
             </FileMenu>
           ))}
           <Files
+            repo={path}
             items={status.unstaged}
             render={(f, depth) => row(f, "unstaged", depth)}
             folderActions={(files) => (
@@ -344,6 +347,7 @@ export function WipPanel({
           className="min-h-12 flex-1 overflow-y-auto px-1.5"
         >
           <Files
+            repo={path}
             items={status.staged}
             render={(f, depth) => row(f, "staged", depth)}
             folderActions={(files) => (
@@ -558,6 +562,7 @@ export function CommitInfoPanel({
           {isLoading &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
           <Files
+            repo={path}
             items={data?.files ?? []}
             render={(f, depth) => (
               <FileMenu
@@ -695,6 +700,7 @@ export function RangePanel({
           {files.isPending &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
           <Files
+            repo={path}
             items={files.data ?? []}
             render={(f, depth) => (
               <FileMenu

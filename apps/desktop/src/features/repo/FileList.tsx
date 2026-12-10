@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight, Folder } from "lucide-react";
 import type { FileStatus } from "../../ipc";
 import { buildFileTree, itemsOf, type FileTreeNode } from "../../lib/fileTree";
+import { FolderMenu } from "./FileMenu";
 
 const STATUS_STYLE: Record<FileStatus, { letter: string; color: string }> = {
   added: { letter: "A", color: "var(--file-added)" },
@@ -90,10 +91,13 @@ export function FileTree<T extends { path: string }>({
   items,
   renderFile,
   folderActions,
+  repo,
 }: {
   items: readonly T[];
   renderFile: (item: T, depth: number) => ReactNode;
   folderActions?: (items: T[]) => ReactNode;
+  /** The repository, for the folders' context menu (folder history). */
+  repo?: string;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const toggle = (path: string) =>
@@ -108,30 +112,59 @@ export function FileTree<T extends { path: string }>({
       const open = !collapsed.has(n.path);
       return (
         <div key={`dir:${n.path}`} role="rowgroup">
-          <div
-            role="row"
-            aria-expanded={open}
-            className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3"
-            style={{ paddingLeft: 4 + depth * 14 }}
-            onClick={() => toggle(n.path)}
-            title={n.path}
-          >
-            {open ? (
-              <ChevronDown size={13} className="shrink-0 text-fg-2" />
-            ) : (
-              <ChevronRight size={13} className="shrink-0 text-fg-2" />
-            )}
-            <Folder size={13} className="shrink-0 text-fg-2" />
-            <span className="ml-1 min-w-0 flex-1 truncate">{n.name}</span>
-            <span className="shrink-0 text-[0.846rem] tabular-nums text-fg-3 group-hover:hidden">
-              {n.count}
-            </span>
-            {folderActions && (
-              <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
-                {folderActions(itemsOf(n))}
+          {repo ? (
+            <FolderMenu repo={repo} path={n.path}>
+              <div
+                role="row"
+                aria-expanded={open}
+                className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3"
+                style={{ paddingLeft: 4 + depth * 14 }}
+                onClick={() => toggle(n.path)}
+                title={n.path}
+              >
+                {open ? (
+                  <ChevronDown size={13} className="shrink-0 text-fg-2" />
+                ) : (
+                  <ChevronRight size={13} className="shrink-0 text-fg-2" />
+                )}
+                <Folder size={13} className="shrink-0 text-fg-2" />
+                <span className="ml-1 min-w-0 flex-1 truncate">{n.name}</span>
+                <span className="shrink-0 text-[0.846rem] tabular-nums text-fg-3 group-hover:hidden">
+                  {n.count}
+                </span>
+                {folderActions && (
+                  <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                    {folderActions(itemsOf(n))}
+                  </span>
+                )}
+              </div>
+            </FolderMenu>
+          ) : (
+            <div
+              role="row"
+              aria-expanded={open}
+              className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3"
+              style={{ paddingLeft: 4 + depth * 14 }}
+              onClick={() => toggle(n.path)}
+              title={n.path}
+            >
+              {open ? (
+                <ChevronDown size={13} className="shrink-0 text-fg-2" />
+              ) : (
+                <ChevronRight size={13} className="shrink-0 text-fg-2" />
+              )}
+              <Folder size={13} className="shrink-0 text-fg-2" />
+              <span className="ml-1 min-w-0 flex-1 truncate">{n.name}</span>
+              <span className="shrink-0 text-[0.846rem] tabular-nums text-fg-3 group-hover:hidden">
+                {n.count}
               </span>
-            )}
-          </div>
+              {folderActions && (
+                <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                  {folderActions(itemsOf(n))}
+                </span>
+              )}
+            </div>
+          )}
           {open && render(n.children, depth + 1)}
         </div>
       );

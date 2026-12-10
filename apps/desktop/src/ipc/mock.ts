@@ -833,7 +833,7 @@ This change keeps the **task list** responsive and adds tests.
       await delay(latency / 2);
       const shift = Math.floor(now / 1000) - 7 * 60 - (demoRows[0]?.authorTime ?? 0);
       const step = folder ? 2 : 3;
-      const all = demoRows.filter((r) => r.kind !== "merge").filter((_, i) => i % step === 0);
+      const all = demoRows.filter((r) => r.kind === "commit").filter((_, i) => i % step === 0);
       const dir = file.replace(/\/$/, "");
       // A file's oldest commits use its previous name, to show renames being followed.
       const renameAt = Math.floor(all.length * 0.6);
@@ -872,7 +872,7 @@ This change keeps the **task list** responsive and adds tests.
     async blameFile(_path, file) {
       await delay(latency / 2);
       const shift = Math.floor(now / 1000) - 7 * 60 - (demoRows[0]?.authorTime ?? 0);
-      const rows = demoRows.filter((r) => r.kind !== "merge").filter((_, i) => i % 3 === 0);
+      const rows = demoRows.filter((r) => r.kind === "commit").filter((_, i) => i % 3 === 0);
       const commits: BlameCommit[] = rows.slice(0, 6).map((row) => ({
         sha: row.sha,
         authorName: row.authorName,

@@ -862,5 +862,33 @@
     "rebaseOnto": "Base (cible du rebase)",
     "commit": "Commit {{sha}}",
     "revertOf": "Annulation de {{sha}}"
+  },
+  "history": {
+    "title": "Historique du fichier",
+    "folderTitle": "Historique du dossier",
+    "view": "Vue",
+    "modes": {
+      "history": "Historique",
+      "blame": "Blame"
+    },
+    "close": "Fermer l'historique",
+    "empty": "Aucun commit n'a encore modifié ce fichier.",
+    "emptyFolder": "Aucun commit n'a encore modifié ce dossier.",
+    "renamedFrom": "Renommé depuis {{path}}",
+    "files_one": "{{count}} fichier modifié",
+    "files_other": "{{count}} fichiers modifiés",
+    "showInGraph": "Afficher dans le graphe",
+    "blameHere": "Blame de cette version",
+    "noChange": "Aucune modification à afficher pour ce commit.",
+    "binary": "Les fichiers binaires n'ont pas de blame.",
+    "at": "À {{sha}}",
+    "before": "Avant {{sha}}",
+    "backToWorkingTree": "Revenir à la copie de travail",
+    "blameParent": "Blame avant cette modification",
+    "uncommitted": "Pas encore commité",
+    "notInGraph": "Ce commit n'est pas dans le graphe",
+    "open": "Historique du fichier",
+    "openBlame": "Blame",
+    "openFolder": "Historique du dossier"
   }
 }

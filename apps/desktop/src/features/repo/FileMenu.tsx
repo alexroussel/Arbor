@@ -1,11 +1,21 @@
 import type { ReactNode } from "react";
 import * as Menu from "@radix-ui/react-context-menu";
 import { useTranslation } from "react-i18next";
-import { Code, Copy, CopyPlus, FolderOpen, GitCompare } from "lucide-react";
+import {
+  Code,
+  Copy,
+  CopyPlus,
+  FileClock,
+  FolderClock,
+  FolderOpen,
+  GitCompare,
+  ScanText,
+} from "lucide-react";
 import type { DiffTarget } from "../../ipc";
 import { openDiffInTool, openInTool, useDefaultTool } from "../tools/useExternalTools";
 import { revealInFileManager } from "../../lib/openUrl";
 import { toast } from "../../components/Toaster";
+import { openBlame, openHistory } from "../history/store";
 
 const itemClass =
   "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 text-fg-0 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
@@ -65,6 +75,18 @@ export function FileMenu({
               {diffTool ? t("tools.openDiffIn", { name: diffTool.name }) : t("tools.noDiffTool")}
             </Menu.Item>
           )}
+          <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
+          <Menu.Item className={itemClass} onSelect={() => openHistory(repo, path)}>
+            <FileClock size={13} /> {t("history.open")}
+          </Menu.Item>
+          <Menu.Item
+            className={itemClass}
+            disabled={!exists}
+            onSelect={() => openBlame(repo, path)}
+          >
+            <ScanText size={13} /> {t("history.openBlame")}
+          </Menu.Item>
+          <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
           <Menu.Item
             className={itemClass}
             disabled={!exists}
@@ -83,6 +105,33 @@ export function FileMenu({
           </Menu.Item>
           <Menu.Item className={itemClass} onSelect={() => copy(absolute)}>
             <Copy size={13} /> {t("tools.copyFullPath")}
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** Context menu of a folder in a file tree. */
+export function FolderMenu({
+  repo,
+  path,
+  children,
+}: {
+  repo: string;
+  path: string;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <div>{children}</div>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className="z-50 min-w-56 rounded-ui bg-bg-2 p-1 text-[0.923rem] shadow-ui ring-1 ring-[var(--border-strong)]">
+          <Menu.Item className={itemClass} onSelect={() => openHistory(repo, path, true)}>
+            <FolderClock size={13} /> {t("history.openFolder")}
           </Menu.Item>
         </Menu.Content>
       </Menu.Portal>

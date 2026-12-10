@@ -20,9 +20,11 @@ import {
   Crosshair,
 } from "lucide-react";
 import { Skeleton } from "@arbor/ui";
-import type { GraphRef, GraphRow, RepoInfo } from "../../ipc";
+import { getBackend, type GraphRef, type GraphRow, type RepoInfo } from "../../ipc";
 import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
+import { toast } from "../../components/Toaster";
+import { useHistoryView } from "../history/store";
 import { GraphView, type WorktreeWip } from "../graph/GraphView";
 import { PausedBanner } from "./PausedBanner";
 import { RebaseEditor } from "../rebase/RebaseEditor";
@@ -33,6 +35,7 @@ import type { DiffFile } from "../diff/DiffView";
 
 const DiffView = lazy(() => import("../diff/DiffView"));
 const MergeTool = lazy(() => import("../merge/MergeTool"));
+const HistoryView = lazy(() => import("../history/HistoryView"));
 
 function diffKey(f: DiffFile) {
   const t = f.target;
@@ -276,6 +279,17 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [anchor, setAnchor] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
+  const historyView = useHistoryView((s) => s.views[repo.path]);
+  const setHistoryView = useHistoryView((s) => s.open);
+  const closeHistory = useHistoryView((s) => s.close);
+  /** Opens a file's diff, in place of the history view if one is open. */
+  const openFile = useCallback(
+    (f: DiffFile | null) => {
+      closeHistory(repo.path);
+      setOpenDiff(f);
+    },
+    [closeHistory, repo.path],
+  );
   const paused = usePausedOperation(repo.path);
   const conflictSession = useConflictSession(
     repo.path,
@@ -333,12 +347,20 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     status: status.data,
     headRow: meta.data?.headRow ?? null,
     jumpToRow,
-    openDiff: setOpenDiff,
+    openDiff: openFile,
     refresh: () => {
       void meta.refetch();
       void status.refetch();
     },
   });
+  /** Closes the history view and selects `sha` in the graph, wherever it is. */
+  const jumpToCommit = async (sha: string) => {
+    const found = await (await getBackend()).commands.searchGraph(repo.path, `sha:${sha}`);
+    const row = found.status === "ok" ? found.data[0] : undefined;
+    if (row === undefined) return toast.error(t("history.notInGraph"));
+    closeHistory(repo.path);
+    jumpToRow(row);
+  };
   const jumpToSha = (sha: string) => {
     for (let i = 0; i < (meta.data?.total ?? 0); i++) {
       if (rows.getRow(i)?.sha === sha) return jumpToRow(i);
@@ -560,7 +582,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
             </>
           )}
           <div className="flex min-w-0 flex-1 flex-col">
-            <PausedBanner path={repo.path} ops={ops} onOpenFile={setOpenDiff} />
+            <PausedBanner path={repo.path} ops={ops} onOpenFile={openFile} />
             <div className="min-h-0 flex-1">
               {meta.isError ? (
                 <div className="flex h-full items-center justify-center text-danger">
@@ -592,6 +614,16 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                       })
                     }
                     onClose={() => setOpenDiff(null)}
+                  />
+                </Suspense>
+              ) : historyView ? (
+                <Suspense fallback={<div className="h-full bg-bg-1" />}>
+                  <HistoryView
+                    repoPath={repo.path}
+                    target={historyView}
+                    onChange={(v) => setHistoryView(repo.path, v)}
+                    onClose={() => closeHistory(repo.path)}
+                    onJump={(sha) => void jumpToCommit(sha)}
                   />
                 </Suspense>
               ) : openDiff ? (
@@ -689,7 +721,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   <WipPanel
                     path={repo.path}
                     status={status.data}
-                    onOpenFile={setOpenDiff}
+                    onOpenFile={openFile}
                     openPath={openKey}
                   />
                 ) : wipCompare ? (
@@ -698,7 +730,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     rows={[wipCompare]}
                     worktree
                     onClear={() => setWipCompare(null)}
-                    onOpenFile={setOpenDiff}
+                    onOpenFile={openFile}
                     openPath={openKey}
                   />
                 ) : rangeRows.length > 1 ? (
@@ -707,7 +739,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     rows={rangeRows}
                     compare={comparing && rangeRows.length === 2}
                     onClear={() => setSelection(null)}
-                    onOpenFile={setOpenDiff}
+                    onOpenFile={openFile}
                     openPath={openKey}
                   />
                 ) : singleRow ? (
@@ -716,7 +748,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     row={singleRow}
                     onJump={jumpToSha}
                     onClose={() => setSelection(null)}
-                    onOpenFile={setOpenDiff}
+                    onOpenFile={openFile}
                     openPath={openKey}
                     actions={<CommitQuickActions row={singleRow} ctx={menuCtx} />}
                   />
