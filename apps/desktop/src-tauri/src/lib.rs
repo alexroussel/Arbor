@@ -73,6 +73,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::add_ignore,
             commands::ignore_preview,
             commands::commit_signature,
+            commands::list_hooks,
             commands::signing_config,
             commands::set_signing_config,
             commands::signing_keys,

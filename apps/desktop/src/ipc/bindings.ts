@@ -169,10 +169,7 @@ async discardPaths(path: string, paths: string[]) : Promise<Result<string[], Ipc
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Commits the index; returns the new HEAD sha.
- */
-async createCommit(path: string, request: CommitRequest) : Promise<Result<string, IpcError>> {
+async createCommit(path: string, request: CommitRequest) : Promise<Result<CommitOutcome, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_commit", { path, request }) };
 } catch (e) {
@@ -565,6 +562,17 @@ async ignorePreview(path: string, pattern: string) : Promise<Result<string[], Ip
 async commitSignature(path: string, sha: string) : Promise<Result<Signature, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("commit_signature", { path, sha }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Names of the hooks git runs in this repository.
+ */
+async listHooks(path: string) : Promise<Result<string[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_hooks", { path }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1111,6 +1119,14 @@ message: string;
  */
 files: CommitFile[] }
 export type CommitFile = { path: string; oldPath: string | null; status: FileStatus; additions: number; deletions: number; binary: boolean }
+/**
+ * Commits the index; returns the new HEAD sha.
+ */
+export type CommitOutcome = { sha: string; 
+/**
+ * What the commit hooks printed; empty when none ran or they were silent.
+ */
+hookOutput: string }
 export type CommitRequest = { summary: string; description: string | null; amend: boolean; 
 /**
  * Sign (`-S`) or not (`--no-gpg-sign`); `None` follows `commit.gpgsign`.

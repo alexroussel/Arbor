@@ -392,6 +392,11 @@ pub fn commit_message(req: &CommitRequest) -> Result<String> {
 
 /// Commits the index. Returns the new HEAD sha.
 pub fn commit(git: &Git, repo: &Path, req: &CommitRequest) -> Result<String> {
+    commit_with_output(git, repo, req).map(|(sha, _)| sha)
+}
+
+/// Commits the index. Returns the new HEAD sha and what the commit hooks printed.
+pub fn commit_with_output(git: &Git, repo: &Path, req: &CommitRequest) -> Result<(String, String)> {
     let message = commit_message(req)?;
     let mut args: Vec<&str> = vec!["commit", "-q", "--cleanup=strip", "-m", &message];
     if req.amend {
@@ -405,9 +410,15 @@ pub fn commit(git: &Git, repo: &Path, req: &CommitRequest) -> Result<String> {
     if req.skip_hooks {
         args.push("--no-verify");
     }
-    git.command(args).cwd(repo).run()?;
+    // With -q git prints nothing itself: what remains comes from the hooks, whose
+    // standard output git sends to standard error.
+    let out = git.command(args).cwd(repo).run()?;
     let head = git.command(["rev-parse", "HEAD"]).cwd(repo).run()?;
-    Ok(head.stdout.trim().to_string())
+    let printed = format!("{}{}", out.stdout, out.stderr);
+    Ok((
+        head.stdout.trim().to_string(),
+        printed.trim_end().to_string(),
+    ))
 }
 
 #[cfg(test)]

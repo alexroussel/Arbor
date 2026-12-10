@@ -1423,17 +1423,33 @@ pub async fn discard_paths(
 }
 
 /// Commits the index; returns the new HEAD sha.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitOutcome {
+    pub sha: String,
+    /// What the commit hooks printed; empty when none ran or they were silent.
+    pub hook_output: String,
+}
+
+/// Names of the hooks git runs in this repository.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_hooks(state: State<'_, AppState>, path: String) -> IpcResult<Vec<String>> {
+    let git = state.git.clone();
+    blocking(move || arbor_core::hooks::active(&git, Path::new(&path))).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn create_commit(
     state: State<'_, AppState>,
     path: String,
     request: CommitRequest,
-) -> IpcResult<String> {
+) -> IpcResult<CommitOutcome> {
     let journals = state.journals.clone();
     write(&state, &path, move |git, repo| {
         let before = journal::head_sha(git, repo);
-        let after = status::commit(git, repo, &request)?;
+        let (after, hook_output) = status::commit_with_output(git, repo, &request)?;
         record(
             &journals,
             repo,
@@ -1444,7 +1460,10 @@ pub async fn create_commit(
                 after: after.clone(),
             },
         );
-        Ok(after)
+        Ok(CommitOutcome {
+            sha: after,
+            hook_output,
+        })
     })
     .await
 }
