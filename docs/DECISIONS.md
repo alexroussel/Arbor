@@ -199,3 +199,17 @@ Short ADRs. Format: context → decision → consequences.
 - **Consequences**: edits made to the working file before opening the tool are not shown
   (the user can still open the file in an external tool). Marker lines inside the content
   cannot be mistaken for conflicts, since the marker size grows past the longest run.
+
+## ADR-020 — History and blame read through the git binary
+
+- **Context**: reads normally use `gix`, but following a file across renames and blaming
+  it are subtle (rename detection limits, boundary commits, working-tree changes) and
+  `gix` has no stable blame yet.
+- **Decision**: file and folder history use `git log --follow` / `git log -- <folder>`,
+  one page of 200 commits at a time; blame uses `git blame --porcelain`, of the working
+  tree (uncommitted lines marked) or of a commit. Paths are passed literally
+  (`GIT_LITERAL_PATHSPECS=1`). The blame view colors code with Monaco's colorizer and
+  renders only the visible lines.
+- **Consequences**: same results as the command line, rename following included. Blame of
+  a very large file takes as long as `git blame` does; it can move to `gix` once its blame
+  is stable.

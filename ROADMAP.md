@@ -168,7 +168,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] 2.4 Merge tool: conflict list with "2/5 resolved", take all ours/theirs, 3-pane view
       (ours, theirs, editable output), per-hunk/per-line checkboxes, take both (order),
       prev/next conflict, base toggle, mark resolved, open in external tool
-- [ ] 2.5 File history (rename-aware) and blame (age color bar, jump to commit); folder history
+- [x] 2.5 File history (rename-aware) and blame (age color bar, jump to commit); folder history
 - [ ] 2.6 Submodules, Git LFS, worktrees (grouped tabs), Git Flow, GPG/SSH signing with
       verified badge, hooks output panel, `.gitignore` actions, patches, profiles, SSH key generation
 - [ ] 2.7 Integrated terminal (`Alt/Option + T`): multiple tabs per repo/worktree, OS shell,
