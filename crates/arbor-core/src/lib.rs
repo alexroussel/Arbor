@@ -10,6 +10,7 @@ pub mod diff;
 pub mod error;
 pub mod git_exec;
 pub mod graph;
+pub mod history;
 pub mod journal;
 pub mod merge;
 pub mod remote;
