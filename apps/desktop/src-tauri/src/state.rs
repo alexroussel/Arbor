@@ -24,6 +24,9 @@ pub struct AppState {
     pub startup_paths: Mutex<Vec<PathBuf>>,
     /// File watchers of open repositories, with how many views use each.
     pub watchers: Mutex<HashMap<PathBuf, (usize, arbor_core::watch::RepoWatcher)>>,
+    /// Integrated terminals, by id.
+    pub terminals: Mutex<HashMap<u32, arbor_core::terminal::Terminal>>,
+    pub next_terminal: std::sync::atomic::AtomicU32,
     /// One write operation at a time per repository.
     write_locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
 }
@@ -43,6 +46,8 @@ impl AppState {
             graphs: Mutex::new(HashMap::new()),
             write_locks: Mutex::new(HashMap::new()),
             watchers: Mutex::new(HashMap::new()),
+            terminals: Mutex::new(HashMap::new()),
+            next_terminal: std::sync::atomic::AtomicU32::new(1),
             journals: Arc::new(Mutex::new(HashMap::new())),
             commit_graph_tried: Mutex::new(HashSet::new()),
             startup_paths: Mutex::new(

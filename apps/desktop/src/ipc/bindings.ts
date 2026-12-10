@@ -506,6 +506,40 @@ async watchRepository(path: string) : Promise<Result<null, IpcError>> {
 async unwatchRepository(path: string) : Promise<void> {
     await TAURI_INVOKE("unwatch_repository", { path });
 },
+/**
+ * Starts a shell in `cwd` (the user's shell unless `shell` names a program) and
+ * returns the terminal id. Output and exit arrive as events.
+ */
+async terminalOpen(cwd: string, shell: string | null, cols: number, rows: number) : Promise<Result<number, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("terminal_open", { cwd, shell, cols, rows }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async terminalWrite(id: number, data: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("terminal_write", { id, data }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async terminalResize(id: number, cols: number, rows: number) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("terminal_resize", { id, cols, rows }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Kills the shell of a terminal (closing its tab).
+ */
+async terminalClose(id: number) : Promise<void> {
+    await TAURI_INVOKE("terminal_close", { id });
+},
 async pull(opId: string, path: string, mode: PullMode) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("pull", { opId, path, mode }) };
@@ -1127,10 +1161,14 @@ async resumeOperation(path: string, action: PausedAction) : Promise<Result<OpOut
 
 export const events = __makeEvents__<{
 opEvent: OpEvent,
-repoChanged: RepoChanged
+repoChanged: RepoChanged,
+terminalExit: TerminalExit,
+terminalOutput: TerminalOutput
 }>({
 opEvent: "op-event",
-repoChanged: "repo-changed"
+repoChanged: "repo-changed",
+terminalExit: "terminal-exit",
+terminalOutput: "terminal-output"
 })
 
 /** user-defined constants **/
@@ -1837,6 +1875,14 @@ export type SubmoduleState =
  * Merge conflict on the submodule entry.
  */
 "conflict"
+/**
+ * Emitted as `terminal-exit` once the shell of an integrated terminal ends.
+ */
+export type TerminalExit = { id: number; code: number | null }
+/**
+ * Emitted as `terminal-output` with text printed by an integrated terminal.
+ */
+export type TerminalOutput = { id: number; data: string }
 export type ToolKind = "editor" | "terminal" | 
 /**
  * Compares two files side by side.

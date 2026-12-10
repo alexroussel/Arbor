@@ -28,7 +28,7 @@ use arbor_core::store::Profile;
 use arbor_core::worktree::{self, AddWorktree, Submodule, Worktree};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_specta::Event;
 
@@ -193,6 +193,98 @@ pub fn unwatch_repository(state: State<'_, AppState>, path: String) {
             watchers.remove(&key);
         }
     }
+}
+
+/// Emitted as `terminal-output` with text printed by an integrated terminal.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalOutput {
+    pub id: u32,
+    pub data: String,
+}
+
+/// Emitted as `terminal-exit` once the shell of an integrated terminal ends.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalExit {
+    pub id: u32,
+    pub code: Option<u32>,
+}
+
+/// Starts a shell in `cwd` (the user's shell unless `shell` names a program) and
+/// returns the terminal id. Output and exit arrive as events.
+#[tauri::command]
+#[specta::specta]
+pub fn terminal_open(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    cwd: String,
+    shell: Option<String>,
+    cols: u16,
+    rows: u16,
+) -> IpcResult<u32> {
+    use std::sync::atomic::Ordering;
+    let id = state.next_terminal.fetch_add(1, Ordering::Relaxed);
+    let out = app.clone();
+    let exit = app.clone();
+    let terminal = arbor_core::terminal::Terminal::spawn(
+        &arbor_core::terminal::TerminalOptions {
+            cwd: PathBuf::from(cwd),
+            program: shell.filter(|s| !s.trim().is_empty()),
+            args: Vec::new(),
+            cols,
+            rows,
+        },
+        move |data| {
+            let _ = TerminalOutput { id, data }.emit(&out);
+        },
+        move |code| {
+            if let Some(state) = exit.try_state::<AppState>() {
+                state
+                    .terminals
+                    .lock()
+                    .expect("terminals poisoned")
+                    .remove(&id);
+            }
+            let _ = TerminalExit { id, code }.emit(&exit);
+        },
+    )?;
+    state
+        .terminals
+        .lock()
+        .expect("terminals poisoned")
+        .insert(id, terminal);
+    Ok(id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn terminal_write(state: State<'_, AppState>, id: u32, data: String) -> IpcResult<()> {
+    if let Some(t) = state.terminals.lock().expect("terminals poisoned").get(&id) {
+        t.write(&data)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn terminal_resize(state: State<'_, AppState>, id: u32, cols: u16, rows: u16) -> IpcResult<()> {
+    if let Some(t) = state.terminals.lock().expect("terminals poisoned").get(&id) {
+        t.resize(cols, rows)?;
+    }
+    Ok(())
+}
+
+/// Kills the shell of a terminal (closing its tab).
+#[tauri::command]
+#[specta::specta]
+pub fn terminal_close(state: State<'_, AppState>, id: u32) {
+    let terminal = state
+        .terminals
+        .lock()
+        .expect("terminals poisoned")
+        .remove(&id);
+    drop(terminal);
 }
 
 #[tauri::command]

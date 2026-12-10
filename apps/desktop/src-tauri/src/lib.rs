@@ -6,7 +6,7 @@ mod state;
 use tauri::Manager;
 use tauri_specta::{collect_commands, collect_events, Builder};
 
-pub use commands::{OpEvent, RepoChanged};
+pub use commands::{OpEvent, RepoChanged, TerminalExit, TerminalOutput};
 
 /// Single source of truth for the IPC surface, shared by the app and the bindings export.
 pub fn specta_builder() -> Builder<tauri::Wry> {
@@ -66,6 +66,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::open_diff_in_tool,
             commands::watch_repository,
             commands::unwatch_repository,
+            commands::terminal_open,
+            commands::terminal_write,
+            commands::terminal_resize,
+            commands::terminal_close,
             commands::pull,
             commands::push,
             commands::push_tag,
@@ -129,7 +133,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::revert_commit,
             commands::resume_operation,
         ])
-        .events(collect_events![OpEvent, RepoChanged])
+        .events(collect_events![
+            OpEvent,
+            RepoChanged,
+            TerminalOutput,
+            TerminalExit
+        ])
 }
 
 /// Writes `apps/desktop/src/ipc/bindings.ts`.

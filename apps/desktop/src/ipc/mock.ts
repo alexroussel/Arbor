@@ -985,6 +985,17 @@ This change keeps the **task list** responsive and adds tests.
       return ok(null);
     },
     async unwatchRepository() {},
+    // The integrated terminal panel (and its mock shell) comes with the frontend of 2.7.
+    async terminalOpen() {
+      return ok(1);
+    },
+    async terminalWrite() {
+      return ok(null);
+    },
+    async terminalResize() {
+      return ok(null);
+    },
+    async terminalClose() {},
     async externalTools() {
       return ok([
         {
