@@ -8,6 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+serde_json.workspace = true
 dunce = "1.0.5"
 gix = { version = "0.87.1", default-features = false, features = ["max-performance-safe", "revision", "sha1"] }
 notify = "8.2.2"
@@ -24,6 +25,5 @@ specta = ["dep:specta"]
 
 [dev-dependencies]
 dunce = "1.0.5"
-serde_json.workspace = true
 tempfile.workspace = true
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

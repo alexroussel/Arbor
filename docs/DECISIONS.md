@@ -237,3 +237,19 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   `commit.gpgsign`). The verified badge reads `git show --format=%G?`.
 - Hooks are never run by Arbor itself: git runs them. Arbor shows what they printed (stdout
   and stderr of the commit) in a panel. A failing commit hook replaces the error toast.
+
+## ADR-023 — Git Flow natively, Git LFS through its extension, worktree tabs grouped
+
+- **Git Flow** is implemented in Arbor (start = `switch -c` from the base branch; finish =
+  `merge --no-ff`, tag, delete with a restore point) instead of requiring the `git flow`
+  extension, which most installs lack. It reads and writes the extension's settings
+  (`gitflow.branch.*`, `gitflow.prefix.*`), so both work on the same repository. Finishing
+  needs a clean working tree and stops on the first conflict; running it again after the
+  conflict is committed resumes, since merging an already merged branch is a no-op.
+- **Git LFS** goes through `git lfs` (it has its own protocol and transfer agents). Setting it
+  up uses `git lfs install --local`, so the user's global configuration is not touched. When
+  the extension is missing, LFS actions are simply not offered.
+- **Removing a submodule** runs `submodule deinit` (refused with local changes) then `git rm`.
+  Its repository stays in `.git/modules`: that is the restore point.
+- **Worktree tabs** carry the repository they belong to (`worktreeOf`, from gix's common dir).
+  They open next to that repository's tabs, take its colour and share an underline.

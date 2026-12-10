@@ -182,3 +182,84 @@ fn list_and_update_submodules() {
     assert!(clone.join("libs/core/lib.txt").exists());
     assert!(worktree::update_submodule(&g, &clone, "../evil").is_err());
 }
+
+#[test]
+fn add_and_remove_submodules() {
+    allow_file_protocol();
+    let lib = Fixture::new();
+    lib.commit("lib.txt", "lib\n", "Lib");
+    let app = Fixture::new();
+    app.commit("app.txt", "app\n", "App");
+    let g = git();
+    let url = lib.path().to_string_lossy().replace('\\', "/");
+
+    assert!(
+        worktree::add_submodule(&g, app.path(), "--upload-pack=x", "libs/a", &none(), |_| {})
+            .is_err()
+    );
+    assert!(worktree::add_submodule(&g, app.path(), &url, "../out", &none(), |_| {}).is_err());
+    worktree::add_submodule(&g, app.path(), &url, "libs/a", &none(), |_| {}).unwrap();
+    let subs = worktree::submodules(&g, app.path()).unwrap();
+    assert_eq!(subs.len(), 1);
+    assert_eq!(subs[0].path, "libs/a");
+    let staged = app.git(&["diff", "--cached", "--name-only"]);
+    assert!(
+        staged.contains(".gitmodules") && staged.contains("libs/a"),
+        "{staged}"
+    );
+    app.git(&["commit", "-q", "-m", "Add lib"]);
+
+    // Local changes inside the submodule block the removal.
+    std::fs::write(app.path().join("libs/a/lib.txt"), "changed\n").unwrap();
+    assert!(worktree::remove_submodule(&g, app.path(), "libs/a").is_err());
+    git_in(&app.path().join("libs/a"), &["checkout", "--", "lib.txt"]);
+
+    worktree::remove_submodule(&g, app.path(), "libs/a").unwrap();
+    assert!(worktree::submodules(&g, app.path()).unwrap().is_empty());
+    assert!(!app.path().join("libs/a/lib.txt").exists());
+    let modules = app.git(&["rev-parse", "--git-path", "modules/libs/a"]);
+    assert!(
+        app.path().join(modules.trim()).exists(),
+        "kept in .git/modules"
+    );
+}
+
+fn git_in(dir: &Path, args: &[&str]) {
+    let ok = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "git {args:?}");
+}
+
+#[test]
+fn a_linked_worktree_knows_its_repository() {
+    let f = Fixture::new();
+    f.commit("a.txt", "a\n", "A");
+    let g = git();
+    let path = worktree::add(
+        &g,
+        f.path(),
+        &AddWorktree {
+            path: sibling(&f, "wt-of"),
+            branch: "side".into(),
+            create: true,
+            start: None,
+        },
+    )
+    .unwrap();
+    let main = arbor_core::repo::discover(f.path()).unwrap();
+    assert_eq!(main.worktree_of, None);
+    let linked = arbor_core::repo::discover(Path::new(&path)).unwrap();
+    assert_eq!(linked.worktree_of.as_deref(), Some(main.path.as_path()));
+    // A subfolder of the linked worktree still resolves to the same repository.
+    std::fs::create_dir_all(Path::new(&path).join("sub")).unwrap();
+    let sub = arbor_core::repo::discover(&Path::new(&path).join("sub")).unwrap();
+    assert_eq!(sub.worktree_of, linked.worktree_of);
+}
+
+fn none() -> arbor_core::git_exec::CancelToken {
+    arbor_core::git_exec::CancelToken::new()
+}

@@ -16,6 +16,9 @@ pub struct RepoInfo {
     /// Current branch, `None` when HEAD is detached.
     pub head_branch: Option<String>,
     pub is_bare: bool,
+    /// For a linked worktree: the folder of the repository it belongs to (its main
+    /// worktree, or the bare repository). `None` otherwise.
+    pub worktree_of: Option<PathBuf>,
 }
 
 /// Canonicalizes a path without the Windows `\\?\` prefix.
@@ -100,11 +103,26 @@ pub fn discover(path: &Path) -> Result<RepoInfo> {
         .ok()
         .flatten()
         .map(|name| name.shorten().to_string());
+    let worktree_of = match (
+        dunce::canonicalize(repo.git_dir()),
+        dunce::canonicalize(repo.common_dir()),
+    ) {
+        (Ok(own), Ok(common)) if own != common => {
+            // `<main>/.git` for a regular repository, the repository itself when bare.
+            if common.file_name().is_some_and(|n| n == ".git") {
+                common.parent().map(Path::to_path_buf)
+            } else {
+                Some(common)
+            }
+        }
+        _ => None,
+    };
     Ok(RepoInfo {
         name: display_name(&root),
         path: root,
         head_branch,
         is_bare,
+        worktree_of,
     })
 }
 

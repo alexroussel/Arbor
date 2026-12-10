@@ -40,7 +40,7 @@ pub fn classify(err: Error) -> Error {
     err
 }
 
-fn network(
+pub(crate) fn network(
     git: &Git,
     repo: &Path,
     args: &[&str],

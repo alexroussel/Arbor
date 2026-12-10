@@ -252,16 +252,58 @@ pub fn submodules(git: &Git, repo: &Path) -> Result<Vec<Submodule>> {
 /// Initializes (if needed) and checks out a submodule at the recorded commit, recursively.
 /// May fetch from the network.
 pub fn update_submodule(git: &Git, repo: &Path, path: &str) -> Result<()> {
-    validate_path(path)?;
-    if path.contains("..") || Path::new(path).is_absolute() {
-        return Err(Error::InvalidInput(format!(
-            "invalid submodule path: {path}"
-        )));
-    }
+    validate_submodule_path(path)?;
     run(
         git,
         repo,
         &["submodule", "update", "--init", "--recursive", "--", path],
     )?;
+    Ok(())
+}
+
+fn validate_submodule_path(path: &str) -> Result<()> {
+    validate_path(path)?;
+    if path.split(['/', '\\']).any(|c| c == "..") || Path::new(path).is_absolute() {
+        return Err(Error::InvalidInput(format!(
+            "invalid submodule path: {path}"
+        )));
+    }
+    Ok(())
+}
+
+/// Adds a submodule cloned from `url` at `path` (relative to the superproject) and stages it.
+/// Fetches from the network.
+pub fn add_submodule(
+    git: &Git,
+    repo: &Path,
+    url: &str,
+    path: &str,
+    cancel: &crate::git_exec::CancelToken,
+    on_progress: impl FnMut(crate::git_exec::Progress),
+) -> Result<()> {
+    validate_submodule_path(path)?;
+    let url = url.trim();
+    if url.is_empty() || url.starts_with('-') || url.contains(['\n', '\r', '\0']) {
+        return Err(Error::InvalidInput(format!("invalid URL: {url}")));
+    }
+    crate::remote::network(
+        git,
+        repo,
+        &["submodule", "add", "--progress", "--", url, path],
+        cancel,
+        on_progress,
+    )?;
+    Ok(())
+}
+
+/// Removes a submodule from the superproject and stages the removal. Refuses when the
+/// submodule has local changes. Its repository stays in `.git/modules`, so its commits are
+/// kept and adding it again is offline.
+pub fn remove_submodule(git: &Git, repo: &Path, path: &str) -> Result<()> {
+    validate_submodule_path(path)?;
+    if repo.join(path).join(".git").exists() {
+        run(git, repo, &["submodule", "deinit", "--", path])?;
+    }
+    run(git, repo, &["rm", "-q", "--", path])?;
     Ok(())
 }
