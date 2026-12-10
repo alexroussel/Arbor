@@ -578,6 +578,44 @@ async listHooks(path: string) : Promise<Result<string[], IpcError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async listProfiles() : Promise<Result<Profiles, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_profiles") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Creates (`id` 0) or updates a profile.
+ */
+async saveProfile(profile: Profile) : Promise<Result<Profiles, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_profile", { profile }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteProfile(id: number) : Promise<Result<Profiles, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_profile", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Switches profile; `None` goes back to git's own configuration.
+ */
+async setActiveProfile(id: number | null) : Promise<Result<Profiles, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_active_profile", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * The signing configuration in effect for `path`, or the global one.
  */
@@ -1422,6 +1460,24 @@ export type PlanCommit = { sha: string; summary: string;
  * Full message (subject and body).
  */
 message: string; author: string }
+/**
+ * An identity Arbor commits with, chosen from the profile menu. It overrides git's
+ * `user.name`, `user.email` and, when set, `user.signingkey`, for Arbor only.
+ */
+export type Profile = { 
+/**
+ * 0 for a profile not saved yet.
+ */
+id: number; 
+/**
+ * Label in the profile menu ("Work", "Personal"…).
+ */
+name: string; gitName: string; gitEmail: string; signingKey: string | null }
+export type Profiles = { profiles: Profile[]; 
+/**
+ * `None`: git's own configuration decides the identity.
+ */
+active: number | null }
 export type PullMode = 
 /**
  * Fast-forward when possible, merge otherwise.

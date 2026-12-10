@@ -9,7 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -123,6 +123,9 @@ pub struct GitOutput {
 #[derive(Debug, Clone)]
 pub struct Git {
     program: PathBuf,
+    /// `-c key=value` settings passed to every command (the active profile's identity).
+    /// Shared by all clones of this handle.
+    overrides: Arc<RwLock<Vec<(String, String)>>>,
 }
 
 impl Default for Git {
@@ -135,7 +138,18 @@ impl Git {
     pub fn new(program: impl Into<PathBuf>) -> Self {
         Self {
             program: program.into(),
+            overrides: Arc::default(),
         }
+    }
+
+    /// Replaces the configuration every command of this handle (and its clones) runs with,
+    /// above every configuration file.
+    pub fn set_config_overrides(&self, overrides: Vec<(String, String)>) {
+        *self.overrides.write().expect("overrides poisoned") = overrides;
+    }
+
+    pub fn config_overrides(&self) -> Vec<(String, String)> {
+        self.overrides.read().expect("overrides poisoned").clone()
     }
 
     pub fn program(&self) -> &Path {
@@ -148,9 +162,15 @@ impl Git {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        let mut all: Vec<OsString> = Vec::new();
+        for (k, v) in self.overrides.read().expect("overrides poisoned").iter() {
+            all.push("-c".into());
+            all.push(format!("{k}={v}").into());
+        }
+        all.extend(args.into_iter().map(|a| a.as_ref().to_owned()));
         GitCommand {
             program: self.program.clone(),
-            args: args.into_iter().map(|a| a.as_ref().to_owned()).collect(),
+            args: all,
             cwd: None,
             env: Vec::new(),
             timeout: Some(DEFAULT_TIMEOUT),

@@ -25,7 +25,17 @@ const MIGRATIONS: &[&str] = &[
     // v3: project folders group repositories in the repository manager. Repositories found
     // by a folder scan but never opened have `last_opened = 0`.
     "ALTER TABLE recent_repos ADD COLUMN folder TEXT;",
+    // v4: profiles, each an identity Arbor commits with.
+    "CREATE TABLE profiles (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT NOT NULL,
+        git_name    TEXT NOT NULL,
+        git_email   TEXT NOT NULL,
+        signing_key TEXT
+    );",
 ];
+
+const ACTIVE_PROFILE: &str = "active_profile";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RecentRepo {
@@ -49,6 +59,72 @@ fn recent_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<RecentRepo> {
         last_opened: r.get(2)?,
         pinned: r.get::<_, i64>(3)? != 0,
         folder: r.get(4)?,
+    })
+}
+
+/// An identity Arbor commits with, chosen from the profile menu. It overrides git's
+/// `user.name`, `user.email` and, when set, `user.signingkey`, for Arbor only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    /// 0 for a profile not saved yet.
+    pub id: u32,
+    /// Label in the profile menu ("Work", "Personal"…).
+    pub name: String,
+    pub git_name: String,
+    pub git_email: String,
+    pub signing_key: Option<String>,
+}
+
+impl Profile {
+    fn validate(&self) -> Result<()> {
+        let bad = |s: &str| s.trim().is_empty() || s.contains(['\n', '\r', '\0']);
+        if bad(&self.name) || bad(&self.git_name) || bad(&self.git_email) {
+            return Err(Error::InvalidInput(
+                "a profile needs a name and an identity".into(),
+            ));
+        }
+        if !self.git_email.contains('@') || self.git_email.contains(['<', '>']) {
+            return Err(Error::InvalidInput(format!(
+                "invalid e-mail: {}",
+                self.git_email
+            )));
+        }
+        if self.git_name.contains(['<', '>']) {
+            return Err(Error::InvalidInput(format!(
+                "invalid name: {}",
+                self.git_name
+            )));
+        }
+        if let Some(k) = &self.signing_key {
+            if k.contains(['\n', '\r', '\0']) {
+                return Err(Error::InvalidInput("invalid signing key".into()));
+            }
+        }
+        Ok(())
+    }
+
+    /// The git settings this profile overrides.
+    pub fn config_overrides(&self) -> Vec<(String, String)> {
+        let mut v = vec![
+            ("user.name".to_string(), self.git_name.clone()),
+            ("user.email".to_string(), self.git_email.clone()),
+        ];
+        if let Some(k) = &self.signing_key {
+            v.push(("user.signingkey".to_string(), k.clone()));
+        }
+        v
+    }
+}
+
+fn profile_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Profile> {
+    Ok(Profile {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        git_name: r.get(2)?,
+        git_email: r.get(3)?,
+        signing_key: r.get(4)?,
     })
 }
 
@@ -111,6 +187,110 @@ impl Store {
                 |r| r.get(0),
             )
             .optional()?)
+    }
+
+    pub fn list_profiles(&self) -> Result<Vec<Profile>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, git_name, git_email, signing_key FROM profiles ORDER BY name, id",
+        )?;
+        let rows = stmt.query_map([], profile_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Inserts a profile (`id` 0) or updates one; returns it as stored.
+    pub fn save_profile(&self, profile: &Profile) -> Result<Profile> {
+        profile.validate()?;
+        let key = profile
+            .signing_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|k| !k.is_empty());
+        let id = if profile.id == 0 {
+            self.conn.execute(
+                "INSERT INTO profiles (name, git_name, git_email, signing_key)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    profile.name.trim(),
+                    profile.git_name.trim(),
+                    profile.git_email.trim(),
+                    key
+                ],
+            )?;
+            u32::try_from(self.conn.last_insert_rowid())
+                .map_err(|_| Error::Storage("profile id out of range".into()))?
+        } else {
+            let n = self.conn.execute(
+                "UPDATE profiles SET name = ?2, git_name = ?3, git_email = ?4, signing_key = ?5
+                 WHERE id = ?1",
+                params![
+                    profile.id,
+                    profile.name.trim(),
+                    profile.git_name.trim(),
+                    profile.git_email.trim(),
+                    key
+                ],
+            )?;
+            if n == 0 {
+                return Err(Error::InvalidInput(format!("no profile {}", profile.id)));
+            }
+            profile.id
+        };
+        self.profile(id)?
+            .ok_or_else(|| Error::Storage("profile vanished".into()))
+    }
+
+    pub fn profile(&self, id: u32) -> Result<Option<Profile>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id, name, git_name, git_email, signing_key FROM profiles WHERE id = ?1",
+                params![id],
+                profile_from_row,
+            )
+            .optional()?)
+    }
+
+    /// Deletes a profile; the default identity takes over if it was active.
+    pub fn delete_profile(&self, id: u32) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM profiles WHERE id = ?1", params![id])?;
+        if self.active_profile_id()? == Some(id) {
+            self.set_active_profile(None)?;
+        }
+        Ok(())
+    }
+
+    pub fn active_profile_id(&self) -> Result<Option<u32>> {
+        Ok(self
+            .get_setting(ACTIVE_PROFILE)?
+            .and_then(|v| v.parse().ok()))
+    }
+
+    /// The active profile, if any (and if it still exists).
+    pub fn active_profile(&self) -> Result<Option<Profile>> {
+        match self.active_profile_id()? {
+            Some(id) => self.profile(id),
+            None => Ok(None),
+        }
+    }
+
+    /// `None` goes back to git's own configuration.
+    pub fn set_active_profile(&self, id: Option<u32>) -> Result<()> {
+        match id {
+            Some(id) => {
+                if self.profile(id)?.is_none() {
+                    return Err(Error::InvalidInput(format!("no profile {id}")));
+                }
+                self.set_setting(ACTIVE_PROFILE, &id.to_string())
+            }
+            None => {
+                self.conn.execute(
+                    "DELETE FROM settings WHERE key = ?1",
+                    params![ACTIVE_PROFILE],
+                )?;
+                Ok(())
+            }
+        }
     }
 
     /// Inserts or refreshes a recent repository entry.

@@ -22,6 +22,7 @@ use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
 use arbor_core::signing::{self, ConfigScope, Signature, SigningConfig, SigningKey};
 use arbor_core::status::{self, CommitRequest, WorkingStatus};
+use arbor_core::store::Profile;
 use arbor_core::worktree::{self, AddWorktree, Submodule, Worktree};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -624,6 +625,79 @@ pub async fn generate_ssh_key(
         Ok(GeneratedKey { path, public_key })
     })
     .await
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Profiles {
+    pub profiles: Vec<Profile>,
+    /// `None`: git's own configuration decides the identity.
+    pub active: Option<u32>,
+}
+
+fn profiles_of(state: &AppState) -> IpcResult<Profiles> {
+    let store = state.store.lock().expect("store poisoned");
+    Ok(Profiles {
+        profiles: store.list_profiles()?,
+        active: store.active_profile()?.map(|p| p.id),
+    })
+}
+
+/// Re-reads the active profile and applies its identity to every git command.
+fn apply_active_profile(state: &AppState) -> IpcResult<()> {
+    let active = state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .active_profile()?;
+    state
+        .git
+        .set_config_overrides(active.map(|p| p.config_overrides()).unwrap_or_default());
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn list_profiles(state: State<'_, AppState>) -> IpcResult<Profiles> {
+    profiles_of(&state)
+}
+
+/// Creates (`id` 0) or updates a profile.
+#[tauri::command]
+#[specta::specta]
+pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> IpcResult<Profiles> {
+    state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .save_profile(&profile)?;
+    apply_active_profile(&state)?;
+    profiles_of(&state)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn delete_profile(state: State<'_, AppState>, id: u32) -> IpcResult<Profiles> {
+    state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .delete_profile(id)?;
+    apply_active_profile(&state)?;
+    profiles_of(&state)
+}
+
+/// Switches profile; `None` goes back to git's own configuration.
+#[tauri::command]
+#[specta::specta]
+pub fn set_active_profile(state: State<'_, AppState>, id: Option<u32>) -> IpcResult<Profiles> {
+    state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .set_active_profile(id)?;
+    apply_active_profile(&state)?;
+    profiles_of(&state)
 }
 
 fn tokio_oneshot<T>() -> (

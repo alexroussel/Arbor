@@ -213,3 +213,27 @@ Short ADRs. Format: context → decision → consequences.
 - **Consequences**: same results as the command line, rename following included. Blame of
   a very large file takes as long as `git blame` does; it can move to `gix` once its blame
   is stable.
+
+## ADR-021 — Profiles override the identity with `-c`, for Arbor only
+
+**Context.** Phase 2.6 asks for profiles. Users with a work and a personal identity want to
+switch between them without editing their `.gitconfig`.
+
+**Decision.** A profile stores a label, an author name, an author e-mail and an optional
+signing key, in SQLite. The active profile is applied as `-c user.name=… -c user.email=…
+[-c user.signingkey=…]` to every git command Arbor runs. These flags sit above every
+configuration file, so the profile also wins over a repository's own `user.*` settings.
+With no active profile ("Git configuration"), git's own configuration decides. Arbor never
+writes the profile into a config file, so git in a terminal is not affected.
+
+**Consequences.** Switching is instant and reversible. Commits keep the author they were made
+with. Signing format (`gpg.format`) is still taken from git's configuration.
+
+## ADR-022 — SSH keys are generated in-process; hook output is shown as text
+
+- SSH keys are generated with the `ssh-key` crate rather than `ssh-keygen`, so a passphrase
+  never appears in a process's arguments and no extra binary is needed on Windows.
+- Signing is set up through git's own configuration (`gpg.format`, `user.signingkey`,
+  `commit.gpgsign`). The verified badge reads `git show --format=%G?`.
+- Hooks are never run by Arbor itself: git runs them. Arbor shows what they printed (stdout
+  and stderr of the commit) in a panel. A failing commit hook replaces the error toast.

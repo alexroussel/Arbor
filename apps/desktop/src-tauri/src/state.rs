@@ -31,8 +31,13 @@ pub struct AppState {
 impl AppState {
     pub fn new(config_dir: &Path) -> Result<Self, Box<dyn std::error::Error>> {
         let store = Store::open(&config_dir.join("arbor.db"))?;
+        let git = Git::default();
+        // A profile chosen in an earlier session keeps its identity.
+        if let Ok(Some(profile)) = store.active_profile() {
+            git.set_config_overrides(profile.config_overrides());
+        }
         Ok(Self {
-            git: Git::default(),
+            git,
             store: Mutex::new(store),
             ops: Mutex::new(HashMap::new()),
             graphs: Mutex::new(HashMap::new()),
