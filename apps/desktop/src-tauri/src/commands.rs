@@ -10,6 +10,7 @@ use arbor_core::conflict::{self, ConflictFile, Side};
 use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
+use arbor_core::history::{self, Blame, HistoryEntry};
 use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
 use arbor_core::merge::{
     self, MergeMode, MergePreview, OpOutcome, OpStatus, PausedAction, PausedState, RebasePlan,
@@ -1978,4 +1979,33 @@ pub async fn open_conflict_in_tool(
         arbor_core::tools::launch_merge(&found, &repo, &base, &ours, &theirs, &merged)
     })
     .await
+}
+
+/// Commits from HEAD that changed a file (following renames) or anything under a folder,
+/// newest first, one page at a time.
+#[tauri::command]
+#[specta::specta]
+pub async fn file_history(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    folder: bool,
+    skip: u32,
+    limit: u32,
+) -> IpcResult<Vec<HistoryEntry>> {
+    let git = state.git.clone();
+    blocking(move || history::history(&git, &PathBuf::from(path), &file, folder, skip, limit)).await
+}
+
+/// Who last changed each line of a file, in the working tree or in commit `rev`.
+#[tauri::command]
+#[specta::specta]
+pub async fn blame_file(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    rev: Option<String>,
+) -> IpcResult<Blame> {
+    let git = state.git.clone();
+    blocking(move || history::blame(&git, &PathBuf::from(path), &file, rev.as_deref())).await
 }

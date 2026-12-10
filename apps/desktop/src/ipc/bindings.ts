@@ -763,6 +763,29 @@ async interactiveRebase(path: string, onto: string, steps: RebaseStep[]) : Promi
 }
 },
 /**
+ * Commits from HEAD that changed a file (following renames) or anything under a folder,
+ * newest first, one page at a time.
+ */
+async fileHistory(path: string, file: string, folder: boolean, skip: number, limit: number) : Promise<Result<HistoryEntry[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("file_history", { path, file, folder, skip, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Who last changed each line of a file, in the working tree or in commit `rev`.
+ */
+async blameFile(path: string, file: string, rev: string | null) : Promise<Result<Blame, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("blame_file", { path, file, rev }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The versions of a conflicted file and git's merge of them, for the merge tool.
  */
 async conflictFile(path: string, file: string) : Promise<Result<ConflictFile, IpcError>> {
@@ -900,6 +923,34 @@ create: boolean; start: string | null }
  * Someone who authored commits in the repository (co-author suggestions).
  */
 export type Author = { name: string; email: string; commits: number }
+/**
+ * Who last changed each line of a file.
+ */
+export type Blame = { commits: BlameCommit[]; 
+/**
+ * For each line of the file, the index of its commit in `commits`.
+ */
+lines: number[]; 
+/**
+ * The file's content, lines joined with `\n`.
+ */
+text: string; 
+/**
+ * Binary files are not blamed: `commits`, `lines` and `text` are empty.
+ */
+binary: boolean }
+/**
+ * A commit that last changed some lines of a blamed file.
+ */
+export type BlameCommit = { sha: string; authorName: string; authorEmail: string; authorTime: number; summary: string; 
+/**
+ * The file's name in that commit (it may have been renamed since).
+ */
+path: string; 
+/**
+ * Lines changed in the working tree and not committed yet.
+ */
+uncommitted: boolean }
 /**
  * How a local branch compares with its upstream.
  */
@@ -1093,6 +1144,18 @@ edges: Edge[]; summary: string; authorName: string; authorEmail: string;
  * Author time, seconds since the Unix epoch.
  */
 authorTime: number }
+/**
+ * One commit of a file's or folder's history.
+ */
+export type HistoryEntry = { sha: string; parents: string[]; authorName: string; authorEmail: string; authorTime: number; summary: string; 
+/**
+ * The files under the path this commit changed (one for a file's history).
+ */
+files: HistoryFile[] }
+/**
+ * A file a history entry touched: its name in that commit, and the name before for a rename.
+ */
+export type HistoryFile = { path: string; oldPath: string | null; status: FileStatus }
 export type Hunk = { oldStart: number; oldLines: number; newStart: number; newLines: number; 
 /**
  * Text after the `@@ … @@` marker (usually the enclosing function).

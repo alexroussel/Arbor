@@ -94,6 +94,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::rebase_onto,
             commands::rebase_plan,
             commands::interactive_rebase,
+            commands::file_history,
+            commands::blame_file,
             commands::conflict_file,
             commands::resolve_conflict,
             commands::mark_conflict_resolved,

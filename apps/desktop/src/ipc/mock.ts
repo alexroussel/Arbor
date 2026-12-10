@@ -8,6 +8,8 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
+  BlameCommit,
+  HistoryFile,
   CommitFile,
   RemoteInfo,
   EntrySummary,
@@ -826,6 +828,103 @@ This change keeps the **task list** responsive and adds tests.
         `rebase {branch} onto ${onto}`,
         onto,
       );
+    },
+    async fileHistory(_path, file, folder, skip, limit) {
+      await delay(latency / 2);
+      const shift = Math.floor(now / 1000) - 7 * 60 - (demoRows[0]?.authorTime ?? 0);
+      const step = folder ? 2 : 3;
+      const all = demoRows.filter((r) => r.kind !== "merge").filter((_, i) => i % step === 0);
+      const dir = file.replace(/\/$/, "");
+      // A file's oldest commits use its previous name, to show renames being followed.
+      const renameAt = Math.floor(all.length * 0.6);
+      const oldName = dir.replace(/([^/]+)$/, "old-$1");
+      return ok(
+        all.slice(skip, skip + limit).map((row, k) => {
+          const i = k + skip;
+          const files: HistoryFile[] = folder
+            ? [
+                { path: `${dir}/index.ts`, oldPath: null, status: "modified" },
+                ...(i % 3 === 0
+                  ? [{ path: `${dir}/helpers.ts`, oldPath: null, status: "modified" as const }]
+                  : []),
+              ]
+            : i === renameAt
+              ? [{ path: dir, oldPath: oldName, status: "renamed" }]
+              : [
+                  {
+                    path: i > renameAt ? oldName : dir,
+                    oldPath: null,
+                    status: i === all.length - 1 ? "added" : "modified",
+                  },
+                ];
+          return {
+            sha: row.sha,
+            parents: row.parents.map((p) => demoRows[p]?.sha ?? ""),
+            authorName: row.authorName,
+            authorEmail: row.authorEmail,
+            authorTime: row.authorTime + shift,
+            summary: row.summary,
+            files,
+          };
+        }),
+      );
+    },
+    async blameFile(_path, file) {
+      await delay(latency / 2);
+      const shift = Math.floor(now / 1000) - 7 * 60 - (demoRows[0]?.authorTime ?? 0);
+      const rows = demoRows.filter((r) => r.kind !== "merge").filter((_, i) => i % 3 === 0);
+      const commits: BlameCommit[] = rows.slice(0, 6).map((row) => ({
+        sha: row.sha,
+        authorName: row.authorName,
+        authorEmail: row.authorEmail,
+        authorTime: row.authorTime + shift,
+        summary: row.summary,
+        path: file,
+        uncommitted: false,
+      }));
+      commits.push({
+        sha: "0".repeat(40),
+        authorName: "Not Committed Yet",
+        authorEmail: "not.committed.yet",
+        authorTime: Math.floor(now / 1000),
+        summary: "",
+        path: file,
+        uncommitted: true,
+      });
+      const text = [
+        `// ${file}`,
+        'import { loadTasks, saveTasks } from "./storage";',
+        "",
+        "export interface Task {",
+        "  id: string;",
+        "  title: string;",
+        "  done: boolean;",
+        "  due?: Date;",
+        "}",
+        "",
+        "export function addTask(tasks: Task[], title: string): Task[] {",
+        '  if (!title.trim()) throw new Error("empty title");',
+        "  const task = { id: crypto.randomUUID(), title: title.trim(), done: false };",
+        "  return [...tasks, task];",
+        "}",
+        "",
+        "export function toggle(tasks: Task[], id: string): Task[] {",
+        "  return tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t));",
+        "}",
+        "",
+        "export function remove(tasks: Task[], id: string): Task[] {",
+        "  saveTasks(tasks);",
+        "  return tasks.filter((t) => t.id !== id);",
+        "}",
+      ];
+      // Blocks of lines from the oldest commit to the newest, the last lines uncommitted.
+      const owner = [5, 5, 5, 4, 4, 4, 5, 1, 5, 5, 3, 0, 0, 3, 3, 5, 2, 2, 2, 5, 4, 6, 4, 4];
+      return ok({
+        commits,
+        lines: owner.slice(0, text.length),
+        text: text.join("\n"),
+        binary: false,
+      });
     },
     async conflictFile(_path, file) {
       await delay(latency / 2);
