@@ -979,5 +979,31 @@
     },
     "copy": "Copier la sortie",
     "dismiss": "Fermer"
+  },
+  "profiles": {
+    "title": "Profils",
+    "default": "Configuration Git",
+    "defaultHint": "L'identité de vos réglages Git",
+    "current": "{{name}} · {{email}}",
+    "manage": "Gérer les profils…",
+    "switched": "Vous commitez désormais en tant que {{name}}",
+    "switchedDefault": "Vous commitez désormais avec votre configuration Git",
+    "saved": "Profil enregistré",
+    "deleted": "Profil supprimé",
+    "active": "Actif",
+    "add": "Nouveau profil",
+    "empty": "Aucun profil pour l'instant. Un profil est une identité (nom, e-mail, clé de signature) que vous activez depuis l'avatar de la barre d'onglets.",
+    "name": "Nom du profil",
+    "namePlaceholder": "Travail, Perso…",
+    "gitName": "Nom d'auteur",
+    "gitEmail": "E-mail d'auteur",
+    "signingKey": "Clé de signature",
+    "signingKeyHint": "Utilisée quand les commits sont signés.",
+    "explain": "Tant que ce profil est actif, Arbor commite avec cette identité dans tous les dépôts, par-dessus leurs propres réglages. Git dans un terminal n'est pas concerné.",
+    "create": "Créer le profil",
+    "save": "Enregistrer",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer le profil {{name}} ?",
+    "deleteBody": "Les commits déjà faits gardent leur auteur. S'il est actif, Arbor revient à votre configuration Git."
   }
 }

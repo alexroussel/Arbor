@@ -9,6 +9,7 @@ import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
   BlameCommit,
+  Profile,
   SigningConfig,
   HistoryFile,
   CommitFile,
@@ -193,6 +194,27 @@ export function createMockBackend(
   });
 
   // Working tree of the demo repository.
+  let profiles: Profile[] = [
+    {
+      id: 1,
+      name: "Work",
+      gitName: "Ada Lovegood",
+      gitEmail: "ada@orchard.example",
+      signingKey: null,
+    },
+    {
+      id: 2,
+      name: "Personal",
+      gitName: "Ada L.",
+      gitEmail: "ada@home.example",
+      signingKey: "~/.ssh/id_ed25519.pub",
+    },
+  ];
+  let activeProfile: number | null = null;
+  const profilesState = () => ({
+    profiles: [...profiles].sort((a, b) => a.name.localeCompare(b.name)),
+    active: activeProfile,
+  });
   let signing: SigningConfig = { format: "ssh", key: null, signCommits: false };
   const wt: { staged: FileChange[]; unstaged: FileChange[] } = {
     staged: [{ path: "src/theme.ts", oldPath: null, status: "added" }],
@@ -473,6 +495,30 @@ export function createMockBackend(
     async discardPaths(_path, paths) {
       wt.unstaged = wt.unstaged.filter((f) => !paths.includes(f.path));
       return ok([`refs/arbor/backup/discard-${Math.floor(Date.now() / 1000)}`]);
+    },
+    async listProfiles() {
+      await delay(latency / 3);
+      return ok(profilesState());
+    },
+    async saveProfile(profile) {
+      await delay(latency / 3);
+      if (!profile.name.trim() || !profile.gitName.trim() || !profile.gitEmail.includes("@"))
+        return err("invalid_input", "a profile needs a name and an identity");
+      if (profile.id === 0)
+        profiles.push({ ...profile, id: Math.max(0, ...profiles.map((p) => p.id)) + 1 });
+      else profiles = profiles.map((p) => (p.id === profile.id ? profile : p));
+      return ok(profilesState());
+    },
+    async deleteProfile(id) {
+      await delay(latency / 3);
+      profiles = profiles.filter((p) => p.id !== id);
+      if (activeProfile === id) activeProfile = null;
+      return ok(profilesState());
+    },
+    async setActiveProfile(id) {
+      await delay(latency / 3);
+      activeProfile = id;
+      return ok(profilesState());
     },
     async listHooks() {
       await delay(latency / 3);

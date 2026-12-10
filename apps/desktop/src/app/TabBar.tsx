@@ -11,7 +11,6 @@ import {
   Plus,
   Settings,
   SquareTerminal,
-  UserRound,
   X,
 } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -23,6 +22,7 @@ import { promptDialog } from "../components/Prompt";
 import { toast } from "../components/Toaster";
 import { revealInFileManager } from "../lib/openUrl";
 import { useShortcut } from "./useShortcut";
+import { ProfileMenu } from "../features/profiles/ProfileMenu";
 import { openInTool, useDefaultTool } from "../features/tools/useExternalTools";
 
 function tabLabel(tab: Tab, t: (k: string) => string) {
@@ -288,14 +288,7 @@ export function TabBar() {
       </div>
 
       <div className="ml-auto flex items-center gap-1">
-        <Tip label={`${t("tabs.profile")} · ${t("tabs.comingSoon")}`}>
-          <button
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-bg-3 text-fg-1 hover:bg-bg-4"
-            aria-label={t("tabs.profile")}
-          >
-            <UserRound size={14} />
-          </button>
-        </Tip>
+        <ProfileMenu />
         <Tip label={`${t("tabs.preferences")}  ${keysPrefs}`}>
           <button
             onClick={() => useUi.getState().openPrefs()}

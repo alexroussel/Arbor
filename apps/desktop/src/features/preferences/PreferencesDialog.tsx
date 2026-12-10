@@ -34,6 +34,7 @@ import type { PullMode } from "../../ipc";
 import { LANGUAGE_NAMES } from "../../i18n";
 import { pickTool, useExternalTools } from "../tools/useExternalTools";
 import { useSigning } from "../signing/useSigning";
+import { ProfilesEditor } from "../profiles/ProfilesEditor";
 import { useSshKeyDialog } from "../signing/SshKeyDialog";
 import { Button } from "@arbor/ui";
 import type { SignatureFormat } from "../../ipc";
@@ -46,7 +47,7 @@ const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "language", icon: Languages },
   { id: "shortcuts", icon: Keyboard },
   { id: "advanced", icon: Wrench },
-  { id: "profiles", icon: UserRound, later: true },
+  { id: "profiles", icon: UserRound },
   { id: "terminal", icon: SquareTerminal, later: true },
   { id: "externalTools", icon: Wrench },
   { id: "integrations", icon: Plug, later: true },
@@ -517,6 +518,8 @@ export function PreferencesDialog() {
                 </>
               ) : current?.id === "shortcuts" ? (
                 <ShortcutEditor query="" />
+              ) : current?.id === "profiles" ? (
+                <ProfilesEditor />
               ) : current?.later ? (
                 <p className="pt-2 text-fg-2">{t("prefs.later")}</p>
               ) : (

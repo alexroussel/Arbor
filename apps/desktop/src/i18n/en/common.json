@@ -979,5 +979,31 @@
     },
     "copy": "Copy the output",
     "dismiss": "Dismiss"
+  },
+  "profiles": {
+    "title": "Profiles",
+    "default": "Git configuration",
+    "defaultHint": "The identity from your Git settings",
+    "current": "{{name}} · {{email}}",
+    "manage": "Manage profiles…",
+    "switched": "Now committing as {{name}}",
+    "switchedDefault": "Now committing with your Git configuration",
+    "saved": "Profile saved",
+    "deleted": "Profile deleted",
+    "active": "Active",
+    "add": "New profile",
+    "empty": "No profile yet. A profile is an identity (name, e-mail, signing key) you can switch to from the avatar in the tab bar.",
+    "name": "Profile name",
+    "namePlaceholder": "Work, Personal…",
+    "gitName": "Author name",
+    "gitEmail": "Author e-mail",
+    "signingKey": "Signing key",
+    "signingKeyHint": "Used when commits are signed.",
+    "explain": "While this profile is active, Arbor commits with this identity in every repository, over the repository's own settings. Git in a terminal is not affected.",
+    "create": "Create profile",
+    "save": "Save",
+    "delete": "Delete",
+    "deleteTitle": "Delete the profile {{name}}?",
+    "deleteBody": "Commits already made keep their author. If it is active, Arbor goes back to your Git configuration."
   }
 }
