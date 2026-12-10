@@ -825,6 +825,19 @@ export function useRepoOps(path: string) {
       );
     },
 
+    /** Picks a patch file and applies it to the working tree, without committing. */
+    async applyPatch() {
+      await act(
+        async () => unwrap(await (await commands()).applyPatchFile(path, t("patch.pickTitle"))),
+        (o) =>
+          !o
+            ? ""
+            : o.conflicts.length
+              ? t("patch.conflicts", { count: o.conflicts.length })
+              : t("patch.applied", { count: o.files.length }),
+      );
+    },
+
     copy(text: string) {
       void navigator.clipboard?.writeText(text).then(() => toast.success(t("commit.copied")));
     },

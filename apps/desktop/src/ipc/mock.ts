@@ -34,6 +34,28 @@ const deletedBranches = new Set<string>();
 /** Local branches created during the session. */
 const createdBranches: GraphRef[] = [];
 
+/** A rough `.gitignore` matcher for the mock: `*`, `?`, leading and trailing `/`. */
+function ignoredBy(pattern: string): (path: string) => boolean {
+  const p = pattern.trim();
+  const anchored = p.startsWith("/");
+  const dir = p.endsWith("/");
+  const body = p.replace(/^\//, "").replace(/\/$/, "");
+  let re = "";
+  const chars = [...body];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i] ?? "";
+    if (c === "\\" && i + 1 < chars.length)
+      re += (chars[++i] ?? "").replace(/[.*+?^${}()|[\]\\]/, "\\$&");
+    else if (c === "*") re += "[^/]*";
+    else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/, "\\$&");
+  }
+  const rx = new RegExp(
+    `${anchored || body.includes("/") ? "^" : "(^|/)"}${re}${dir ? "/" : "($|/)"}`,
+  );
+  return (path) => rx.test(path);
+}
+
 const ok = <T>(data: T): Result<T, never> => ({ status: "ok", data });
 const err = (code: string, message: string) =>
   ({ status: "error", error: { code, message } }) as const;
@@ -800,6 +822,26 @@ This change keeps the **task list** responsive and adds tests.
         files: Math.max(1, Math.abs(row - head) * 2),
         dirty: wt.staged.length + wt.unstaged.length,
       });
+    },
+    async addIgnore(_path, pattern) {
+      await delay(latency / 2);
+      const hit = ignoredBy(pattern);
+      const before = wt.unstaged.length;
+      wt.unstaged = wt.unstaged.filter((f) => f.status !== "untracked" || !hit(f.path));
+      return ok(wt.unstaged.length !== before);
+    },
+    async ignorePreview(_path, pattern) {
+      await delay(latency / 3);
+      const hit = ignoredBy(pattern);
+      return ok(
+        wt.unstaged.filter((f) => f.status === "untracked" && hit(f.path)).map((f) => f.path),
+      );
+    },
+    async applyPatchFile() {
+      await delay(latency);
+      if (!wt.unstaged.some((f) => f.path === "src/app.ts"))
+        wt.unstaged.push({ path: "src/app.ts", oldPath: null, status: "modified" });
+      return ok({ files: ["src/app.ts"], conflicts: [] });
     },
     async savePatch(path, sha, _title, fileName) {
       await delay(latency / 2);

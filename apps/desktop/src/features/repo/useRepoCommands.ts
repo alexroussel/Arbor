@@ -77,6 +77,12 @@ export function useRepoCommands(inputs: Inputs) {
         run: () => void cur().ops.createBranch(null),
       }),
       registerCommand({
+        id: "repo.applyPatch",
+        titleKey: "patch.apply",
+        enabled: () => Boolean(st()),
+        run: () => void cur().ops.applyPatch(),
+      }),
+      registerCommand({
         id: "repo.stash",
         titleKey: "stash.title",
         enabled: () => Boolean(st() && (st()?.staged.length || st()?.unstaged.length)),

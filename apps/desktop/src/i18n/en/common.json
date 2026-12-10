@@ -890,5 +890,37 @@
     "open": "File history",
     "openBlame": "Blame",
     "openFolder": "Folder history"
+  },
+  "ignore": {
+    "menu": "Ignore",
+    "kinds": {
+      "file": "This file",
+      "extension": "All files with this extension",
+      "folder": "This folder"
+    },
+    "custom": "Ignore with a pattern…",
+    "title": "Ignore files",
+    "pattern": "Pattern",
+    "patternHint": "Same syntax as .gitignore: * matches any name, a leading / anchors at the root, a trailing / matches folders.",
+    "scope": "Where to save it",
+    "scopes": {
+      "shared": "For everyone, committed with the repository",
+      "local": "Only in this clone, never committed"
+    },
+    "matches_one": "{{count}} untracked file will be hidden",
+    "matches_other": "{{count}} untracked files will be hidden",
+    "more": "and {{count}} more",
+    "confirm": "Ignore",
+    "added": "Added {{pattern}} to .gitignore",
+    "addedLocal": "Added {{pattern}} to this clone's exclude file",
+    "already": "{{pattern}} is already ignored"
+  },
+  "patch": {
+    "apply": "Apply a patch…",
+    "pickTitle": "Apply a patch",
+    "applied_one": "Patch applied to {{count}} file; review and commit it",
+    "applied_other": "Patch applied to {{count}} files; review and commit them",
+    "conflicts_one": "Patch applied with a conflict in {{count}} file to resolve",
+    "conflicts_other": "Patch applied with conflicts in {{count}} files to resolve"
   }
 }

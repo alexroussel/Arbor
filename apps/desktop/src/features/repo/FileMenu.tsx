@@ -5,6 +5,7 @@ import {
   Code,
   Copy,
   CopyPlus,
+  EyeOff,
   FileClock,
   FolderClock,
   FolderOpen,
@@ -16,6 +17,8 @@ import { openDiffInTool, openInTool, useDefaultTool } from "../tools/useExternal
 import { revealInFileManager } from "../../lib/openUrl";
 import { toast } from "../../components/Toaster";
 import { openBlame, openHistory } from "../history/store";
+import { useAddIgnore, useIgnoreDialog } from "../ignore/IgnoreDialog";
+import { ignoreSuggestions } from "../ignore/suggest";
 
 const itemClass =
   "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 text-fg-0 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
@@ -30,6 +33,7 @@ export function FileMenu({
   exists = true,
   diff,
   cherryPick,
+  untracked = false,
   children,
 }: {
   repo: string;
@@ -40,9 +44,13 @@ export function FileMenu({
   diff?: { oldPath: string | null; target: DiffTarget };
   /** Applies this file's change from a commit to the working tree. */
   cherryPick?: () => void;
+  /** An untracked file: offers to ignore it. */
+  untracked?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const addIgnore = useAddIgnore();
+  const openIgnore = useIgnoreDialog((s) => s.open);
   const editor = useDefaultTool("editor");
   const diffTool = useDefaultTool("diff");
   const sep = repo.includes("\\") ? "\\" : "/";
@@ -76,12 +84,16 @@ export function FileMenu({
             </Menu.Item>
           )}
           <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
-          <Menu.Item className={itemClass} onSelect={() => openHistory(repo, path)}>
+          <Menu.Item
+            className={itemClass}
+            disabled={untracked}
+            onSelect={() => openHistory(repo, path)}
+          >
             <FileClock size={13} /> {t("history.open")}
           </Menu.Item>
           <Menu.Item
             className={itemClass}
-            disabled={!exists}
+            disabled={!exists || untracked}
             onSelect={() => openBlame(repo, path)}
           >
             <ScanText size={13} /> {t("history.openBlame")}
@@ -98,6 +110,36 @@ export function FileMenu({
             <Menu.Item className={itemClass} onSelect={cherryPick}>
               <CopyPlus size={13} /> {t("cherryPick.file")}
             </Menu.Item>
+          )}
+          {untracked && (
+            <Menu.Sub>
+              <Menu.SubTrigger className={itemClass}>
+                <EyeOff size={13} /> {t("ignore.menu")}
+              </Menu.SubTrigger>
+              <Menu.Portal>
+                <Menu.SubContent className="z-50 min-w-56 rounded-ui bg-bg-2 p-1 text-[0.923rem] shadow-ui ring-1 ring-[var(--border-strong)]">
+                  {ignoreSuggestions(path).map((s) => (
+                    <Menu.Item
+                      key={s.kind}
+                      className={itemClass}
+                      onSelect={() => void addIgnore(repo, s.pattern)}
+                    >
+                      <span className="flex-1">{t(`ignore.kinds.${s.kind}`)}</span>
+                      <span className="max-w-48 truncate font-mono text-[0.846rem] opacity-70">
+                        {s.pattern}
+                      </span>
+                    </Menu.Item>
+                  ))}
+                  <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
+                  <Menu.Item
+                    className={itemClass}
+                    onSelect={() => openIgnore(repo, ignoreSuggestions(path)[0]?.pattern ?? path)}
+                  >
+                    {t("ignore.custom")}
+                  </Menu.Item>
+                </Menu.SubContent>
+              </Menu.Portal>
+            </Menu.Sub>
           )}
           <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
           <Menu.Item className={itemClass} onSelect={() => copy(path)}>

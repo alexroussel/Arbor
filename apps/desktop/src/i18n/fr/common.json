@@ -890,5 +890,37 @@
     "open": "Historique du fichier",
     "openBlame": "Blame",
     "openFolder": "Historique du dossier"
+  },
+  "ignore": {
+    "menu": "Ignorer",
+    "kinds": {
+      "file": "Ce fichier",
+      "extension": "Tous les fichiers de cette extension",
+      "folder": "Ce dossier"
+    },
+    "custom": "Ignorer avec un motif…",
+    "title": "Ignorer des fichiers",
+    "pattern": "Motif",
+    "patternHint": "Même syntaxe que .gitignore : * remplace n'importe quel nom, un / initial ancre à la racine, un / final vise les dossiers.",
+    "scope": "Où l'enregistrer",
+    "scopes": {
+      "shared": "Pour tout le monde, commité avec le dépôt",
+      "local": "Seulement dans ce clone, jamais commité"
+    },
+    "matches_one": "{{count}} fichier non suivi sera masqué",
+    "matches_other": "{{count}} fichiers non suivis seront masqués",
+    "more": "et {{count}} de plus",
+    "confirm": "Ignorer",
+    "added": "{{pattern}} ajouté au .gitignore",
+    "addedLocal": "{{pattern}} ajouté au fichier d'exclusion de ce clone",
+    "already": "{{pattern}} est déjà ignoré"
+  },
+  "patch": {
+    "apply": "Appliquer un patch…",
+    "pickTitle": "Appliquer un patch",
+    "applied_one": "Patch appliqué à {{count}} fichier ; vérifiez-le puis commitez",
+    "applied_other": "Patch appliqué à {{count}} fichiers ; vérifiez-les puis commitez",
+    "conflicts_one": "Patch appliqué avec un conflit dans {{count}} fichier à résoudre",
+    "conflicts_other": "Patch appliqué avec des conflits dans {{count}} fichiers à résoudre"
   }
 }

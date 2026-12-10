@@ -208,6 +208,7 @@ export function WipPanel({
       path={f.path}
       exists={f.status !== "deleted"}
       diff={{ oldPath: f.oldPath, target: { kind: list } }}
+      untracked={f.status === "untracked"}
     >
       <FileRow
         path={f.path}

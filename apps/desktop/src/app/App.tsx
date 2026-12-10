@@ -14,6 +14,7 @@ import { DialogHost } from "../components/Prompt";
 import { CommandPalette } from "../components/CommandPalette";
 import { usePaletteSources } from "./usePaletteSources";
 import { useTabSession } from "./useTabSession";
+import { IgnoreDialog } from "../features/ignore/IgnoreDialog";
 import { AuthHelpDialog } from "../features/repo/AuthHelp";
 import { PreferencesDialog } from "../features/preferences/PreferencesDialog";
 import { FolderDrop } from "./FolderDrop";
@@ -121,6 +122,7 @@ export function App() {
         <DialogHost />
         <CommandPalette />
         <AuthHelpDialog />
+        <IgnoreDialog />
         <PreferencesDialog />
         <FolderDrop />
         <RepoManager />
