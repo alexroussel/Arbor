@@ -267,6 +267,110 @@ async updateSubmodule(path: string, submodule: string) : Promise<Result<null, Ip
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Clones `url` into `submodule` (a path in the repository) and stages it. Network.
+ */
+async addSubmodule(opId: string, path: string, url: string, submodule: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_submodule", { opId, path, url, submodule }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Removes a submodule and stages the removal; its repository stays in `.git/modules`.
+ */
+async removeSubmodule(path: string, submodule: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_submodule", { path, submodule }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async lfsStatus(path: string) : Promise<Result<LfsStatus, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("lfs_status", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Sets up LFS for the repository (`git lfs install --local`).
+ */
+async lfsInstall(path: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("lfs_install", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Starts (`track` true) or stops storing files matching `pattern` in LFS.
+ */
+async lfsTrack(path: string, pattern: string, track: boolean) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("lfs_track", { path, pattern, track }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Downloads the LFS content of the checkout. Network.
+ */
+async lfsPull(opId: string, path: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("lfs_pull", { opId, path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Git Flow settings, `None` when the repository does not use Git Flow.
+ */
+async flowConfig(path: string) : Promise<Result<FlowConfig | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("flow_config", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async flowInit(path: string, config: FlowConfig) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("flow_init", { path, config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Creates and checks out a feature, release or hotfix branch; returns its name.
+ */
+async flowStart(path: string, kind: FlowKind, name: string) : Promise<Result<string, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("flow_start", { path, kind, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Merges a feature, release or hotfix branch back, tags releases, deletes the branch.
+ */
+async flowFinish(path: string, kind: FlowKind, name: string, tagMessage: string | null) : Promise<Result<FlowFinish, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("flow_finish", { path, kind, name, tagMessage }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async compareFiles(path: string, from: string, to: string) : Promise<Result<CommitFile[], IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("compare_files", { path, from, to }) };
@@ -1266,6 +1370,24 @@ export type FileDiff = { path: string; oldPath: string | null;
  */
 oldText: string; newText: string; binary: boolean; oldSize: number; newSize: number; hunks: Hunk[] }
 export type FileStatus = "added" | "modified" | "deleted" | "renamed" | "copied" | "typeChanged" | "untracked" | "conflicted"
+export type FlowConfig = { 
+/**
+ * Production branch ("main" or "master").
+ */
+main: string; develop: string; feature: string; release: string; hotfix: string; 
+/**
+ * Prefix of release and hotfix tags (often empty or "v").
+ */
+versionTag: string }
+/**
+ * Result of [`finish`]: `stopped` is set when a merge stopped on conflicts.
+ */
+export type FlowFinish = { merges: OpOutcome[]; stopped: OpOutcome | null; 
+/**
+ * Restore point of the deleted branch.
+ */
+backup: string | null; tag: string | null }
+export type FlowKind = "feature" | "release" | "hotfix"
 export type GeneratedKey = { 
 /**
  * The public key file.
@@ -1362,6 +1484,28 @@ export type JournalState = { undo: EntrySummary | null; redo: EntrySummary | nul
  * Remote branch that already has the commit the next undo would remove, if any.
  */
 undoPublished: string | null }
+export type LfsPattern = { pattern: string; 
+/**
+ * Attributes file declaring it, relative to the repository root.
+ */
+source: string }
+export type LfsStatus = { 
+/**
+ * `git lfs` version, `None` when the extension is not installed.
+ */
+version: string | null; 
+/**
+ * The LFS filters and hooks are set up for this repository.
+ */
+ready: boolean; patterns: LfsPattern[]; 
+/**
+ * Files stored in LFS at HEAD.
+ */
+files: number; 
+/**
+ * Of those, files whose content is not downloaded (pointer files in the working tree).
+ */
+missing: number }
 /**
  * A line picked for a partial operation, by its number on one side of the diff.
  */
@@ -1559,7 +1703,11 @@ refs: boolean }
  * Emitted as `repo-changed` when files of a watched repository change on disk.
  */
 export type RepoChanged = { path: string; change: RepoChange }
-export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean }
+export type RepoInfo = { path: string; name: string; headBranch: string | null; isBare: boolean; 
+/**
+ * For a linked worktree: the repository it belongs to (tabs are grouped by it).
+ */
+worktreeOf: string | null }
 /**
  * What a reset keeps of the work between the old and the new commit.
  */

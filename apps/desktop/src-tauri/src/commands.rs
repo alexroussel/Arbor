@@ -8,11 +8,13 @@ use arbor_core::branch::{self, CheckoutKind, CheckoutResult, ResetMode, ResetPre
 use arbor_core::commit::{self as commit_info, CommitDetails};
 use arbor_core::conflict::{self, ConflictFile, Side};
 use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
+use arbor_core::flow;
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
 use arbor_core::history::{self, Blame, HistoryEntry};
 use arbor_core::ignore::{self, IgnoreScope};
 use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
+use arbor_core::lfs;
 use arbor_core::merge::{
     self, MergeMode, MergePreview, OpOutcome, OpStatus, PausedAction, PausedState, RebasePlan,
     RebaseStep,
@@ -67,6 +69,8 @@ pub struct RepoInfo {
     pub name: String,
     pub head_branch: Option<String>,
     pub is_bare: bool,
+    /// For a linked worktree: the repository it belongs to (tabs are grouped by it).
+    pub worktree_of: Option<String>,
 }
 
 impl From<repo::RepoInfo> for RepoInfo {
@@ -76,6 +80,7 @@ impl From<repo::RepoInfo> for RepoInfo {
             name: r.name,
             head_branch: r.head_branch,
             is_bare: r.is_bare,
+            worktree_of: r.worktree_of.map(|p| p.to_string_lossy().into_owned()),
         }
     }
 }
@@ -943,6 +948,156 @@ pub async fn update_submodule(
 ) -> IpcResult<()> {
     write(&state, &path, move |git, repo| {
         worktree::update_submodule(git, repo, &submodule)
+    })
+    .await
+}
+
+/// Clones `url` into `submodule` (a path in the repository) and stages it. Network.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_submodule(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    url: String,
+    submodule: String,
+) -> IpcResult<()> {
+    let label = format!("submodule add {submodule}");
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, p| worktree::add_submodule(git, repo, &url, &submodule, cancel, p),
+    )
+    .await
+}
+
+/// Removes a submodule and stages the removal; its repository stays in `.git/modules`.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_submodule(
+    state: State<'_, AppState>,
+    path: String,
+    submodule: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        worktree::remove_submodule(git, repo, &submodule)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn lfs_status(state: State<'_, AppState>, path: String) -> IpcResult<lfs::LfsStatus> {
+    let git = state.git.clone();
+    blocking(move || lfs::status(&git, &PathBuf::from(path))).await
+}
+
+/// Sets up LFS for the repository (`git lfs install --local`).
+#[tauri::command]
+#[specta::specta]
+pub async fn lfs_install(state: State<'_, AppState>, path: String) -> IpcResult<()> {
+    write(&state, &path, lfs::install).await
+}
+
+/// Starts (`track` true) or stops storing files matching `pattern` in LFS.
+#[tauri::command]
+#[specta::specta]
+pub async fn lfs_track(
+    state: State<'_, AppState>,
+    path: String,
+    pattern: String,
+    track: bool,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        if track {
+            lfs::track(git, repo, &pattern)
+        } else {
+            lfs::untrack(git, repo, &pattern)
+        }
+    })
+    .await
+}
+
+/// Downloads the LFS content of the checkout. Network.
+#[tauri::command]
+#[specta::specta]
+pub async fn lfs_pull(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+) -> IpcResult<()> {
+    run_op(
+        &app,
+        &state,
+        op_id,
+        "lfs pull".into(),
+        &path,
+        |git, repo, cancel, p| lfs::pull(git, repo, cancel, p),
+    )
+    .await
+}
+
+/// Git Flow settings, `None` when the repository does not use Git Flow.
+#[tauri::command]
+#[specta::specta]
+pub async fn flow_config(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Option<flow::FlowConfig>> {
+    let git = state.git.clone();
+    blocking(move || flow::config(&git, &PathBuf::from(path))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn flow_init(
+    state: State<'_, AppState>,
+    path: String,
+    config: flow::FlowConfig,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        flow::init(git, repo, &config)
+    })
+    .await
+}
+
+/// Creates and checks out a feature, release or hotfix branch; returns its name.
+#[tauri::command]
+#[specta::specta]
+pub async fn flow_start(
+    state: State<'_, AppState>,
+    path: String,
+    kind: flow::FlowKind,
+    name: String,
+) -> IpcResult<String> {
+    write(&state, &path, move |git, repo| {
+        flow::start(git, repo, kind, &name)
+    })
+    .await
+}
+
+/// Merges a feature, release or hotfix branch back, tags releases, deletes the branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn flow_finish(
+    state: State<'_, AppState>,
+    path: String,
+    kind: flow::FlowKind,
+    name: String,
+    tag_message: Option<String>,
+) -> IpcResult<flow::FlowFinish> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let done = flow::finish(git, repo, kind, &name, tag_message.as_deref())?;
+        for out in done.merges.iter().chain(done.stopped.iter()) {
+            record_outcome(&journals, repo, out);
+        }
+        Ok(done)
     })
     .await
 }
