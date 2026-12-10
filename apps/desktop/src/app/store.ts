@@ -81,6 +81,15 @@ export interface DiffPrefs {
 export type Tab =
   { id: string; kind: "welcome" } | { id: string; kind: "repo"; repo: RepoInfo; alias?: string };
 
+/**
+ * Tabs of a repository and of its linked worktrees share a group: the repository's path.
+ * Tabs saved before worktrees were grouped have no `worktreeOf`.
+ */
+export function tabGroup(tab: Tab): string | null {
+  if (tab.kind !== "repo") return null;
+  return (tab.repo.worktreeOf ?? tab.repo.path).replace(/\\/g, "/").toLowerCase();
+}
+
 /** Display name of a tab: its alias, the repository name, or null for a welcome tab. */
 export function tabTitle(tab: Tab): string | null {
   return tab.kind === "repo" ? tab.alias || tab.repo.name : null;
@@ -340,7 +349,13 @@ export const useUi = create<UiState>()(
           });
         } else {
           const tab: Tab = { id: newId(), kind: "repo", repo };
-          set({ tabs: [...tabs, tab], activeTabId: tab.id });
+          // A worktree opens next to its repository's tabs (and the repository next to its
+          // worktrees).
+          const group = tabGroup(tab);
+          const last = tabs.findLastIndex((t) => tabGroup(t) === group);
+          const next = [...tabs];
+          next.splice(last === -1 ? tabs.length : last + 1, 0, tab);
+          set({ tabs: next, activeTabId: tab.id });
         }
       },
       showWelcomeInActiveTab: () => {

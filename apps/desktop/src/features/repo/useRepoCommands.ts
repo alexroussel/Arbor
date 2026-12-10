@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { GraphRef, WorkingStatus } from "../../ipc";
+import type { FlowConfig, GraphRef, LfsStatus, WorkingStatus } from "../../ipc";
+import { flowBranch } from "../flow/flow";
 import { registerCommand, registerPaletteSource } from "../../lib/commands";
 import { useUi } from "../../app/store";
 import type { DiffFile } from "../diff/DiffView";
@@ -15,6 +16,8 @@ interface Inputs {
   jumpToRow: (row: number) => void;
   openDiff: (file: DiffFile) => void;
   refresh: () => void;
+  flow: FlowConfig | null;
+  lfs: LfsStatus | null;
 }
 
 /** Commands, shortcuts and palette entries of the open repository. */
@@ -81,6 +84,56 @@ export function useRepoCommands(inputs: Inputs) {
         titleKey: "patch.apply",
         enabled: () => Boolean(st()),
         run: () => void cur().ops.applyPatch(),
+      }),
+      registerCommand({
+        id: "repo.addSubmodule",
+        titleKey: "submodules.addTitle",
+        enabled: () => Boolean(st()?.head),
+        run: () => void cur().ops.addSubmodule(),
+      }),
+      registerCommand({
+        id: "repo.lfsInstall",
+        titleKey: "lfs.installCommand",
+        enabled: () => Boolean(cur().lfs?.version && !cur().lfs?.ready),
+        run: () => void cur().ops.lfsInstall(),
+      }),
+      registerCommand({
+        id: "repo.lfsTrack",
+        titleKey: "lfs.trackTitle",
+        enabled: () => Boolean(cur().lfs?.version),
+        run: () => void cur().ops.lfsTrack(),
+      }),
+      registerCommand({
+        id: "repo.lfsPull",
+        titleKey: "lfs.pullCommand",
+        enabled: () => Boolean(cur().lfs?.ready),
+        run: () => void cur().ops.lfsPull(),
+      }),
+      registerCommand({
+        id: "repo.flowInit",
+        titleKey: "flow.initTitle",
+        enabled: () => Boolean(st()?.head) && !cur().flow,
+        run: () =>
+          void cur().ops.flowInit(
+            cur()
+              .refs.filter((r) => r.kind === "local")
+              .map((r) => r.short),
+          ),
+      }),
+      registerCommand({
+        id: "repo.flowStart",
+        titleKey: "flow.startTitle",
+        enabled: () => Boolean(cur().flow),
+        run: () => void cur().ops.flowStart(),
+      }),
+      registerCommand({
+        id: "repo.flowFinish",
+        titleKey: "flow.finishCurrent",
+        enabled: () => Boolean(flowBranch(cur().flow, st()?.branch ?? "")),
+        run: () => {
+          const f = flowBranch(cur().flow, st()?.branch ?? "");
+          if (f) void cur().ops.flowFinish(f.kind, f.name);
+        },
       }),
       registerCommand({
         id: "repo.stash",

@@ -27,6 +27,7 @@ import { toast } from "../../components/Toaster";
 import { useHistoryView } from "../history/store";
 import { GraphView, type WorktreeWip } from "../graph/GraphView";
 import { PausedBanner } from "./PausedBanner";
+import { LfsBanner } from "../lfs/LfsBanner";
 import { RebaseEditor } from "../rebase/RebaseEditor";
 import { useConflictSession } from "../merge/useConflictSession";
 import { sideLabels } from "../merge/labels";
@@ -56,6 +57,8 @@ import {
   usePausedOperation,
   useRemotes,
   useSubmodules,
+  useFlowConfig,
+  useLfsStatus,
   useWorkingStatus,
   useWorktrees,
 } from "./useRepoData";
@@ -183,6 +186,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const remotes = useRemotes(repo.path);
   const worktrees = useWorktrees(repo.path);
   const submodules = useSubmodules(repo.path);
+  const flow = useFlowConfig(repo.path);
+  const lfs = useLfsStatus(repo.path);
   const openRepository = useOpenRepository();
   // This worktree's own changes are the WIP row; the others get a label on their commit.
   const worktreeWip = useMemo(() => {
@@ -212,6 +217,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
     void ops.deleteBranches(names).then((done) => done && setPickedBranches([]));
   const menuCtx: MenuContext = {
     ops,
+    flow: flow.data ?? null,
     interactiveRebase: (onto, label) => {
       setOpenDiff(null);
       setRebase({ onto, label });
@@ -342,6 +348,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const onPickRef = (r: GraphRef) => jumpToRow(r.row);
   useRepoCommands({
     ops,
+    flow: flow.data ?? null,
+    lfs: lfs.data ?? null,
     path: repo.path,
     refs: meta.data?.refs ?? [],
     status: status.data,
@@ -543,6 +551,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                       local: () => void ops.createBranch(null),
                       remote: () => void ops.addRemote(),
                       worktrees: () => void ops.addWorktree({}),
+                      gitflow: () => void ops.flowStart(),
+                      submodules: () => void ops.addSubmodule(),
                       tags: () => void ops.createTag("HEAD"),
                       // Nothing to stash in a clean working tree.
                       stashes: dirty > 0 ? () => void ops.stash() : undefined,
@@ -555,6 +565,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     )}
                     onOpenWorktree={(w) => openRepository.mutate(w.path)}
                     submodules={submodules.data}
+                    flow={flow.data ?? null}
                     wrapSubmodule={(m, el) => (
                       <SubmoduleMenu submodule={m} repoPath={repo.path} ctx={menuCtx}>
                         {el}
@@ -583,6 +594,9 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           )}
           <div className="flex min-w-0 flex-1 flex-col">
             <PausedBanner path={repo.path} ops={ops} onOpenFile={openFile} />
+            {lfs.data?.ready && lfs.data.missing > 0 && (
+              <LfsBanner missing={lfs.data.missing} onPull={() => void ops.lfsPull()} />
+            )}
             <div className="min-h-0 flex-1">
               {meta.isError ? (
                 <div className="flex h-full items-center justify-center text-danger">

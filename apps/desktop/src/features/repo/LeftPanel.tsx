@@ -20,12 +20,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { GraphRef, RemoteInfo, Submodule, Worktree } from "../../ipc";
+import type { FlowConfig, GraphRef, RemoteInfo, Submodule, Worktree } from "../../ipc";
+import { flowBranch } from "../flow/flow";
 import { fuzzyMatch } from "../../lib/fuzzy";
 import { useUi } from "../../app/store";
 import { TrackingBadge } from "../graph/TrackingBadge";
 
-export type SectionId = "local" | "remote" | "worktrees" | "tags" | "stashes" | "submodules";
+export type SectionId =
+  "local" | "gitflow" | "remote" | "worktrees" | "tags" | "stashes" | "submodules";
 
 interface TreeNode {
   name: string;
@@ -82,6 +84,8 @@ interface Props {
   worktrees?: Worktree[];
   wrapWorktree?: (w: Worktree, element: React.ReactElement) => React.ReactNode;
   submodules?: Submodule[];
+  /** Git Flow settings: its branches get their own section. */
+  flow?: FlowConfig | null;
   wrapSubmodule?: (m: Submodule, element: React.ReactElement) => React.ReactNode;
   /** Double-click on a worktree or submodule: open it in a tab. */
   onOpenWorktree?: (w: Worktree) => void;
@@ -107,6 +111,7 @@ export function LeftPanel({
   worktrees = [],
   wrapWorktree,
   submodules = [],
+  flow = null,
   wrapSubmodule,
   onOpenWorktree,
   onOpenSubmodule,
@@ -148,6 +153,15 @@ export function LeftPanel({
 
   const sections: { id: SectionId; title: string; refs: GraphRef[]; count?: number }[] = [
     { id: "local", title: t("panel.local"), refs: filtered.filter((r) => r.kind === "local") },
+    ...(flow
+      ? [
+          {
+            id: "gitflow" as const,
+            title: t("panel.gitflow"),
+            refs: filtered.filter((r) => r.kind === "local" && flowBranch(flow, r.short)),
+          },
+        ]
+      : []),
     { id: "remote", title: t("panel.remote"), refs: filtered.filter((r) => r.kind === "remote") },
     { id: "worktrees", title: t("panel.worktrees"), refs: [], count: shownWorktrees.length },
     { id: "tags", title: t("panel.tags"), refs: filtered.filter((r) => r.kind === "tag") },

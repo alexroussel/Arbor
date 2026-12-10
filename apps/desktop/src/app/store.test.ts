@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { tabTitle, useUi, ZOOM_STEPS } from "./store";
+import { tabGroup, tabTitle, useUi, ZOOM_STEPS } from "./store";
 
-const repo = (name: string) => ({ path: `/r/${name}`, name, headBranch: "main", isBare: false });
+const repo = (name: string, worktreeOf: string | null = null) => ({
+  path: `/r/${name}`,
+  name,
+  headBranch: "main",
+  isBare: false,
+  worktreeOf,
+});
 
 describe("ui store", () => {
   beforeEach(() => {
@@ -18,6 +24,18 @@ describe("ui store", () => {
     expect(useUi.getState().tabs).toHaveLength(1);
     useUi.getState().openRepoInTab(repo("b"));
     expect(useUi.getState().tabs).toHaveLength(2);
+  });
+
+  it("opens a worktree next to its repository's tabs", () => {
+    const ui = useUi.getState();
+    ui.openRepoInTab(repo("a"));
+    ui.newTab();
+    ui.openRepoInTab(repo("b"));
+    ui.openRepoInTab(repo("a-fix", "/r/a"));
+    ui.openRepoInTab(repo("a-docs", "/R/a"));
+    const names = useUi.getState().tabs.map((t) => (t.kind === "repo" ? t.repo.name : t.kind));
+    expect(names).toEqual(["a", "a-fix", "a-docs", "b"]);
+    expect(tabGroup(useUi.getState().tabs[1]!)).toBe("/r/a");
   });
 
   it("focuses an already open repo instead of duplicating it", () => {
@@ -48,12 +66,6 @@ describe("ui store", () => {
   });
 
   it("moves, renames, closes others and restores tabs", () => {
-    const repo = (name: string) => ({
-      path: `/r/${name}`,
-      name,
-      headBranch: "main",
-      isBare: false,
-    });
     const ui = () => useUi.getState();
     ui().openRepoInTab(repo("one"));
     ui().newTab();

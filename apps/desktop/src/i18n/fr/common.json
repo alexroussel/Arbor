@@ -15,7 +15,8 @@
     "alias": "Nom de l'onglet",
     "reveal": "Afficher dans l'explorateur",
     "copyPath": "Copier le chemin",
-    "closeOthers": "Fermer les autres onglets"
+    "closeOthers": "Fermer les autres onglets",
+    "worktreeOf": "Worktree de {{name}}"
   },
   "welcome": {
     "title": "Bienvenue dans Arbor",
@@ -178,7 +179,9 @@
       "remote": "Ajouter un remote",
       "tags": "Nouveau tag sur HEAD",
       "stashes": "Remiser les modifications",
-      "worktrees": "Nouveau worktree"
+      "worktrees": "Nouveau worktree",
+      "gitflow": "Démarrer une feature, une release ou un hotfix",
+      "submodules": "Ajouter un sous-module"
     },
     "hiddenRef": "{{name}} est masquée dans le graphe",
     "soloActive_one": "Seule {{count}} branche affichée",
@@ -193,7 +196,8 @@
     "clearSelection": "Vider la sélection",
     "deleteSelected": "Supprimer",
     "worktrees": "Worktrees",
-    "submodules": "Sous-modules"
+    "submodules": "Sous-modules",
+    "gitflow": "Git Flow"
   },
   "toolbar": {
     "panel": "Panneau",
@@ -676,7 +680,19 @@
       "notInitialized": "non initialisé",
       "modified": "modifié",
       "conflict": "conflit"
-    }
+    },
+    "addTitle": "Ajouter un sous-module…",
+    "addBody": "Le dépôt est cloné dans un dossier de celui-ci, et le nouveau sous-module est indexé.",
+    "url": "URL du dépôt",
+    "add": "Ajouter le sous-module",
+    "badUrl": "Saisissez l'URL ou le chemin d'un dépôt",
+    "folder": "Dossier (facultatif)",
+    "added": "Sous-module {{name}} ajouté et indexé",
+    "removeItem": "Supprimer le sous-module…",
+    "removeTitle": "Supprimer le sous-module {{name}} ?",
+    "removeBody": "Son dossier est supprimé et la suppression indexée. Ses commits restent dans le dépôt : le rajouter fonctionne hors ligne. Un sous-module avec des modifications non commitées n'est pas supprimé.",
+    "remove": "Supprimer",
+    "removed": "Sous-module {{name}} supprimé ; commitez pour l'enregistrer"
   },
   "reset": {
     "title": "Réinitialiser {{branch}} sur {{sha}}",
@@ -1005,5 +1021,76 @@
     "delete": "Supprimer",
     "deleteTitle": "Supprimer le profil {{name}} ?",
     "deleteBody": "Les commits déjà faits gardent leur auteur. S'il est actif, Arbor revient à votre configuration Git."
+  },
+  "lfs": {
+    "installCommand": "Configurer Git LFS",
+    "installed": "Git LFS est configuré pour ce dépôt",
+    "trackTitle": "Stocker des fichiers dans Git LFS…",
+    "trackBody": "Les fichiers correspondant à ce motif sont désormais stockés dans Git LFS. Le motif est ajouté à .gitattributes, que vous commitez ensuite.",
+    "pattern": "Motif",
+    "track": "Stocker dans LFS",
+    "badPattern": "Saisissez un motif, par exemple *.psd",
+    "tracked": "{{pattern}} est désormais stocké dans Git LFS",
+    "untracked": "{{pattern}} n'est plus stocké dans Git LFS",
+    "trackFile": "Stocker ce type dans Git LFS",
+    "pullCommand": "Télécharger les fichiers Git LFS",
+    "pull": "Télécharger",
+    "pulled": "Fichiers Git LFS téléchargés",
+    "missing_one": "{{count}} fichier stocké dans Git LFS n'est pas encore téléchargé",
+    "missing_other": "{{count}} fichiers stockés dans Git LFS ne sont pas encore téléchargés"
+  },
+  "flow": {
+    "initTitle": "Configurer Git Flow…",
+    "initBody": "Les features et releases partent de la branche de développement ; les hotfixes de la branche de production. Arbor utilise les mêmes réglages que l'extension git-flow.",
+    "mainBranch": "Branche de production",
+    "developBranch": "Branche de développement",
+    "init": "Configurer",
+    "ready": "Git Flow est configuré",
+    "startTitle": "Démarrer une branche Git Flow…",
+    "kinds": {
+      "feature": "Feature",
+      "release": "Release",
+      "hotfix": "Hotfix"
+    },
+    "hints": {
+      "feature": "Nouveau travail, depuis la branche de développement",
+      "release": "Préparer une version, depuis la branche de développement",
+      "hotfix": "Correctif urgent, depuis la branche de production"
+    },
+    "next": "Suivant",
+    "start": {
+      "feature": "Démarrer une feature",
+      "release": "Démarrer une release",
+      "hotfix": "Démarrer un hotfix"
+    },
+    "featureName": "Nom de la feature",
+    "version": "Version",
+    "startButton": "Démarrer",
+    "started": "{{branch}} créée et extraite",
+    "finishItem": {
+      "feature": "Terminer la feature {{name}}",
+      "release": "Terminer la release {{name}}",
+      "hotfix": "Terminer le hotfix {{name}}"
+    },
+    "finishCurrent": "Terminer la branche Git Flow courante",
+    "finishTitle": {
+      "feature": "Terminer la feature {{name}} ?",
+      "release": "Terminer la release {{name}} ?",
+      "hotfix": "Terminer le hotfix {{name}} ?"
+    },
+    "finishBody": {
+      "feature": "Elle est fusionnée dans la branche de développement (avec un commit de fusion), puis supprimée. Un point de restauration la conserve.",
+      "release": "Elle est fusionnée dans la branche de production, étiquetée, fusionnée dans la branche de développement, puis supprimée. Un point de restauration la conserve."
+    },
+    "tagMessage": "Message du tag (vide pour un tag léger)",
+    "tagDefault": {
+      "release": "Release {{name}}",
+      "hotfix": "Hotfix {{name}}"
+    },
+    "finish": "Terminer",
+    "finished": "{{name}} terminée",
+    "finishedTagged": "{{name}} terminée et étiquetée {{tag}}",
+    "stopped_one": "Arrêt sur un conflit dans {{count}} fichier : résolvez-le, commitez, puis terminez à nouveau",
+    "stopped_other": "Arrêt sur des conflits dans {{count}} fichiers : résolvez-les, commitez, puis terminez à nouveau"
   }
 }

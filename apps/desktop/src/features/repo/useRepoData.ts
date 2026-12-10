@@ -1,3 +1,5 @@
+import { flowKey } from "../flow/flow";
+import { lfsKey } from "../lfs/lfs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getBackend, unwrap, type CommitRequest, type Commands } from "../../ipc";
 
@@ -29,6 +31,21 @@ export function useSubmodules(path: string) {
   return useQuery({
     queryKey: submodulesKey(path),
     queryFn: async () => unwrap(await (await getBackend()).commands.listSubmodules(path)),
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useFlowConfig(path: string) {
+  return useQuery({
+    queryKey: flowKey(path),
+    queryFn: async () => unwrap(await (await getBackend()).commands.flowConfig(path)),
+  });
+}
+
+export function useLfsStatus(path: string) {
+  return useQuery({
+    queryKey: lfsKey(path),
+    queryFn: async () => unwrap(await (await getBackend()).commands.lfsStatus(path)),
     refetchOnWindowFocus: true,
   });
 }

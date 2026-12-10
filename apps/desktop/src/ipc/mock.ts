@@ -9,6 +9,8 @@ import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
   BlameCommit,
+  FlowConfig,
+  LfsStatus,
   Profile,
   SigningConfig,
   HistoryFile,
@@ -186,12 +188,23 @@ export function createMockBackend(
     });
   };
 
+  // Linked worktree path -> its repository, learnt from listWorktrees / addWorktree.
+  const worktreeParent = new Map<string, string>();
   const repoInfo = (path: string): RepoInfo => ({
     path,
     name: nameOf(path),
     headBranch: "main",
     isBare: false,
+    worktreeOf: worktreeParent.get(path) ?? null,
   });
+  let lfs: LfsStatus = {
+    version: "3.7.1",
+    ready: true,
+    patterns: [{ pattern: "*.png", source: ".gitattributes" }],
+    files: 4,
+    missing: 2,
+  };
+  let flowCfg: FlowConfig | null = null;
 
   // Working tree of the demo repository.
   let profiles: Profile[] = [
@@ -545,6 +558,7 @@ export function createMockBackend(
     },
     async listWorktrees(path) {
       await delay(latency / 3);
+      for (const w of worktrees) worktreeParent.set(w.path, path);
       const head = demoRows[graphFixture.headRow ?? 0]?.sha ?? null;
       return ok([
         {
@@ -561,8 +575,9 @@ export function createMockBackend(
         ...worktrees,
       ]);
     },
-    async addWorktree(_path, request) {
+    async addWorktree(path, request) {
       await delay(latency);
+      worktreeParent.set(request.path, path);
       const ref = [...demoRefs, ...createdBranches].find((r) => r.short === request.branch);
       worktrees.push({
         path: request.path,
@@ -596,6 +611,99 @@ export function createMockBackend(
       await delay(latency * 2);
       submodules = submodules.map((m) => (m.path === path ? { ...m, state: "upToDate" } : m));
       return ok(null);
+    },
+    async addSubmodule(opId, _path, url, path) {
+      const r = await simulateOp(opId, `submodule add ${path}`, ["Cloning", "Receiving objects"]);
+      if (r.status === "ok") {
+        if (url.startsWith("-") || path.includes(".."))
+          return err("invalid_input", `invalid submodule path: ${path}`);
+        submodules = [
+          ...submodules,
+          { path, name: nameOf(path), sha: "0".repeat(40), state: "upToDate" },
+        ];
+      }
+      return r;
+    },
+    async removeSubmodule(_path, path) {
+      await delay(latency);
+      submodules = submodules.filter((m) => m.path !== path);
+      return ok(null);
+    },
+    async lfsStatus() {
+      await delay(latency / 3);
+      return ok(lfs);
+    },
+    async lfsInstall() {
+      await delay(latency / 2);
+      lfs = { ...lfs, ready: true };
+      return ok(null);
+    },
+    async lfsTrack(_path, pattern, track) {
+      await delay(latency / 2);
+      const patterns = lfs.patterns.filter((p) => p.pattern !== pattern);
+      lfs = {
+        ...lfs,
+        patterns: track ? [...patterns, { pattern, source: ".gitattributes" }] : patterns,
+      };
+      return ok(null);
+    },
+    async lfsPull(opId) {
+      const r = await simulateOp(opId, "lfs pull", ["Downloading LFS objects"]);
+      if (r.status === "ok") lfs = { ...lfs, missing: 0 };
+      return r;
+    },
+    async flowConfig() {
+      await delay(latency / 3);
+      return ok(flowCfg);
+    },
+    async flowInit(_path, config) {
+      await delay(latency / 2);
+      if (config.main === config.develop)
+        return err("invalid_input", "the main and develop branches must differ");
+      flowCfg = config;
+      if (![...demoRefs, ...createdBranches].some((r) => r.short === config.develop))
+        createdBranches.push({
+          name: `refs/heads/${config.develop}`,
+          short: config.develop,
+          kind: "local",
+          row: graphFixture.headRow ?? 0,
+          isHead: false,
+          remote: null,
+          message: null,
+          hidden: false,
+        });
+      return ok(null);
+    },
+    async flowStart(_path, kind, name) {
+      await delay(latency / 2);
+      if (!flowCfg) return err("invalid_input", "Git Flow is not set up in this repository");
+      if (!name.trim() || /\s/.test(name.trim()))
+        return err("invalid_input", `invalid branch name: ${name}`);
+      const branch = `${flowCfg[kind]}${name.trim()}`;
+      createdBranches.push({
+        name: `refs/heads/${branch}`,
+        short: branch,
+        kind: "local",
+        row: graphFixture.headRow ?? 0,
+        isHead: false,
+        remote: null,
+        message: null,
+        hidden: false,
+      });
+      return ok(branch);
+    },
+    async flowFinish(_path, kind, name) {
+      await delay(latency);
+      if (!flowCfg) return err("invalid_input", "Git Flow is not set up in this repository");
+      const branch = `${flowCfg[kind]}${name}`;
+      const at = createdBranches.findIndex((b) => b.short === branch);
+      if (at !== -1) createdBranches.splice(at, 1);
+      return ok({
+        merges: [],
+        stopped: null,
+        backup: `refs/arbor/backup/branch-${branch.replace(/\//g, "-")}-1`,
+        tag: kind === "feature" ? null : `${flowCfg.versionTag}${name}`,
+      });
     },
     async listAuthors() {
       await delay(latency / 3);

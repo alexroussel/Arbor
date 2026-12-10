@@ -32,7 +32,7 @@ import { renderMarkdown } from "../../lib/markdown";
 import { formatKeys } from "../../lib/keys";
 import { initials } from "../graph/drawGraph";
 import { FileRow, FileTree } from "./FileList";
-import { useCommitDetails, useStaging, useWorkingStatus } from "./useRepoData";
+import { useCommitDetails, useLfsStatus, useStaging, useWorkingStatus } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { useDrafts } from "./drafts";
 import type { DiffFile } from "../diff/DiffView";
@@ -172,6 +172,7 @@ export function WipPanel({
   const pushAfterCommit = useUi((s) => s.pushAfterCommit);
   const setPushAfterCommit = useUi((s) => s.setPushAfterCommit);
   const ops = useRepoOps(path);
+  const lfs = useLfsStatus(path);
   const summaryRef = useRef<HTMLInputElement>(null);
 
   const fail = (e: unknown) => toast.error(errorMessage(e));
@@ -241,6 +242,12 @@ export function WipPanel({
       exists={f.status !== "deleted"}
       diff={{ oldPath: f.oldPath, target: { kind: list } }}
       untracked={f.status === "untracked"}
+      lfsTrack={
+        lfs.data?.ready && f.status !== "deleted"
+          ? (pattern) => void ops.lfsTrack(pattern)
+          : undefined
+      }
+      lfsTracked={lfs.data?.patterns.map((p) => p.pattern)}
     >
       <FileRow
         path={f.path}

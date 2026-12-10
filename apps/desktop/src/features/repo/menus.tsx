@@ -34,8 +34,10 @@ import {
   Tag,
   Trash2,
   UserRound,
+  Flag,
 } from "lucide-react";
-import type { GraphRef, GraphRow, RemoteInfo, Submodule, Worktree } from "../../ipc";
+import type { FlowConfig, GraphRef, GraphRow, RemoteInfo, Submodule, Worktree } from "../../ipc";
+import { flowBranch } from "../flow/flow";
 import type { RepoOps } from "./useRepoOps";
 import type { GraphLayout } from "../../app/store";
 
@@ -92,6 +94,8 @@ export interface MenuContext {
   remoteBranches: string[];
   /** Web page of the repository (from its upstream remote), for commit links. */
   remoteWebUrl: string | null;
+  /** Git Flow settings, when the repository uses Git Flow. */
+  flow?: FlowConfig | null;
   /** Local branches multi-selected in the left panel. */
   selectedBranches?: string[];
   deleteBranches?: (names: string[]) => void;
@@ -156,6 +160,7 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
   const { ops } = ctx;
   if (r.kind === "local") {
     const current = r.short === ctx.currentBranch;
+    const flow = flowBranch(ctx.flow, r.short);
     const many = ctx.selectedBranches ?? [];
     if (many.length > 1 && many.includes(r.short) && ctx.deleteBranches) {
       return (
@@ -199,6 +204,14 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
             onSelect={() => void ops.pickUpstream(r.short, ctx.remoteBranches)}
           >
             {t("menu.setUpstream")}
+          </Item>
+        )}
+        {flow && (
+          <Item
+            icon={<Flag size={13} />}
+            onSelect={() => void ops.flowFinish(flow.kind, flow.name)}
+          >
+            {t(`flow.finishItem.${flow.kind}`, { name: flow.name })}
           </Item>
         )}
         <Item icon={<Pencil size={13} />} onSelect={() => void ops.renameBranch(r.short)}>
@@ -625,6 +638,14 @@ export function SubmoduleMenu({
           </Item>
           <Item icon={<Copy size={13} />} onSelect={() => ops.copy(m.sha)}>
             {t("menu.copySha")}
+          </Item>
+          <Separator />
+          <Item
+            icon={<Trash2 size={13} />}
+            danger
+            onSelect={() => void ops.removeSubmodule(m.path)}
+          >
+            {t("submodules.removeItem")}
           </Item>
         </Menu.Content>
       </Menu.Portal>

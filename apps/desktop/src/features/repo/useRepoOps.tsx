@@ -5,6 +5,7 @@ import {
   IpcFailure,
   unwrap,
   type CheckoutKind,
+  type FlowKind,
   type MergeMode,
   type OpOutcome,
   type PausedAction,
@@ -20,6 +21,8 @@ import { useErrorMessage } from "../welcome/useRepoActions";
 import { remotesKey, statusKey, submodulesKey, worktreesKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
 import { isValidRefName } from "../../lib/refName";
+import { FLOW_KINDS, flowKey } from "../flow/flow";
+import { lfsKey } from "../lfs/lfs";
 
 let opCounter = 0;
 const newOpId = (kind: string) => `${kind}-${Date.now().toString(36)}-${opCounter++}`;
@@ -41,6 +44,8 @@ export function useRepoOps(path: string) {
       qc.invalidateQueries({ queryKey: remotesKey(path) }),
       qc.invalidateQueries({ queryKey: worktreesKey(path) }),
       qc.invalidateQueries({ queryKey: submodulesKey(path) }),
+      qc.invalidateQueries({ queryKey: lfsKey(path) }),
+      qc.invalidateQueries({ queryKey: flowKey(path) }),
     ]);
   };
 
@@ -587,6 +592,181 @@ export function useRepoOps(path: string) {
         async () => unwrap(await (await commands()).updateSubmodule(path, submodule)),
         t("submodules.updated", { name: submodule }),
       );
+    },
+
+    async addSubmodule() {
+      const r = await promptDialog({
+        title: t("submodules.addTitle"),
+        body: t("submodules.addBody"),
+        label: t("submodules.url"),
+        placeholder: "https://example.com/team/library.git",
+        confirm: t("submodules.add"),
+        validate: (v) => (v.trim() && !v.trim().startsWith("-") ? null : t("submodules.badUrl")),
+        secondary: {
+          label: t("submodules.folder"),
+          placeholder: "libs/library",
+          singleLine: true,
+        },
+      });
+      if (!r) return;
+      const url = r.value.trim();
+      const folder =
+        r.secondary.trim() ||
+        (
+          url
+            .replace(/\/+$/, "")
+            .split(/[/:\\]/)
+            .at(-1) ?? ""
+        ).replace(/\.git$/, "");
+      await act(
+        async () =>
+          unwrap(await (await commands()).addSubmodule(newOpId("submodule"), path, url, folder)),
+        t("submodules.added", { name: folder }),
+      );
+    },
+
+    async removeSubmodule(submodule: string) {
+      const ok = await confirmDialog({
+        title: t("submodules.removeTitle", { name: submodule }),
+        body: t("submodules.removeBody"),
+        confirm: t("submodules.remove"),
+        danger: true,
+      });
+      if (!ok) return;
+      await act(
+        async () => unwrap(await (await commands()).removeSubmodule(path, submodule)),
+        t("submodules.removed", { name: submodule }),
+      );
+    },
+
+    async lfsInstall() {
+      await act(async () => unwrap(await (await commands()).lfsInstall(path)), t("lfs.installed"));
+    },
+
+    async lfsTrack(pattern?: string) {
+      let value = pattern;
+      if (!value) {
+        const r = await promptDialog({
+          title: t("lfs.trackTitle"),
+          body: t("lfs.trackBody"),
+          label: t("lfs.pattern"),
+          placeholder: "*.psd",
+          confirm: t("lfs.track"),
+          validate: (v) => (v.trim() && !/[\r\n]/.test(v) ? null : t("lfs.badPattern")),
+        });
+        if (!r) return;
+        value = r.value.trim();
+      }
+      const chosen = value;
+      await act(
+        async () => unwrap(await (await commands()).lfsTrack(path, chosen, true)),
+        t("lfs.tracked", { pattern: chosen }),
+      );
+    },
+
+    async lfsUntrack(pattern: string) {
+      await act(
+        async () => unwrap(await (await commands()).lfsTrack(path, pattern, false)),
+        t("lfs.untracked", { pattern }),
+      );
+    },
+
+    async lfsPull() {
+      await act(
+        async () => unwrap(await (await commands()).lfsPull(newOpId("lfs"), path)),
+        t("lfs.pulled"),
+      );
+    },
+
+    async flowInit(branches: string[]) {
+      const main = branches.includes("main") ? "main" : branches.includes("master") ? "master" : "";
+      const r = await promptDialog({
+        title: t("flow.initTitle"),
+        body: t("flow.initBody"),
+        label: t("flow.mainBranch"),
+        initial: main,
+        suggestions: branches,
+        confirm: t("flow.init"),
+        validate: validateRef,
+        secondary: { label: t("flow.developBranch"), initial: "develop", singleLine: true },
+      });
+      if (!r) return;
+      const config = {
+        main: r.value.trim(),
+        develop: r.secondary.trim() || "develop",
+        feature: "feature/",
+        release: "release/",
+        hotfix: "hotfix/",
+        versionTag: "",
+      };
+      await act(
+        async () => unwrap(await (await commands()).flowInit(path, config)),
+        t("flow.ready"),
+      );
+    },
+
+    async flowStart(kind?: FlowKind) {
+      let chosen = kind;
+      if (!chosen) {
+        const v = await choiceDialog({
+          title: t("flow.startTitle"),
+          options: FLOW_KINDS.map((k) => ({
+            value: k,
+            label: t(`flow.kinds.${k}`),
+            hint: t(`flow.hints.${k}`),
+          })),
+          initial: "feature",
+          confirm: t("flow.next"),
+        });
+        if (!v) return;
+        chosen = v as FlowKind;
+      }
+      const k = chosen;
+      const r = await promptDialog({
+        title: t(`flow.start.${k}`),
+        label: k === "feature" ? t("flow.featureName") : t("flow.version"),
+        placeholder: k === "feature" ? "login-page" : "1.4.0",
+        confirm: t("flow.startButton"),
+        validate: validateRef,
+      });
+      if (!r) return;
+      await act(
+        async () => unwrap(await (await commands()).flowStart(path, k, r.value.trim())),
+        (branch) => t("flow.started", { branch }),
+      );
+    },
+
+    async flowFinish(kind: FlowKind, name: string) {
+      let tagMessage: string | null = null;
+      if (kind === "feature") {
+        const ok = await confirmDialog({
+          title: t("flow.finishTitle.feature", { name }),
+          body: t("flow.finishBody.feature"),
+          confirm: t("flow.finish"),
+        });
+        if (!ok) return;
+      } else {
+        const r = await promptDialog({
+          title: t(`flow.finishTitle.${kind}`, { name }),
+          body: t("flow.finishBody.release"),
+          label: t("flow.tagMessage"),
+          initial: t(`flow.tagDefault.${kind}`, { name }),
+          confirm: t("flow.finish"),
+        });
+        if (!r) return;
+        tagMessage = r.value.trim() || null;
+      }
+      const done = await act(async () =>
+        unwrap(await (await commands()).flowFinish(path, kind, name, tagMessage)),
+      );
+      if (!done) return;
+      if (done.stopped) toast.error(t("flow.stopped", { count: done.stopped.conflicts.length }));
+      else
+        toast.success(
+          done.tag
+            ? t("flow.finishedTagged", { name, tag: done.tag })
+            : t("flow.finished", { name }),
+        );
     },
 
     async createBranch(start: string | null) {

@@ -10,6 +10,7 @@ import {
   FolderClock,
   FolderOpen,
   GitCompare,
+  HardDrive,
   ScanText,
 } from "lucide-react";
 import type { DiffTarget } from "../../ipc";
@@ -19,6 +20,7 @@ import { toast } from "../../components/Toaster";
 import { openBlame, openHistory } from "../history/store";
 import { useAddIgnore, useIgnoreDialog } from "../ignore/IgnoreDialog";
 import { ignoreSuggestions } from "../ignore/suggest";
+import { lfsPatternFor } from "../lfs/lfs";
 
 const itemClass =
   "flex h-7 cursor-default items-center gap-2 rounded-[4px] px-2 text-fg-0 outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-fg data-[disabled]:opacity-40";
@@ -34,6 +36,8 @@ export function FileMenu({
   diff,
   cherryPick,
   untracked = false,
+  lfsTrack,
+  lfsTracked = [],
   children,
 }: {
   repo: string;
@@ -46,6 +50,10 @@ export function FileMenu({
   cherryPick?: () => void;
   /** An untracked file: offers to ignore it. */
   untracked?: boolean;
+  /** Stores files matching a pattern in Git LFS (when LFS is set up). */
+  lfsTrack?: (pattern: string) => void;
+  /** Patterns already stored in LFS. */
+  lfsTracked?: string[];
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -140,6 +148,17 @@ export function FileMenu({
                 </Menu.SubContent>
               </Menu.Portal>
             </Menu.Sub>
+          )}
+          {lfsTrack && (
+            <Menu.Item
+              className={itemClass}
+              disabled={lfsTracked.includes(lfsPatternFor(path))}
+              onSelect={() => lfsTrack(lfsPatternFor(path))}
+            >
+              <HardDrive size={13} />
+              <span className="flex-1">{t("lfs.trackFile")}</span>
+              <span className="font-mono text-[0.846rem] opacity-70">{lfsPatternFor(path)}</span>
+            </Menu.Item>
           )}
           <Menu.Separator className="my-1 h-px bg-[var(--border)]" />
           <Menu.Item className={itemClass} onSelect={() => copy(path)}>

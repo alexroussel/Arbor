@@ -15,7 +15,8 @@
     "alias": "Tab name",
     "reveal": "Show in file manager",
     "copyPath": "Copy path",
-    "closeOthers": "Close other tabs"
+    "closeOthers": "Close other tabs",
+    "worktreeOf": "Worktree of {{name}}"
   },
   "welcome": {
     "title": "Welcome to Arbor",
@@ -178,7 +179,9 @@
       "remote": "Add remote",
       "tags": "New tag at HEAD",
       "stashes": "Stash changes",
-      "worktrees": "New worktree"
+      "worktrees": "New worktree",
+      "gitflow": "Start a feature, release or hotfix",
+      "submodules": "Add a submodule"
     },
     "hiddenRef": "{{name}} is hidden from the graph",
     "soloActive_one": "Showing {{count}} branch only",
@@ -193,7 +196,8 @@
     "clearSelection": "Clear selection",
     "deleteSelected": "Delete",
     "worktrees": "Worktrees",
-    "submodules": "Submodules"
+    "submodules": "Submodules",
+    "gitflow": "Git Flow"
   },
   "toolbar": {
     "panel": "Panel",
@@ -676,7 +680,19 @@
       "notInitialized": "not initialized",
       "modified": "modified",
       "conflict": "conflict"
-    }
+    },
+    "addTitle": "Add a submodule…",
+    "addBody": "The repository is cloned into a folder of this one, and the new submodule is staged.",
+    "url": "Repository URL",
+    "add": "Add submodule",
+    "badUrl": "Enter the URL or path of a repository",
+    "folder": "Folder (optional)",
+    "added": "Submodule {{name}} added and staged",
+    "removeItem": "Remove submodule…",
+    "removeTitle": "Remove the submodule {{name}}?",
+    "removeBody": "Its folder is removed and the removal is staged. Its commits stay in the repository, so adding it again works offline. A submodule with uncommitted changes is not removed.",
+    "remove": "Remove",
+    "removed": "Submodule {{name}} removed; commit to record it"
   },
   "reset": {
     "title": "Reset {{branch}} to {{sha}}",
@@ -1005,5 +1021,76 @@
     "delete": "Delete",
     "deleteTitle": "Delete the profile {{name}}?",
     "deleteBody": "Commits already made keep their author. If it is active, Arbor goes back to your Git configuration."
+  },
+  "lfs": {
+    "installCommand": "Set up Git LFS",
+    "installed": "Git LFS is set up for this repository",
+    "trackTitle": "Store files in Git LFS…",
+    "trackBody": "Files matching this pattern are stored in Git LFS from now on. The pattern is added to .gitattributes, which you then commit.",
+    "pattern": "Pattern",
+    "track": "Store in LFS",
+    "badPattern": "Enter a pattern, for example *.psd",
+    "tracked": "{{pattern}} is now stored in Git LFS",
+    "untracked": "{{pattern}} is no longer stored in Git LFS",
+    "trackFile": "Store this type in Git LFS",
+    "pullCommand": "Download Git LFS files",
+    "pull": "Download",
+    "pulled": "Git LFS files downloaded",
+    "missing_one": "{{count}} file stored in Git LFS is not downloaded yet",
+    "missing_other": "{{count}} files stored in Git LFS are not downloaded yet"
+  },
+  "flow": {
+    "initTitle": "Set up Git Flow…",
+    "initBody": "Features and releases branch from the development branch; hotfixes from the production branch. Arbor uses the same settings as the git-flow extension.",
+    "mainBranch": "Production branch",
+    "developBranch": "Development branch",
+    "init": "Set up",
+    "ready": "Git Flow is set up",
+    "startTitle": "Start a Git Flow branch…",
+    "kinds": {
+      "feature": "Feature",
+      "release": "Release",
+      "hotfix": "Hotfix"
+    },
+    "hints": {
+      "feature": "New work, from the development branch",
+      "release": "Prepare a version, from the development branch",
+      "hotfix": "Urgent fix, from the production branch"
+    },
+    "next": "Next",
+    "start": {
+      "feature": "Start a feature",
+      "release": "Start a release",
+      "hotfix": "Start a hotfix"
+    },
+    "featureName": "Feature name",
+    "version": "Version",
+    "startButton": "Start",
+    "started": "{{branch}} created and checked out",
+    "finishItem": {
+      "feature": "Finish feature {{name}}",
+      "release": "Finish release {{name}}",
+      "hotfix": "Finish hotfix {{name}}"
+    },
+    "finishCurrent": "Finish the current Git Flow branch",
+    "finishTitle": {
+      "feature": "Finish the feature {{name}}?",
+      "release": "Finish the release {{name}}?",
+      "hotfix": "Finish the hotfix {{name}}?"
+    },
+    "finishBody": {
+      "feature": "It is merged into the development branch (with a merge commit), then deleted. A restore point keeps it.",
+      "release": "It is merged into the production branch, tagged, merged into the development branch, then deleted. A restore point keeps it."
+    },
+    "tagMessage": "Tag message (empty for a lightweight tag)",
+    "tagDefault": {
+      "release": "Release {{name}}",
+      "hotfix": "Hotfix {{name}}"
+    },
+    "finish": "Finish",
+    "finished": "{{name}} finished",
+    "finishedTagged": "{{name}} finished and tagged {{tag}}",
+    "stopped_one": "Stopped on a conflict in {{count}} file: resolve it, commit, then finish again",
+    "stopped_other": "Stopped on conflicts in {{count}} files: resolve them, commit, then finish again"
   }
 }

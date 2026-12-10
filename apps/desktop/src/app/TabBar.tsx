@@ -5,6 +5,7 @@ import {
   Code,
   Copy,
   FolderGit2,
+  GitFork,
   FolderOpen,
   House,
   Pencil,
@@ -16,7 +17,7 @@ import {
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { laneColor } from "@arbor/ui";
-import { tabTitle, useUi, type Tab } from "./store";
+import { tabGroup, tabTitle, useUi, type Tab } from "./store";
 import { Tip } from "../components/Tip";
 import { promptDialog } from "../components/Prompt";
 import { toast } from "../components/Toaster";
@@ -118,6 +119,10 @@ function TabMenu({ tab, children }: { tab: Tab; children: React.ReactNode }) {
   );
 }
 
+function baseName(path: string | null | undefined): string | null {
+  return path ? (path.split(/[\\/]/).filter(Boolean).at(-1) ?? path) : null;
+}
+
 export function TabBar() {
   const { t } = useTranslation();
   const tabs = useUi((s) => s.tabs);
@@ -189,8 +194,16 @@ export function TabBar() {
       <div ref={stripRef} className="flex min-w-0 items-end gap-0.5 overflow-x-auto">
         {tabs.map((tab, index) => {
           const active = tab.id === activeTabId;
+          // Worktree tabs take their repository's colour and are underlined together.
+          const group = tabGroup(tab);
           const color =
-            tab.kind === "repo" ? laneColor(hashIndex(tab.repo.name), laneTheme) : undefined;
+            tab.kind === "repo"
+              ? laneColor(hashIndex(baseName(tab.repo.worktreeOf) ?? tab.repo.name), laneTheme)
+              : undefined;
+          const grouped = group !== null && tabs.filter((x) => tabGroup(x) === group).length > 1;
+          const groupedWithNext =
+            grouped && tabGroup(tabs[index + 1] ?? tab) === group && index + 1 < tabs.length;
+          const isWorktree = tab.kind === "repo" && Boolean(tab.repo.worktreeOf);
           const button = (
             <div
               role="tab"
@@ -246,7 +259,16 @@ export function TabBar() {
                   style={{ background: color ?? "var(--accent)" }}
                 />
               )}
-              {tab.kind === "repo" ? (
+              {grouped && (
+                <span
+                  data-testid="tab-group"
+                  className={`absolute bottom-0 left-1 h-[2px] opacity-70 ${groupedWithNext ? "-right-[3px]" : "right-1"}`}
+                  style={{ background: color }}
+                />
+              )}
+              {isWorktree ? (
+                <GitFork size={14} style={{ color }} className="shrink-0" />
+              ) : tab.kind === "repo" ? (
                 <FolderGit2 size={14} style={{ color }} className="shrink-0" />
               ) : (
                 <House size={14} className="shrink-0" />
@@ -268,7 +290,20 @@ export function TabBar() {
             <TabMenu key={tab.id} tab={tab}>
               {tab.kind === "repo" ? (
                 <span className="flex">
-                  <Tip label={<span className="font-mono">{tab.repo.path}</span>}>{button}</Tip>
+                  <Tip
+                    label={
+                      <span>
+                        <span className="font-mono">{tab.repo.path}</span>
+                        {tab.repo.worktreeOf && (
+                          <span className="block text-fg-2">
+                            {t("tabs.worktreeOf", { name: baseName(tab.repo.worktreeOf) })}
+                          </span>
+                        )}
+                      </span>
+                    }
+                  >
+                    {button}
+                  </Tip>
                 </span>
               ) : (
                 <span className="flex">{button}</span>
