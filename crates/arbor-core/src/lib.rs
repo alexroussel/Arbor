@@ -24,6 +24,7 @@ pub mod search;
 pub mod signing;
 pub mod status;
 pub mod store;
+pub mod terminal;
 pub mod tools;
 pub mod watch;
 pub mod worktree;
