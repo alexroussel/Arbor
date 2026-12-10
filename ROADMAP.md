@@ -169,8 +169,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       (ours, theirs, editable output), per-hunk/per-line checkboxes, take both (order),
       prev/next conflict, base toggle, mark resolved, open in external tool
 - [x] 2.5 File history (rename-aware) and blame (age color bar, jump to commit); folder history
-- [ ] 2.6 Submodules, Git LFS, worktrees (grouped tabs), Git Flow, GPG/SSH signing with
-      verified badge, hooks output panel, `.gitignore` actions, patches, profiles, SSH key generation
+- [x] 2.6 Submodules, Git LFS, worktrees (grouped tabs), Git Flow, GPG/SSH signing with
+      verified badge, hooks output panel, `.gitignore` actions, patches, profiles, SSH key generation > Note: Git Flow is native (git-flow settings compatible), LFS goes through `git lfs`, > profiles override the identity with `-c` (ADR-021 to ADR-023). Checked in the mock and, > through IPC and screenshots, in the desktop app on a generated repository.
 - [ ] 2.7 Integrated terminal (`Alt/Option + T`): multiple tabs per repo/worktree, OS shell,
       dimmed when unfocused, graph refresh after git commands, simple git completion (bonus)
 
