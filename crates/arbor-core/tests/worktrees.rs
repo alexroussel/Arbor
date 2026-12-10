@@ -214,6 +214,10 @@ fn add_and_remove_submodules() {
     assert!(worktree::remove_submodule(&g, app.path(), "libs/a").is_err());
     git_in(&app.path().join("libs/a"), &["checkout", "--", "lib.txt"]);
 
+    // Only a submodule can be removed, and paths are never patterns.
+    assert!(worktree::remove_submodule(&g, app.path(), "app.txt").is_err());
+    assert!(worktree::remove_submodule(&g, app.path(), "*").is_err());
+    assert!(app.path().join("app.txt").exists());
     worktree::remove_submodule(&g, app.path(), "libs/a").unwrap();
     assert!(worktree::submodules(&g, app.path()).unwrap().is_empty());
     assert!(!app.path().join("libs/a/lib.txt").exists());

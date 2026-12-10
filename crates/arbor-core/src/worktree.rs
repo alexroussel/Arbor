@@ -253,11 +253,10 @@ pub fn submodules(git: &Git, repo: &Path) -> Result<Vec<Submodule>> {
 /// May fetch from the network.
 pub fn update_submodule(git: &Git, repo: &Path, path: &str) -> Result<()> {
     validate_submodule_path(path)?;
-    run(
-        git,
-        repo,
-        &["submodule", "update", "--init", "--recursive", "--", path],
-    )?;
+    git.command(["submodule", "update", "--init", "--recursive", "--", path])
+        .cwd(repo)
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .run()?;
     Ok(())
 }
 
@@ -301,9 +300,23 @@ pub fn add_submodule(
 /// kept and adding it again is offline.
 pub fn remove_submodule(git: &Git, repo: &Path, path: &str) -> Result<()> {
     validate_submodule_path(path)?;
-    if repo.join(path).join(".git").exists() {
-        run(git, repo, &["submodule", "deinit", "--", path])?;
+    // Paths are literal: "*" or ":(glob)…" must not select other files.
+    let literal = |args: &[&str]| {
+        git.command(args)
+            .cwd(repo)
+            .env("GIT_LITERAL_PATHSPECS", "1")
+            .run()
+    };
+    let entry = literal(&["ls-files", "-s", "-z", "--", path])?.stdout;
+    let is_gitlink = entry
+        .split('\0')
+        .any(|e| e.starts_with("160000 ") && e.split_once('\t').map(|(_, p)| p) == Some(path));
+    if !is_gitlink {
+        return Err(Error::InvalidInput(format!("not a submodule: {path}")));
     }
-    run(git, repo, &["rm", "-q", "--", path])?;
+    if repo.join(path).join(".git").exists() {
+        literal(&["submodule", "deinit", "--", path])?;
+    }
+    literal(&["rm", "-q", "--", path])?;
     Ok(())
 }
