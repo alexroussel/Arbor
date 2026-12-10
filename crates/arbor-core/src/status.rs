@@ -353,7 +353,8 @@ pub struct CommitRequest {
     pub summary: String,
     pub description: Option<String>,
     pub amend: bool,
-    pub sign: bool,
+    /// Sign (`-S`) or not (`--no-gpg-sign`); `None` follows `commit.gpgsign`.
+    pub sign: Option<bool>,
     pub skip_hooks: bool,
     /// `Name <email>` entries appended as `Co-authored-by:` trailers.
     pub co_authors: Vec<String>,
@@ -396,8 +397,10 @@ pub fn commit(git: &Git, repo: &Path, req: &CommitRequest) -> Result<String> {
     if req.amend {
         args.push("--amend");
     }
-    if req.sign {
-        args.push("-S");
+    match req.sign {
+        Some(true) => args.push("-S"),
+        Some(false) => args.push("--no-gpg-sign"),
+        None => {}
     }
     if req.skip_hooks {
         args.push("--no-verify");

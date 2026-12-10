@@ -559,6 +559,58 @@ async ignorePreview(path: string, pattern: string) : Promise<Result<string[], Ip
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The signature of commit `sha`, verified with the user's GPG / SSH setup.
+ */
+async commitSignature(path: string, sha: string) : Promise<Result<Signature, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("commit_signature", { path, sha }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The signing configuration in effect for `path`, or the global one.
+ */
+async signingConfig(path: string | null) : Promise<Result<SigningConfig, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("signing_config", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setSigningConfig(path: string | null, scope: ConfigScope, config: SigningConfig) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_signing_config", { path, scope, config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * SSH public keys in `~/.ssh` and GPG secret keys.
+ */
+async signingKeys() : Promise<Result<SigningKey[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("signing_keys") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Generates an Ed25519 key `~/.ssh/<name>`.
+ */
+async generateSshKey(name: string, comment: string, passphrase: string) : Promise<Result<GeneratedKey, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("generate_ssh_key", { name, comment, passphrase }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async stashPush(path: string, message: string | null, includeUntracked: boolean) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("stash_push", { path, message, includeUntracked }) };
@@ -1059,7 +1111,11 @@ message: string;
  */
 files: CommitFile[] }
 export type CommitFile = { path: string; oldPath: string | null; status: FileStatus; additions: number; deletions: number; binary: boolean }
-export type CommitRequest = { summary: string; description: string | null; amend: boolean; sign: boolean; skipHooks: boolean; 
+export type CommitRequest = { summary: string; description: string | null; amend: boolean; 
+/**
+ * Sign (`-S`) or not (`--no-gpg-sign`); `None` follows `commit.gpgsign`.
+ */
+sign: boolean | null; skipHooks: boolean; 
 /**
  * `Name <email>` entries appended as `Co-authored-by:` trailers.
  */
@@ -1068,6 +1124,15 @@ coAuthors: string[] }
  * Size of a commit's change against its first parent, for the graph's Changes column.
  */
 export type CommitStats = { sha: string; files: number; additions: number; deletions: number }
+export type ConfigScope = 
+/**
+ * The user's global configuration.
+ */
+"global" | 
+/**
+ * This repository only.
+ */
+"repository"
 /**
  * A conflicted file, as the merge tool shows it.
  */
@@ -1147,6 +1212,15 @@ export type FileDiff = { path: string; oldPath: string | null;
  */
 oldText: string; newText: string; binary: boolean; oldSize: number; newSize: number; hunks: Hunk[] }
 export type FileStatus = "added" | "modified" | "deleted" | "renamed" | "copied" | "typeChanged" | "untracked" | "conflicted"
+export type GeneratedKey = { 
+/**
+ * The public key file.
+ */
+path: string; 
+/**
+ * Its contents, to paste into the hosting service.
+ */
+publicKey: string }
 export type GitInfo = { 
 /**
  * `None` when git was not found.
@@ -1466,6 +1540,57 @@ added: number }
  * Which side to keep for a whole file.
  */
 export type Side = "ours" | "theirs"
+export type Signature = { status: SignatureStatus; format: SignatureFormat | null; 
+/**
+ * Who signed, as the key names them (e-mail for SSH, user id for GPG).
+ */
+signer: string | null; 
+/**
+ * Key id or fingerprint.
+ */
+key: string | null }
+export type SignatureFormat = "openpgp" | "ssh" | "x509"
+export type SignatureStatus = "unsigned" | 
+/**
+ * A good signature from a trusted key.
+ */
+"verified" | 
+/**
+ * Signed, but the key is unknown or untrusted here, or the tool to check it is missing.
+ */
+"unverified" | 
+/**
+ * The signature does not match the commit.
+ */
+"bad" | 
+/**
+ * Good, but made with a key that has since expired.
+ */
+"expired" | "revoked"
+/**
+ * How commits are signed, as git's configuration says.
+ */
+export type SigningConfig = { format: SignatureFormat; 
+/**
+ * `user.signingkey`: a GPG key id, or an SSH public key file or literal key.
+ */
+key: string | null; 
+/**
+ * `commit.gpgsign`: sign every commit.
+ */
+signCommits: boolean }
+/**
+ * A key the user can sign with.
+ */
+export type SigningKey = { format: SignatureFormat; 
+/**
+ * What goes in `user.signingkey`.
+ */
+id: string; 
+/**
+ * Human label: the user id of a GPG key, the comment of an SSH key.
+ */
+label: string }
 export type Submodule = { 
 /**
  * Path relative to the superproject root.

@@ -18,6 +18,7 @@ pub mod patch;
 pub mod remote;
 pub mod repo;
 pub mod search;
+pub mod signing;
 pub mod status;
 pub mod store;
 pub mod tools;

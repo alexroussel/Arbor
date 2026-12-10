@@ -20,6 +20,7 @@ use arbor_core::merge::{
 use arbor_core::patch::{self, ApplyOutcome};
 use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
+use arbor_core::signing::{self, ConfigScope, Signature, SigningConfig, SigningKey};
 use arbor_core::status::{self, CommitRequest, WorkingStatus};
 use arbor_core::worktree::{self, AddWorktree, Submodule, Worktree};
 use serde::{Deserialize, Serialize};
@@ -524,6 +525,107 @@ pub async fn ignore_preview(
 ) -> IpcResult<Vec<String>> {
     let git = state.git.clone();
     blocking(move || ignore::matching_untracked(&git, Path::new(&path), &pattern)).await
+}
+
+/// The signature of commit `sha`, verified with the user's GPG / SSH setup.
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_signature(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+) -> IpcResult<Signature> {
+    let git = state.git.clone();
+    blocking(move || signing::signature(&git, Path::new(&path), &sha)).await
+}
+
+/// The signing configuration in effect for `path`, or the global one.
+#[tauri::command]
+#[specta::specta]
+pub async fn signing_config(
+    state: State<'_, AppState>,
+    path: Option<String>,
+) -> IpcResult<SigningConfig> {
+    let git = state.git.clone();
+    blocking(move || signing::signing_config(&git, path.as_deref().map(Path::new))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_signing_config(
+    state: State<'_, AppState>,
+    path: Option<String>,
+    scope: ConfigScope,
+    config: SigningConfig,
+) -> IpcResult<()> {
+    let git = state.git.clone();
+    blocking(move || {
+        signing::set_signing_config(&git, path.as_deref().map(Path::new), scope, &config)
+    })
+    .await
+}
+
+fn ssh_dir(app: &AppHandle) -> IpcResult<PathBuf> {
+    use tauri::Manager;
+    let home = app.path().home_dir().map_err(|e| IpcError {
+        code: "io".into(),
+        message: e.to_string(),
+    })?;
+    Ok(home.join(".ssh"))
+}
+
+/// SSH public keys in `~/.ssh` and GPG secret keys.
+#[tauri::command]
+#[specta::specta]
+pub async fn signing_keys(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> IpcResult<Vec<SigningKey>> {
+    let git = state.git.clone();
+    let dir = ssh_dir(&app)?;
+    blocking(move || {
+        let mut keys = signing::ssh_keys(&dir);
+        keys.extend(signing::gpg_keys(&git));
+        Ok(keys)
+    })
+    .await
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GeneratedKey {
+    /// The public key file.
+    pub path: String,
+    /// Its contents, to paste into the hosting service.
+    pub public_key: String,
+}
+
+/// Generates an Ed25519 key `~/.ssh/<name>`.
+#[tauri::command]
+#[specta::specta]
+pub async fn generate_ssh_key(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    comment: String,
+    passphrase: String,
+) -> IpcResult<GeneratedKey> {
+    if name.is_empty()
+        || name.starts_with('.')
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    {
+        return Err(arbor_core::Error::InvalidInput(format!("invalid key name: {name}")).into());
+    }
+    let file = ssh_dir(&app)?.join(name);
+    let git = state.git.clone();
+    blocking(move || {
+        let path = signing::generate_ssh_key(&git, &file, &comment, &passphrase)?;
+        let public_key = std::fs::read_to_string(&path)?.trim().to_string();
+        Ok(GeneratedKey { path, public_key })
+    })
+    .await
 }
 
 fn tokio_oneshot<T>() -> (
