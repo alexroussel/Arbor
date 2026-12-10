@@ -922,5 +922,51 @@
     "applied_other": "Patch applied to {{count}} files; review and commit them",
     "conflicts_one": "Patch applied with a conflict in {{count}} file to resolve",
     "conflicts_other": "Patch applied with conflicts in {{count}} files to resolve"
+  },
+  "signing": {
+    "status": {
+      "verified": "Verified",
+      "unverified": "Unverified",
+      "expired": "Expired key",
+      "bad": "Bad signature",
+      "revoked": "Revoked key"
+    },
+    "statusHint": {
+      "verified": "Signed with a key you trust.",
+      "unverified": "Signed, but this computer cannot vouch for the key.",
+      "expired": "Signed with a key that has since expired.",
+      "bad": "The signature does not match this commit.",
+      "revoked": "Signed with a key that has been revoked."
+    },
+    "formats": {
+      "openpgp": "GPG",
+      "ssh": "SSH",
+      "x509": "X.509 (S/MIME)"
+    },
+    "signer": "Signer: {{name}}",
+    "key": "Key: {{key}}",
+    "format": "Signing format",
+    "keyLabel": "Signing key",
+    "defaultKey": "Git's default",
+    "noKeys": "No key of this kind found on this computer.",
+    "signCommits": "Sign every commit",
+    "signCommitsHint": "Saved in your global Git configuration (commit.gpgsign).",
+    "saved": "Signing settings saved"
+  },
+  "sshKey": {
+    "title": "SSH key",
+    "hint": "Creates an Ed25519 key in ~/.ssh, for signing commits or authenticating with a hosting service.",
+    "generate": "Generate a key…",
+    "name": "File name",
+    "comment": "Comment",
+    "passphrase": "Passphrase (optional)",
+    "passphraseHint": "Protects the private key; leave empty to skip.",
+    "confirm": "Repeat the passphrase",
+    "mismatch": "The passphrases differ.",
+    "badName": "Use letters, digits, dots, dashes and underscores.",
+    "done": "Key created: {{path}}",
+    "copy": "Copy the public key",
+    "next": "Add this public key to your hosting service (SSH keys, or signing keys for verified commits).",
+    "close": "Done"
   }
 }

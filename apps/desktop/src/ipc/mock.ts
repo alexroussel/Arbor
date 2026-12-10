@@ -9,6 +9,7 @@ import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
   BlameCommit,
+  SigningConfig,
   HistoryFile,
   CommitFile,
   RemoteInfo,
@@ -192,6 +193,7 @@ export function createMockBackend(
   });
 
   // Working tree of the demo repository.
+  let signing: SigningConfig = { format: "ssh", key: null, signCommits: false };
   const wt: { staged: FileChange[]; unstaged: FileChange[] } = {
     staged: [{ path: "src/theme.ts", oldPath: null, status: "added" }],
     unstaged: [
@@ -601,6 +603,43 @@ export function createMockBackend(
           gone: true,
         },
       ]);
+    },
+    async commitSignature(_path, sha) {
+      await delay(latency / 3);
+      const i = demoRows.findIndex((r) => r.sha === sha);
+      if (i < 0) return err("invalid_input", `unknown revision ${sha}`);
+      if (i % 3 === 2) return ok({ status: "unsigned", format: null, signer: null, key: null });
+      const verified = i % 3 === 0;
+      return ok({
+        status: verified ? "verified" : "unverified",
+        format: verified ? "ssh" : "openpgp",
+        signer: verified ? (demoRows[i]?.authorEmail ?? null) : null,
+        key: verified ? "SHA256:mJ3vbR8cK1y2PqT0aZ7d4H6nVw5xLs9eUfGiCkN0oQE" : "4AEE18F83AFDEB23",
+      });
+    },
+    async signingConfig() {
+      await delay(latency / 3);
+      return ok(signing);
+    },
+    async setSigningConfig(_path, _scope, config) {
+      await delay(latency / 3);
+      signing = config;
+      return ok(null);
+    },
+    async signingKeys() {
+      await delay(latency / 2);
+      return ok([
+        { format: "ssh", id: "~/.ssh/id_ed25519.pub", label: "id_ed25519.pub · demo@example.com" },
+        { format: "openpgp", id: "4AEE18F83AFDEB23", label: "Demo User <demo@example.com>" },
+      ]);
+    },
+    async generateSshKey(name, comment) {
+      await delay(latency * 2);
+      return ok({
+        path: `~/.ssh/${name}.pub`,
+        publicKey:
+          `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockKeyForTheDemoOnly0000000000000000 ${comment}`.trim(),
+      });
     },
     async commitDetails(_path, sha) {
       await delay(latency / 2);

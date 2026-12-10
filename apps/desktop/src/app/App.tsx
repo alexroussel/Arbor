@@ -14,6 +14,7 @@ import { DialogHost } from "../components/Prompt";
 import { CommandPalette } from "../components/CommandPalette";
 import { usePaletteSources } from "./usePaletteSources";
 import { useTabSession } from "./useTabSession";
+import { SshKeyDialog } from "../features/signing/SshKeyDialog";
 import { IgnoreDialog } from "../features/ignore/IgnoreDialog";
 import { AuthHelpDialog } from "../features/repo/AuthHelp";
 import { PreferencesDialog } from "../features/preferences/PreferencesDialog";
@@ -123,6 +124,7 @@ export function App() {
         <CommandPalette />
         <AuthHelpDialog />
         <IgnoreDialog />
+        <SshKeyDialog />
         <PreferencesDialog />
         <FolderDrop />
         <RepoManager />

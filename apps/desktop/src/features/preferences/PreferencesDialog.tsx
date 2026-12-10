@@ -33,6 +33,10 @@ import { formatKeys } from "../../lib/keys";
 import type { PullMode } from "../../ipc";
 import { LANGUAGE_NAMES } from "../../i18n";
 import { pickTool, useExternalTools } from "../tools/useExternalTools";
+import { useSigning } from "../signing/useSigning";
+import { useSshKeyDialog } from "../signing/SshKeyDialog";
+import { Button } from "@arbor/ui";
+import type { SignatureFormat } from "../../ipc";
 
 const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "general", icon: Settings2 },
@@ -123,6 +127,13 @@ function useRows(): Row[] {
   const ui = useUi();
   const git = useGitInfo();
   const tools = useExternalTools();
+  const signing = useSigning();
+  const showSshKey = useSshKeyDialog((s) => s.show);
+  const format = signing.config?.format ?? "openpgp";
+  const keyOptions = signing.keys.filter((k) => k.format === format);
+  const currentKey = signing.config?.key ?? "";
+  if (currentKey && !keyOptions.some((k) => k.id === currentKey))
+    keyOptions.unshift({ format, id: currentKey, label: currentKey });
 
   const pullModes: PullMode[] = ["fastForward", "fastForwardOnly", "rebase", "fetchAll"];
   const diffModes: DiffMode[] = ["hunk", "inline", "split"];
@@ -260,6 +271,70 @@ function useRows(): Row[] {
       label: t("prefs.forceLease"),
       hint: t("prefs.forceLeaseHint"),
       control: <span className="text-fg-2">{t("prefs.always")}</span>,
+    },
+    {
+      id: "signingFormat",
+      section: "git",
+      label: t("signing.format"),
+      control: (
+        <Select<SignatureFormat>
+          label={t("signing.format")}
+          value={format}
+          onChange={(f) => void signing.update({ format: f, key: null })}
+          options={(["openpgp", "ssh", "x509"] as const).map((f) => ({
+            value: f,
+            label: t(`signing.formats.${f}`),
+          }))}
+        />
+      ),
+    },
+    {
+      id: "signingKey",
+      section: "git",
+      label: t("signing.keyLabel"),
+      hint: keyOptions.length === 0 ? t("signing.noKeys") : undefined,
+      control: (
+        <Select<string>
+          label={t("signing.keyLabel")}
+          value={currentKey}
+          onChange={(key) => void signing.update({ key: key || null })}
+          options={[
+            { value: "", label: t("signing.defaultKey") },
+            ...keyOptions.map((k) => ({ value: k.id, label: k.label })),
+          ]}
+        />
+      ),
+    },
+    {
+      id: "signCommits",
+      section: "git",
+      label: t("signing.signCommits"),
+      hint: t("signing.signCommitsHint"),
+      control: (
+        <Switch
+          label={t("signing.signCommits")}
+          checked={signing.config?.signCommits ?? false}
+          onChange={(v) => void signing.update({ signCommits: v })}
+        />
+      ),
+    },
+    {
+      id: "sshKey",
+      section: "git",
+      label: t("sshKey.title"),
+      hint: t("sshKey.hint"),
+      control: (
+        <Button
+          variant="secondary"
+          onClick={() =>
+            showSshKey((path) => {
+              if (format === "ssh" && !currentKey) void signing.update({ key: path });
+            })
+          }
+        >
+          {t("sshKey.generate")}
+        </Button>
+      ),
     },
     {
       id: "language",

@@ -922,5 +922,51 @@
     "applied_other": "Patch appliqué à {{count}} fichiers ; vérifiez-les puis commitez",
     "conflicts_one": "Patch appliqué avec un conflit dans {{count}} fichier à résoudre",
     "conflicts_other": "Patch appliqué avec des conflits dans {{count}} fichiers à résoudre"
+  },
+  "signing": {
+    "status": {
+      "verified": "Vérifié",
+      "unverified": "Non vérifié",
+      "expired": "Clé expirée",
+      "bad": "Signature invalide",
+      "revoked": "Clé révoquée"
+    },
+    "statusHint": {
+      "verified": "Signé avec une clé de confiance.",
+      "unverified": "Signé, mais cet ordinateur ne peut pas garantir la clé.",
+      "expired": "Signé avec une clé expirée depuis.",
+      "bad": "La signature ne correspond pas à ce commit.",
+      "revoked": "Signé avec une clé révoquée."
+    },
+    "formats": {
+      "openpgp": "GPG",
+      "ssh": "SSH",
+      "x509": "X.509 (S/MIME)"
+    },
+    "signer": "Signataire : {{name}}",
+    "key": "Clé : {{key}}",
+    "format": "Format de signature",
+    "keyLabel": "Clé de signature",
+    "defaultKey": "Celle de Git par défaut",
+    "noKeys": "Aucune clé de ce type sur cet ordinateur.",
+    "signCommits": "Signer chaque commit",
+    "signCommitsHint": "Enregistré dans votre configuration Git globale (commit.gpgsign).",
+    "saved": "Réglages de signature enregistrés"
+  },
+  "sshKey": {
+    "title": "Clé SSH",
+    "hint": "Crée une clé Ed25519 dans ~/.ssh, pour signer les commits ou s'authentifier auprès d'un hébergeur.",
+    "generate": "Générer une clé…",
+    "name": "Nom du fichier",
+    "comment": "Commentaire",
+    "passphrase": "Phrase secrète (facultative)",
+    "passphraseHint": "Protège la clé privée ; laissez vide pour vous en passer.",
+    "confirm": "Répétez la phrase secrète",
+    "mismatch": "Les phrases secrètes diffèrent.",
+    "badName": "Lettres, chiffres, points, tirets et soulignés uniquement.",
+    "done": "Clé créée : {{path}}",
+    "copy": "Copier la clé publique",
+    "next": "Ajoutez cette clé publique chez votre hébergeur (clés SSH, ou clés de signature pour des commits vérifiés).",
+    "close": "Terminé"
   }
 }

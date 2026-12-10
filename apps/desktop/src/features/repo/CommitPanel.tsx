@@ -1,3 +1,4 @@
+import { SignatureBadge } from "../signing/SignatureBadge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -146,7 +147,14 @@ export function WipPanel({
   const setDraft = useDrafts((s) => s.setDraft);
   const [amend, setAmend] = useState(false);
   const [skipHooks, setSkipHooks] = useState(false);
-  const [sign, setSign] = useState(false);
+  const signing = useQuery({
+    queryKey: ["signing-config", path],
+    queryFn: async () => unwrap(await (await getBackend()).commands.signingConfig(path)),
+  });
+  /** The user's choice for this commit; `null` follows git's `commit.gpgsign`. */
+  const [signChoice, setSignChoice] = useState<boolean | null>(null);
+  const sign = signChoice ?? signing.data?.signCommits ?? false;
+  const setSign = (v: boolean) => setSignChoice(v);
   const [coAuthors, setCoAuthors] = useState<string[]>([]);
   const [showCoAuthors, setShowCoAuthors] = useState(false);
   const pushAfterCommit = useUi((s) => s.pushAfterCommit);
@@ -165,7 +173,7 @@ export function WipPanel({
         summary: draft.summary,
         description: draft.description || null,
         amend,
-        sign,
+        sign: signChoice,
         skipHooks,
         coAuthors,
       },
@@ -513,12 +521,13 @@ export function CommitInfoPanel({
             >
               {initials(row.authorName)}
             </span>
-            <div className="min-w-0 leading-tight">
+            <div className="min-w-0 flex-1 leading-tight">
               <div className="truncate font-medium">{row.authorName}</div>
               <div className="truncate text-fg-2">
                 {t("commit.authored", { date: fmt.format(new Date(row.authorTime * 1000)) })}
               </div>
             </div>
+            {row.kind === "commit" && <SignatureBadge path={path} sha={row.sha} />}
           </div>
           {data && data.committerTime !== data.authorTime && (
             <div className="mt-1.5 text-fg-2">
