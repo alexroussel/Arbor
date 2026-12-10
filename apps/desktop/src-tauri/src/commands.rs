@@ -11,11 +11,13 @@ use arbor_core::diff::{self, DiffTarget, FileDiff, LineRef, PartialOp};
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
 use arbor_core::history::{self, Blame, HistoryEntry};
+use arbor_core::ignore::{self, IgnoreScope};
 use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
 use arbor_core::merge::{
     self, MergeMode, MergePreview, OpOutcome, OpStatus, PausedAction, PausedState, RebasePlan,
     RebaseStep,
 };
+use arbor_core::patch::{self, ApplyOutcome};
 use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
 use arbor_core::status::{self, CommitRequest, WorkingStatus};
@@ -467,6 +469,61 @@ pub async fn save_patch(
     };
     std::fs::write(&target, patch).map_err(arbor_core::Error::from)?;
     Ok(Some(target.to_string_lossy().into_owned()))
+}
+
+/// Lets the user pick a patch file and applies it to the working tree (see
+/// `arbor_core::patch::apply_patch`); `None` when the dialog was cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn apply_patch_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    title: String,
+) -> IpcResult<Option<ApplyOutcome>> {
+    let (tx, rx) = tokio_oneshot();
+    app.dialog()
+        .file()
+        .set_title(title)
+        .add_filter("Patch", &["patch", "diff"])
+        .pick_file(move |file| {
+            let _ = tx.send(file.and_then(|f| f.into_path().ok()));
+        });
+    let Some(file) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+    write(&state, &path, move |git, repo| {
+        patch::apply_patch(git, repo, &file)
+    })
+    .await
+    .map(Some)
+}
+
+/// Appends `pattern` to `.gitignore` or `.git/info/exclude`; false when already there.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_ignore(
+    state: State<'_, AppState>,
+    path: String,
+    pattern: String,
+    scope: IgnoreScope,
+) -> IpcResult<bool> {
+    write(&state, &path, move |git, repo| {
+        ignore::add_ignore(git, repo, &pattern, scope)
+    })
+    .await
+}
+
+/// Untracked files `pattern` would ignore.
+#[tauri::command]
+#[specta::specta]
+pub async fn ignore_preview(
+    state: State<'_, AppState>,
+    path: String,
+    pattern: String,
+) -> IpcResult<Vec<String>> {
+    let git = state.git.clone();
+    blocking(move || ignore::matching_untracked(&git, Path::new(&path), &pattern)).await
 }
 
 fn tokio_oneshot<T>() -> (

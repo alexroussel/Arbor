@@ -525,6 +525,40 @@ async savePatch(path: string, sha: string, title: string, fileName: string) : Pr
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Lets the user pick a patch file and applies it to the working tree (see
+ * `arbor_core::patch::apply_patch`); `None` when the dialog was cancelled.
+ */
+async applyPatchFile(path: string, title: string) : Promise<Result<ApplyOutcome | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("apply_patch_file", { path, title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Appends `pattern` to `.gitignore` or `.git/info/exclude`; false when already there.
+ */
+async addIgnore(path: string, pattern: string, scope: IgnoreScope) : Promise<Result<boolean, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_ignore", { path, pattern, scope }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Untracked files `pattern` would ignore.
+ */
+async ignorePreview(path: string, pattern: string) : Promise<Result<string[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ignore_preview", { path, pattern }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async stashPush(path: string, message: string | null, includeUntracked: boolean) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("stash_push", { path, message, includeUntracked }) };
@@ -919,6 +953,15 @@ branch: string;
  * Create `branch` at `start` (default HEAD) instead of checking out an existing one.
  */
 create: boolean; start: string | null }
+export type ApplyOutcome = { 
+/**
+ * Files the patch touched.
+ */
+files: string[]; 
+/**
+ * Files left with conflict markers, to resolve in the merge tool.
+ */
+conflicts: string[] }
 /**
  * Someone who authored commits in the repository (co-author suggestions).
  */
@@ -1165,6 +1208,18 @@ header: string;
  * Lines with their `+`, `-` or ` ` prefix.
  */
 lines: string[] }
+/**
+ * Where an ignore pattern goes.
+ */
+export type IgnoreScope = 
+/**
+ * The `.gitignore` at the root of the working tree, shared through commits.
+ */
+"shared" | 
+/**
+ * `.git/info/exclude`, for this clone only.
+ */
+"local"
 /**
  * Both versions of an image, as `data:` URLs (`None` for a missing side).
  */
