@@ -474,14 +474,28 @@ export function createMockBackend(
       wt.unstaged = wt.unstaged.filter((f) => !paths.includes(f.path));
       return ok([`refs/arbor/backup/discard-${Math.floor(Date.now() / 1000)}`]);
     },
+    async listHooks() {
+      await delay(latency / 3);
+      return ok(["commit-msg", "pre-commit"]);
+    },
     async createCommit(_path, request) {
       await delay(latency);
       if (!request.summary.trim()) return err("invalid_input", "commit summary is empty");
       if (wt.staged.length === 0 && !request.amend)
         return err("git_failed", "nothing added to commit");
+      if (/wip/i.test(request.summary) && !request.skipHooks)
+        return err(
+          "git_failed",
+          'git exited with status Some(1): commit-msg: "WIP" commits are not allowed on main.\nRename the commit or tick Skip hooks.',
+        );
       wt.staged = [];
       journaled(request.amend ? "amend" : "commit", request.summary);
-      return ok("f".repeat(40));
+      return ok({
+        sha: "f".repeat(40),
+        hookOutput: request.skipHooks
+          ? ""
+          : "pre-commit: eslint … 3 files checked, no problems\npre-commit: prettier … ok",
+      });
     },
     async listWorktrees(path) {
       await delay(latency / 3);

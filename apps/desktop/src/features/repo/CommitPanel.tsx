@@ -1,3 +1,5 @@
+import { HookOutput } from "../hooks/HookOutput";
+import { hookText, useHookOutput } from "../hooks/store";
 import { SignatureBadge } from "../signing/SignatureBadge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button, Skeleton, laneColor } from "@arbor/ui";
 import {
+  IpcFailure,
   getBackend,
   unwrap,
   type DiffTarget,
@@ -125,6 +128,9 @@ function SectionHeader({
 }
 
 /** WIP mode: staging lists and the commit form. */
+
+/** Hooks that run during `git commit` and can stop it. */
+const COMMIT_HOOKS = ["pre-commit", "prepare-commit-msg", "commit-msg"];
 export function WipPanel({
   path,
   status,
@@ -152,6 +158,12 @@ export function WipPanel({
     queryFn: async () => unwrap(await (await getBackend()).commands.signingConfig(path)),
   });
   /** The user's choice for this commit; `null` follows git's `commit.gpgsign`. */
+  const hooks = useQuery({
+    queryKey: ["hooks", path],
+    queryFn: async () => unwrap(await (await getBackend()).commands.listHooks(path)),
+  });
+  const showHooks = useHookOutput((s) => s.show);
+  const clearHooks = useHookOutput((s) => s.clear);
   const [signChoice, setSignChoice] = useState<boolean | null>(null);
   const sign = signChoice ?? signing.data?.signCommits ?? false;
   const setSign = (v: boolean) => setSignChoice(v);
@@ -178,8 +190,10 @@ export function WipPanel({
         coAuthors,
       },
       {
-        onSuccess: (sha) => {
+        onSuccess: ({ sha, hookOutput }) => {
           toast.success(t("commit.done", { sha: sha.slice(0, 7) }));
+          if (hookOutput) showHooks(path, { op: "commit", output: hookOutput, failed: false });
+          else clearHooks(path);
           setDraft(draftKey, null);
           setAmend(false);
           setCoAuthors([]);
@@ -188,7 +202,17 @@ export function WipPanel({
           if (pushAfterCommit && status.branch)
             void ops.push({ hasUpstream: !!status.upstream, branch: status.branch });
         },
-        onError: fail,
+        onError: (e) => {
+          // A hook that stops the commit gets its output shown in full, not in a toast.
+          if (
+            !skipHooks &&
+            e instanceof IpcFailure &&
+            e.code === "git_failed" &&
+            hooks.data?.some((h) => COMMIT_HOOKS.includes(h))
+          )
+            showHooks(path, { op: "commit", output: hookText(e.message), failed: true });
+          else fail(e);
+        },
       },
     );
   };
@@ -378,6 +402,7 @@ export function WipPanel({
           )}
         </div>
       </div>
+      <HookOutput repo={path} />
       <form
         className="shrink-0 border-t border-border p-3"
         onSubmit={(e) => {

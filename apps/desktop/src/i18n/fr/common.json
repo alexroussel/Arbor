@@ -968,5 +968,16 @@
     "copy": "Copier la clé publique",
     "next": "Ajoutez cette clé publique chez votre hébergeur (clés SSH, ou clés de signature pour des commits vérifiés).",
     "close": "Terminé"
+  },
+  "hooks": {
+    "title": "Sortie des hooks",
+    "ran": {
+      "commit": "Message des hooks de commit"
+    },
+    "failed": {
+      "commit": "Un hook a arrêté le commit"
+    },
+    "copy": "Copier la sortie",
+    "dismiss": "Fermer"
   }
 }

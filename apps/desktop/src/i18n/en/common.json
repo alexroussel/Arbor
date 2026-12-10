@@ -968,5 +968,16 @@
     "copy": "Copy the public key",
     "next": "Add this public key to your hosting service (SSH keys, or signing keys for verified commits).",
     "close": "Done"
+  },
+  "hooks": {
+    "title": "Hook output",
+    "ran": {
+      "commit": "Commit hooks said"
+    },
+    "failed": {
+      "commit": "A commit hook stopped the commit"
+    },
+    "copy": "Copy the output",
+    "dismiss": "Dismiss"
   }
 }
