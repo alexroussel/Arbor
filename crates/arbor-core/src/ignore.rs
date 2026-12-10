@@ -46,6 +46,17 @@ pub fn ignore_file(git: &Git, repo: &Path, scope: IgnoreScope) -> Result<PathBuf
 pub fn add_ignore(git: &Git, repo: &Path, pattern: &str, scope: IgnoreScope) -> Result<bool> {
     let pattern = validate_pattern(pattern)?;
     let file = ignore_file(git, repo, scope)?;
+    // A cloned repository could ship the ignore file as a link to a file elsewhere.
+    match std::fs::symlink_metadata(&file) {
+        Ok(m) if !m.file_type().is_file() => {
+            return Err(Error::InvalidInput(format!(
+                "{} is not a regular file",
+                file.display()
+            )))
+        }
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
+    }
     let current = std::fs::read_to_string(&file).unwrap_or_default();
     if current.lines().any(|l| l.trim() == pattern) {
         return Ok(false);
@@ -57,6 +68,9 @@ pub fn add_ignore(git: &Git, repo: &Path, pattern: &str, scope: IgnoreScope) -> 
         .create(true)
         .append(true)
         .open(&file)?;
+    if !std::fs::symlink_metadata(&file)?.file_type().is_file() {
+        return Err(Error::InvalidInput(format!("{} changed", file.display())));
+    }
     let sep = if current.is_empty() || current.ends_with('\n') {
         ""
     } else {

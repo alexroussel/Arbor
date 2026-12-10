@@ -101,3 +101,21 @@ fn a_file_without_a_patch_is_refused() {
     assert!(patch::apply_patch(&git(), f.path(), &file).is_err());
     assert!(patch::apply_patch(&git(), f.path(), &f.path().join("missing.patch")).is_err());
 }
+
+#[test]
+fn ignoring_refuses_a_linked_ignore_file() {
+    let f = Fixture::new();
+    f.commit("a.txt", "a", "Add a");
+    let outside = f.path().join("../outside.txt");
+    std::fs::write(&outside, "keep\n").unwrap();
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&outside, f.path().join(".gitignore")).is_ok();
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_file(&outside, f.path().join(".gitignore")).is_ok();
+    if !linked {
+        eprintln!("symlinks unavailable here; skipped");
+        return;
+    }
+    assert!(ignore::add_ignore(&git(), f.path(), "*.log", IgnoreScope::Shared).is_err());
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "keep\n");
+}
