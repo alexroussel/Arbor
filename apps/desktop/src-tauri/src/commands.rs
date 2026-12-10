@@ -605,7 +605,6 @@ pub struct GeneratedKey {
 #[specta::specta]
 pub async fn generate_ssh_key(
     app: AppHandle,
-    state: State<'_, AppState>,
     name: String,
     comment: String,
     passphrase: String,
@@ -619,9 +618,8 @@ pub async fn generate_ssh_key(
         return Err(arbor_core::Error::InvalidInput(format!("invalid key name: {name}")).into());
     }
     let file = ssh_dir(&app)?.join(name);
-    let git = state.git.clone();
     blocking(move || {
-        let path = signing::generate_ssh_key(&git, &file, &comment, &passphrase)?;
+        let path = signing::generate_ssh_key(&file, &comment, &passphrase)?;
         let public_key = std::fs::read_to_string(&path)?.trim().to_string();
         Ok(GeneratedKey { path, public_key })
     })

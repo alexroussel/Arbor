@@ -311,59 +311,47 @@ fn no_window(cmd: &mut Command) {
 #[cfg(not(windows))]
 fn no_window(_: &mut Command) {}
 
-/// `ssh-keygen`: from PATH, else the copy that ships with Git for Windows.
-fn ssh_keygen(git: &Git) -> PathBuf {
-    let name = if cfg!(windows) {
-        "ssh-keygen.exe"
-    } else {
-        "ssh-keygen"
-    };
-    if let Some(paths) = std::env::var_os("PATH") {
-        if let Some(found) = std::env::split_paths(&paths)
-            .map(|d| d.join(name))
-            .find(|p| p.is_file())
-        {
-            return found;
-        }
-    }
-    if let Ok(out) = git.command(["--exec-path"]).run() {
-        // <git>/mingw64/libexec/git-core → <git>/usr/bin
-        let exec = PathBuf::from(out.stdout.trim());
-        if let Some(root) = exec.ancestors().nth(3) {
-            let candidate = root.join("usr").join("bin").join(name);
-            if candidate.is_file() {
-                return candidate;
-            }
-        }
-    }
-    PathBuf::from(name)
-}
-
 /// Generates an Ed25519 key pair at `file` (and `file.pub`) and returns the public key
 /// file. Refuses to overwrite an existing key. An empty passphrase leaves it unprotected.
-pub fn generate_ssh_key(git: &Git, file: &Path, comment: &str, passphrase: &str) -> Result<String> {
+///
+/// The key is made in-process rather than with `ssh-keygen`, so the passphrase never
+/// appears on a command line.
+pub fn generate_ssh_key(file: &Path, comment: &str, passphrase: &str) -> Result<String> {
+    use ssh_key::{rand_core::OsRng, Algorithm, LineEnding, PrivateKey};
+
     let public = PathBuf::from(format!("{}.pub", file.display()));
     if file.exists() || public.exists() {
         return Err(Error::DestinationNotEmpty(file.to_path_buf()));
     }
-    if comment.contains(['\n', '\0']) || passphrase.contains(['\n', '\0']) {
-        return Err(Error::InvalidInput("invalid comment or passphrase".into()));
+    if comment.contains(['\n', '\r', '\0']) {
+        return Err(Error::InvalidInput("invalid comment".into()));
     }
+    let key_error =
+        |e: ssh_key::Error| Error::InvalidInput(format!("could not create the key: {e}"));
+    let mut key = PrivateKey::random(&mut OsRng, Algorithm::Ed25519).map_err(key_error)?;
+    key.set_comment(comment);
+    let public_text = key.public_key().to_openssh().map_err(key_error)?;
+    if !passphrase.is_empty() {
+        key = key.encrypt(&mut OsRng, passphrase).map_err(key_error)?;
+    }
+    let private_text = key.to_openssh(LineEnding::LF).map_err(key_error)?;
+
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let mut cmd = Command::new(ssh_keygen(git));
-    cmd.args(["-q", "-t", "ed25519", "-C", comment, "-N", passphrase, "-f"])
-        .arg(file);
-    no_window(&mut cmd);
-    let out = cmd
-        .output()
-        .map_err(|e| Error::InvalidInput(format!("ssh-keygen could not run: {e}")))?;
-    if !out.status.success() || !public.is_file() {
-        return Err(Error::InvalidInput(
-            String::from_utf8_lossy(&out.stderr).trim().to_string(),
-        ));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
     }
+    {
+        use std::io::Write;
+        let mut f = options.open(file)?;
+        f.write_all(private_text.as_bytes())?;
+    }
+    std::fs::write(&public, format!("{public_text}\n"))?;
     Ok(public.to_string_lossy().into_owned())
 }
 

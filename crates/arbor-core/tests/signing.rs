@@ -48,14 +48,8 @@ fn an_ssh_signed_commit_verifies_once_the_signer_is_allowed() {
     f.commit("a.txt", "a", "Add a");
     let keys = f.path().join("../keys");
     let key = keys.join("id_ed25519");
-    let public = match signing::generate_ssh_key(&git(), &key, "fixture@example.invalid", "") {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("ssh-keygen unavailable ({e}); skipped");
-            return;
-        }
-    };
-    assert!(signing::generate_ssh_key(&git(), &key, "again", "").is_err());
+    let public = signing::generate_ssh_key(&key, "fixture@example.invalid", "").unwrap();
+    assert!(signing::generate_ssh_key(&key, "again", "").is_err());
     let listed = signing::ssh_keys(&keys);
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].id, public);
@@ -107,4 +101,35 @@ fn an_ssh_signed_commit_verifies_once_the_signer_is_allowed() {
     assert_eq!(s.status, SignatureStatus::Verified);
     assert_eq!(s.signer.as_deref(), Some("fixture@example.invalid"));
     assert!(s.key.is_some());
+}
+
+#[test]
+fn a_generated_key_with_a_passphrase_is_encrypted() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = dir.path().join("id_test");
+    let public = signing::generate_ssh_key(&key, "me@example.invalid", "correct horse").unwrap();
+    let private = std::fs::read_to_string(&key).unwrap();
+    assert!(private.starts_with("-----BEGIN OPENSSH PRIVATE KEY-----"));
+    let pubkey = std::fs::read_to_string(&public).unwrap();
+    assert!(
+        pubkey.starts_with("ssh-ed25519 ") && pubkey.trim_end().ends_with("me@example.invalid")
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&key).unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0);
+    }
+    // ssh-keygen, when present, can only read it back with the passphrase.
+    let derive = |pass: &str| {
+        std::process::Command::new("ssh-keygen")
+            .args(["-y", "-P", pass, "-f"])
+            .arg(&key)
+            .output()
+    };
+    if let Ok(right) = derive("correct horse") {
+        assert!(right.status.success());
+        assert!(String::from_utf8_lossy(&right.stdout).starts_with("ssh-ed25519 "));
+        assert!(!derive("wrong").unwrap().status.success());
+    }
 }
