@@ -96,6 +96,8 @@ interface Props {
   onDeleteSelection?: (names: string[]) => void;
   /** The pull requests section, shown after the remote branches; gets the filter text. */
   pullRequests?: (filter: string) => React.ReactNode;
+  /** Extra badge after a local branch name (the "merged" pill). */
+  branchBadge?: (branch: string) => React.ReactNode;
 }
 
 export function LeftPanel({
@@ -121,6 +123,7 @@ export function LeftPanel({
   onSelectionChange,
   onDeleteSelection,
   pullRequests,
+  branchBadge,
 }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -348,6 +351,7 @@ export function LeftPanel({
               {r.kind === "stash" ? (r.message ?? child.name) : child.name}
             </span>
             {r.hidden && <EyeOff size={12} aria-label={t("panel.hiddenRef", { name: r.short })} />}
+            {r.kind === "local" && branchBadge?.(r.short)}
             {r.kind === "local" && !r.hidden && <TrackingBadge branch={r.short} />}
           </button>
         );

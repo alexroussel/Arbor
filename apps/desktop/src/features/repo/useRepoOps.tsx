@@ -132,6 +132,57 @@ export function useRepoOps(path: string) {
       return ops.checkout(branch, "local");
     },
 
+    /**
+     * After a merge: deletes the pull request's local branch (with a restore point) and its
+     * branch on the remote, leaving it first for the base branch when it is checked out.
+     */
+    async cleanupPull(
+      pull: PullRequest,
+      remote: string,
+      refs: { local: string[]; remote: string[]; current: string | null },
+    ) {
+      const local = pull.headFork ? `pr/${pull.number}` : pull.headBranch;
+      const hasLocal = refs.local.includes(local);
+      const upstream = `${remote}/${pull.headBranch}`;
+      const hasRemote = !pull.headFork && refs.remote.includes(upstream);
+      if (!hasLocal && !hasRemote) {
+        toast.success(t("pulls.nothingToClean"));
+        return false;
+      }
+      const ok = await confirmDialog({
+        title: t("pulls.cleanupTitle", { number: pull.number }),
+        body: (
+          <>
+            <p>{t("pulls.cleanupBody")}</p>
+            <ul className="mt-2 rounded-ui bg-bg-2 px-3 py-1.5 font-mono text-[0.885rem]">
+              {hasLocal && <li className="truncate">{local}</li>}
+              {hasRemote && <li className="truncate">{upstream}</li>}
+            </ul>
+          </>
+        ),
+        confirm: t("refs.delete"),
+        danger: true,
+      });
+      if (!ok) return false;
+      if (hasLocal && refs.current === local) {
+        const moved = refs.local.includes(pull.baseBranch)
+          ? await ops.checkout(pull.baseBranch, "local")
+          : await ops.checkout(`${remote}/${pull.baseBranch}`, "remote");
+        if (!moved) return false;
+      }
+      const done = await act(
+        async () => {
+          const c = await commands();
+          // The local branch first: it gets a restore point, the remote one cannot.
+          if (hasLocal) unwrap(await c.deleteBranch(path, local, true));
+          if (hasRemote) unwrap(await c.deleteRemoteBranch(newOpId("delete"), path, upstream));
+          return true;
+        },
+        t("pulls.cleaned", { number: pull.number }),
+      );
+      return done === true;
+    },
+
     /** Refetches everything shown for the repository (after a command run elsewhere). */
     refresh,
     async stageAll() {

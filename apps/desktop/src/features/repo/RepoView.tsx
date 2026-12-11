@@ -20,7 +20,13 @@ import {
   Crosshair,
 } from "lucide-react";
 import { Skeleton } from "@arbor/ui";
-import { getBackend, type GraphRef, type GraphRow, type RepoInfo } from "../../ipc";
+import {
+  getBackend,
+  type GraphRef,
+  type GraphRow,
+  type PullRequest,
+  type RepoInfo,
+} from "../../ipc";
 import { DEFAULT_LAYOUT, useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { toast } from "../../components/Toaster";
@@ -84,7 +90,15 @@ import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
 import { useShortcut } from "../../app/useShortcut";
 import { useOpenInPalette } from "../tools/useExternalTools";
 import { TrackingContext, useBranchTracking } from "../graph/TrackingBadge";
-import { pullOfBranch, useCreatePull, usePulls } from "../pulls/usePulls";
+import {
+  mergedPullOfBranch,
+  pullOfBranch,
+  useCreatePull,
+  usePulls,
+  usePullView,
+} from "../pulls/usePulls";
+import { PullView } from "../pulls/PullView";
+import { MergedPill } from "../pulls/MergedPill";
 import { PullRequestSection } from "../pulls/PullRequestSection";
 import { CreatePullDialog } from "../pulls/CreatePullDialog";
 
@@ -232,9 +246,26 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const createPull = hosted
     ? (head: string, base?: string) => useCreatePull.getState().show(head, base ?? null)
     : undefined;
+  const shownPull = usePullView((s) => (hosted ? (s.byPath[repo.path] ?? null) : null));
+  const openPull = (p: PullRequest) => {
+    setOpenDiff(null);
+    closeHistory(repo.path);
+    usePullView.getState().show(repo.path, p.number);
+  };
+  const cleanupPull = (p: PullRequest) => {
+    if (!hosted) return;
+    void ops.cleanupPull(p, hosted.remote, {
+      local: localBranchNames,
+      remote: (meta.data?.refs ?? []).filter((r) => r.kind === "remote").map((r) => r.short),
+      current: branch,
+    });
+  };
   const menuCtx: MenuContext = {
     createPull,
     pullOf: (b) => pullOfBranch(prs.pulls, b),
+    mergedPullOf: (b) => mergedPullOfBranch(prs.pulls, b),
+    openPull: hosted ? openPull : undefined,
+    cleanupPull: hosted ? cleanupPull : undefined,
     ops,
     flow: flow.data ?? null,
     interactiveRebase: (onto, label) => {
@@ -566,11 +597,19 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                               onCheckout={(p) =>
                                 void ops.checkoutPull(p, hosted.remote, localBranchNames)
                               }
+                              onOpen={openPull}
+                              shownNumber={shownPull}
                               onCopy={(text) => ops.copy(text)}
                             />
                           )
                         : undefined
                     }
+                    branchBadge={(b) => {
+                      const merged = hosted ? mergedPullOfBranch(prs.pulls, b) : null;
+                      return merged ? (
+                        <MergedPill pull={merged} onClick={() => openPull(merged)} />
+                      ) : null;
+                    }}
                     onActivate={(r) =>
                       r.kind === "local"
                         ? void ops.checkout(r.short, "local")
@@ -686,6 +725,20 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     onClose={() => setOpenDiff(null)}
                   />
                 </Suspense>
+              ) : hosted && shownPull !== null ? (
+                <PullView
+                  key={shownPull}
+                  path={repo.path}
+                  hosted={hosted}
+                  number={shownPull}
+                  onClose={() => usePullView.getState().close(repo.path)}
+                  onCheckout={(p) => void ops.checkoutPull(p, hosted.remote, localBranchNames)}
+                  onCleanup={cleanupPull}
+                  onJump={(sha) => {
+                    usePullView.getState().close(repo.path);
+                    void jumpToCommit(sha);
+                  }}
+                />
               ) : meta.data ? (
                 meta.data.total === 0 && !wip ? (
                   <div className="flex h-full items-center justify-center text-fg-2">
@@ -734,6 +787,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                             interactiveRebase: menuCtx.interactiveRebase,
                             createPull,
                             pullOf: menuCtx.pullOf,
+                            openPull: menuCtx.openPull,
                             current: branch,
                             getRow: rows.getRow,
                             t,

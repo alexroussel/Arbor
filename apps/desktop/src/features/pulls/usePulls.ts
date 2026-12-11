@@ -58,8 +58,37 @@ export function usePulls(path: string) {
 
 /** The open pull request whose head is this local branch, if any. */
 export function pullOfBranch(pulls: PullRequest[], branch: string) {
-  return pulls.find((p) => !p.headFork && p.headBranch === branch) ?? null;
+  return pulls.find((p) => p.state === "open" && !p.headFork && p.headBranch === branch) ?? null;
 }
+
+/**
+ * The merged pull request of a local branch (`pr/<n>` for a fork's), when the branch has
+ * no open one: it can go.
+ */
+export function mergedPullOfBranch(pulls: PullRequest[], branch: string) {
+  if (pullOfBranch(pulls, branch)) return null;
+  return (
+    pulls.find(
+      (p) =>
+        p.state === "merged" &&
+        (p.headFork ? branch === `pr/${p.number}` : p.headBranch === branch),
+    ) ?? null
+  );
+}
+
+/** The pull request shown in place of the graph, per repository. */
+export const usePullView = create<{
+  byPath: Record<string, number | null>;
+  show: (path: string, number: number) => void;
+  close: (path: string) => void;
+}>((set) => ({
+  byPath: {},
+  show: (path, number) => set((s) => ({ byPath: { ...s.byPath, [path]: number } })),
+  close: (path) => set((s) => ({ byPath: { ...s.byPath, [path]: null } })),
+}));
+
+export const pullDetailKey = (path: string, number: number) =>
+  ["pull-request", path, number] as const;
 
 /** A pull request title from a branch name: `feature/sync-tasks` → `Sync tasks`. */
 export function titleFromBranch(branch: string): string {

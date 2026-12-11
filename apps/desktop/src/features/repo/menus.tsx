@@ -113,6 +113,12 @@ export interface MenuContext {
   createPull?: (head: string, base?: string) => void;
   /** The open pull request of a local branch. */
   pullOf?: (branch: string) => PullRequest | null;
+  /** The merged pull request of a local branch, which can be cleaned up. */
+  mergedPullOf?: (branch: string) => PullRequest | null;
+  /** Shows a pull request in place of the graph. */
+  openPull?: (p: PullRequest) => void;
+  /** Deletes a merged pull request's branch, locally and on the remote. */
+  cleanupPull?: (p: PullRequest) => void;
 }
 
 /** Hide / solo / pin items of a branch (the checked-out one cannot be hidden). */
@@ -325,20 +331,37 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
   );
 }
 
-/** "Create pull request", or "Open pull request #N" when the branch already has one. */
+/**
+ * "Create pull request", or "Show pull request #N" when the branch already has one, plus
+ * "Delete merged branch" once its pull request is merged.
+ */
 function PullItem({ branch, ctx }: { branch: string; ctx: MenuContext }) {
   const { t } = useTranslation();
   const open = ctx.pullOf?.(branch) ?? null;
+  const merged = open ? null : (ctx.mergedPullOf?.(branch) ?? null);
   if (open)
     return (
-      <Item icon={<GitPullRequestIcon size={13} />} onSelect={() => void openExternal(open.url)}>
+      <Item
+        icon={<GitPullRequestIcon size={13} />}
+        onSelect={() => (ctx.openPull ? ctx.openPull(open) : void openExternal(open.url))}
+      >
         {t("pulls.openNumber", { number: open.number })}
       </Item>
     );
   return (
-    <Item icon={<GitPullRequestCreateArrow size={13} />} onSelect={() => ctx.createPull?.(branch)}>
-      {t("pulls.createFrom", { name: branch })}
-    </Item>
+    <>
+      <Item
+        icon={<GitPullRequestCreateArrow size={13} />}
+        onSelect={() => ctx.createPull?.(branch)}
+      >
+        {t("pulls.createFrom", { name: branch })}
+      </Item>
+      {merged && ctx.cleanupPull && (
+        <Item icon={<Trash2 size={13} />} onSelect={() => ctx.cleanupPull?.(merged)} danger>
+          {t("pulls.cleanupNumber", { number: merged.number })}
+        </Item>
+      )}
+    </>
   );
 }
 
@@ -346,11 +369,13 @@ function PullItem({ branch, ctx }: { branch: string; ctx: MenuContext }) {
 export function PullMenu({
   pull,
   onCheckout,
+  onOpen,
   onCopy,
   children,
 }: {
   pull: PullRequest;
   onCheckout: () => void;
+  onOpen: () => void;
   onCopy: (text: string) => void;
   children: ReactNode;
 }) {
@@ -360,6 +385,9 @@ export function PullMenu({
       <Menu.Trigger asChild>{children}</Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className={contentClass}>
+          <Item icon={<GitPullRequestIcon size={13} />} onSelect={onOpen}>
+            {t("pulls.show")}
+          </Item>
           <Item icon={<Check size={13} />} onSelect={onCheckout}>
             {t("pulls.checkout", { number: pull.number })}
           </Item>

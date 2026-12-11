@@ -29,7 +29,9 @@ export function PullRequestSection({
   currentBranch,
   onCreate,
   onCheckout,
+  onOpen,
   onCopy,
+  shownNumber,
 }: {
   hosted: HostedRepo;
   pulls: PullRequest[];
@@ -38,20 +40,24 @@ export function PullRequestSection({
   currentBranch: string | null;
   onCreate: () => void;
   onCheckout: (p: PullRequest) => void;
+  onOpen: (p: PullRequest) => void;
   onCopy: (text: string) => void;
+  /** The pull request shown in place of the graph. */
+  shownNumber: number | null;
 }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const [open, setOpen] = useState(true);
   const text = filter.trim();
+  const open_ = pulls.filter((p) => p.state === "open");
   const shown = text
-    ? pulls.filter(
+    ? open_.filter(
         (p) =>
           fuzzyMatch(text, p.title) !== null ||
           fuzzyMatch(text, p.headBranch) !== null ||
           String(p.number).startsWith(text.replace(/^#/, "")),
       )
-    : pulls;
+    : open_;
 
   return (
     <section className="mb-1" aria-label={t("pulls.section")}>
@@ -65,7 +71,7 @@ export function PullRequestSection({
           <GitPullRequest size={12} />
           <span className="flex-1 text-left">{t("pulls.section")}</span>
           <span className="rounded-full bg-bg-3 px-1.5 font-medium tabular-nums">
-            {pulls.length}
+            {open_.length}
           </span>
         </button>
         <button
@@ -101,14 +107,22 @@ export function PullRequestSection({
           <p className="px-6 py-1 text-fg-3">{text ? t("panel.noMatch") : t("pulls.none")}</p>
         ) : (
           shown.map((p) => (
-            <PullMenu key={p.number} pull={p} onCheckout={() => onCheckout(p)} onCopy={onCopy}>
+            <PullMenu
+              key={p.number}
+              pull={p}
+              onCheckout={() => onCheckout(p)}
+              onOpen={() => onOpen(p)}
+              onCopy={onCopy}
+            >
               <button
                 className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-1.5 pl-[21px] text-left hover:bg-bg-3 ${
                   !p.headFork && p.headBranch === currentBranch
                     ? "font-medium text-fg-0"
                     : "text-fg-1"
-                }`}
+                } ${shownNumber === p.number ? "bg-bg-3" : ""}`}
+                aria-current={shownNumber === p.number || undefined}
                 title={tooltip(t, p, hosted)}
+                onClick={() => onOpen(p)}
                 onDoubleClick={() => onCheckout(p)}
               >
                 {p.draft ? (

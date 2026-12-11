@@ -43,6 +43,8 @@ export function dropActions(
     createPull?: (head: string, base: string) => void;
     /** The open pull request of a local branch, offered instead of a new one. */
     pullOf?: (branch: string) => PullRequest | null;
+    /** Shows a pull request in place of the graph. */
+    openPull?: (p: PullRequest) => void;
   },
 ): DropAction[] {
   const { ops, current, getRow, t } = ctx;
@@ -179,7 +181,7 @@ export function dropActions(
         ? {
             label: t("pulls.openNumber", { number: existing.number }),
             icon: icon(GitPullRequestCreateArrow),
-            run: () => void openExternal(existing.url),
+            run: () => (ctx.openPull ? ctx.openPull(existing) : void openExternal(existing.url)),
           }
         : {
             label: t("drag.createPull", { source: S.label, target: T.label }),
