@@ -1,5 +1,5 @@
-//! Pull requests: remote URL parsing, listing and creating against a fake GitHub, fetching
-//! a pull request's head from a local bare remote.
+//! Pull requests: remote URL parsing; listing, creating, reading, reviewing, commenting on
+//! and merging against a fake GitHub; fetching a pull request's head from a local bare remote.
 
 mod common;
 
@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex};
 
 use arbor_core::git_exec::CancelToken;
 use arbor_core::hosting::{self, Account, ProviderKind};
-use arbor_core::pulls::{self, ChecksState, NewPull, ReviewState};
+use arbor_core::pulls::{
+    self, ChecksState, MergeMethod, NewPull, PullState, ReviewEvent, ReviewState,
+};
 use arbor_core::remote::RemoteInfo;
 use common::{git, Fixture};
 
@@ -139,7 +141,11 @@ const LIST: &str = r#"{"data":{"repository":{"pullRequests":{"nodes":[
   "updatedAt":"2026-11-01T10:00:00Z","headRefName":"docs","headRefOid":"def","baseRefName":"main",
   "isCrossRepository":true,"author":null,"headRepository":{"nameWithOwner":"them/app"},
   "labels":{"nodes":[]},"reviewRequests":{"nodes":[]},"latestReviews":{"nodes":[]},
-  "commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]}}}}"#;
+  "commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]},
+ "merged":{"nodes":[{"number":5,"title":"Old","url":"https://gh/me/app/pull/5","state":"MERGED",
+  "isDraft":false,"updatedAt":"2026-10-01T10:00:00Z","headRefName":"old","headRefOid":"0a",
+  "baseRefName":"main","isCrossRepository":false,"author":{"login":"ada"},
+  "headRepository":{"nameWithOwner":"me/app"}}]}}}}"#;
 
 #[test]
 fn open_pull_requests_are_listed_with_checks_and_reviews() {
@@ -157,7 +163,15 @@ fn open_pull_requests_are_listed_with_checks_and_reviews() {
     let a = account(&host);
     let prs = pulls::list_pull_requests(&agent, &a, "t", "me", "app").unwrap();
     assert!(log.lock().unwrap()[0].contains("pullRequests"));
-    assert_eq!(prs.len(), 2);
+    assert_eq!(prs.len(), 3);
+    assert_eq!(
+        prs.iter().map(|p| (p.number, p.state)).collect::<Vec<_>>(),
+        [
+            (12, PullState::Open),
+            (9, PullState::Open),
+            (5, PullState::Merged)
+        ]
+    );
     let p = &prs[0];
     assert_eq!(
         (p.number, p.head_branch.as_str(), p.base_branch.as_str()),
@@ -306,4 +320,129 @@ fn a_pull_request_head_is_fetched_into_a_local_branch() {
         |_| {}
     )
     .is_err());
+}
+
+const DETAIL: &str = r#"{"data":{"repository":{"mergeCommitAllowed":true,"squashMergeAllowed":true,
+ "rebaseMergeAllowed":false,"pullRequest":{"number":12,"title":"Add sync",
+ "url":"https://gh/me/app/pull/12","state":"OPEN","isDraft":false,"updatedAt":"2026-12-01T10:00:00Z",
+ "createdAt":"2026-11-30T10:00:00Z","body":"Syncs tasks.","mergeable":"MERGEABLE",
+ "viewerDidAuthor":false,"additions":40,"deletions":3,"headRefName":"feature/sync",
+ "headRefOid":"1111111111111111111111111111111111111111","baseRefName":"main",
+ "isCrossRepository":false,"author":{"login":"ada"},"headRepository":{"nameWithOwner":"me/app"},
+ "labels":{"nodes":[]},"reviewRequests":{"nodes":[]},
+ "latestReviews":{"nodes":[{"author":{"login":"dee"},"state":"APPROVED"}]},
+ "commits":{"totalCount":2,"nodes":[
+   {"commit":{"oid":"aaa","messageHeadline":"Start sync","authoredDate":"2026-11-30T09:00:00Z",
+     "author":{"name":"Ada L","user":{"login":"ada"}},"statusCheckRollup":{"state":"FAILURE"}}},
+   {"commit":{"oid":"bbb","messageHeadline":"Finish sync","authoredDate":"2026-11-30T09:30:00Z",
+     "author":{"name":"Guest","user":null},"statusCheckRollup":{"state":"SUCCESS"}}}]},
+ "files":{"totalCount":1,"nodes":[{"path":"src/sync.ts","additions":40,"deletions":3,"changeType":"ADDED"}]},
+ "comments":{"nodes":[{"author":{"login":"bob"},"body":"Nice","createdAt":"2026-12-01T08:00:00Z"}]},
+ "reviews":{"nodes":[
+   {"author":{"login":"dee"},"body":"","state":"APPROVED","submittedAt":"2026-12-01T09:00:00Z"},
+   {"author":{"login":"cy"},"body":"","state":"COMMENTED","submittedAt":"2026-12-01T07:00:00Z"},
+   {"author":{"login":"cy"},"body":"Why?","state":"COMMENTED","submittedAt":"2026-11-30T12:00:00Z"}]}}}}}"#;
+
+#[test]
+fn a_pull_request_is_read_in_full() {
+    let (host, log) = server(Arc::new(|url: &str, body: &str| {
+        match url {
+        "/api/graphql" if body.contains("\"number\":12") => (200, DETAIL.into()),
+        "/api/graphql" => (
+            200,
+            r#"{"data":{"repository":{"pullRequest":null}},"errors":[{"message":"Could not resolve to a PullRequest with the number of 99."}]}"#.into(),
+        ),
+        _ => (404, "{}".into()),
+    }
+    }));
+    let agent = hosting::http_agent();
+    let a = account(&host);
+    let d = pulls::pull_request_detail(&agent, &a, "t", "me", "app", 12).unwrap();
+    assert!(log.lock().unwrap()[0].contains("pullRequest(number:$number)"));
+    assert_eq!((d.pull.number, d.pull.state), (12, PullState::Open));
+    assert_eq!(
+        d.pull.checks,
+        Some(ChecksState::Success),
+        "checks of the last commit"
+    );
+    assert_eq!(d.merge_methods, [MergeMethod::Merge, MergeMethod::Squash]);
+    assert_eq!((d.mergeable, d.viewer_is_author), (Some(true), false));
+    assert_eq!((d.total_commits, d.commits.len()), (2, 2));
+    assert_eq!(d.commits[1].author.as_deref(), Some("Guest"));
+    assert_eq!(d.files[0].change, "added");
+    // Oldest first; the empty "commented" review is left out, the approval is kept.
+    let entries: Vec<_> = d
+        .comments
+        .iter()
+        .map(|c| (c.author.as_deref().unwrap_or(""), c.review))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("cy", Some(ReviewState::Commented)),
+            ("bob", None),
+            ("dee", Some(ReviewState::Approved))
+        ]
+    );
+    let err = pulls::pull_request_detail(&agent, &a, "t", "me", "app", 99).unwrap_err();
+    assert!(err.to_string().contains("number of 99"), "{err}");
+}
+
+#[test]
+fn pull_requests_are_reviewed_commented_and_merged() {
+    let (host, log) = server(Arc::new(|url: &str, body: &str| match url {
+        "/api/v3/repos/me/app/pulls/12/reviews" => (200, "{}".into()),
+        "/api/v3/repos/me/app/issues/12/comments" => (201, "{}".into()),
+        "/api/v3/repos/me/app/pulls/12/merge" if body.contains("\"sha\":\"1111") => {
+            (200, r#"{"merged":true}"#.into())
+        }
+        "/api/v3/repos/me/app/pulls/12/merge" => (
+            409,
+            r#"{"message":"Head branch was modified. Review and try the merge again."}"#.into(),
+        ),
+        _ => (404, "{}".into()),
+    }));
+    let agent = hosting::http_agent();
+    let a = account(&host);
+    let last = |log: &Arc<Mutex<Vec<String>>>| log.lock().unwrap().last().cloned().unwrap();
+
+    pulls::review_pull_request(&agent, &a, "t", "me", "app", 12, ReviewEvent::Approve, " ")
+        .unwrap();
+    assert_eq!(last(&log), r#"{"event":"APPROVE"}"#);
+    pulls::review_pull_request(
+        &agent,
+        &a,
+        "t",
+        "me",
+        "app",
+        12,
+        ReviewEvent::RequestChanges,
+        "Rename it",
+    )
+    .unwrap();
+    assert!(last(&log).contains(r#""event":"REQUEST_CHANGES""#));
+    pulls::comment_pull_request(&agent, &a, "t", "me", "app", 12, " Thanks ").unwrap();
+    assert_eq!(last(&log), r#"{"body":"Thanks"}"#);
+
+    let sha = "1".repeat(40);
+    pulls::merge_pull_request(&agent, &a, "t", "me", "app", 12, MergeMethod::Squash, &sha).unwrap();
+    assert!(last(&log).contains(r#""merge_method":"squash""#));
+    let other = "2".repeat(40);
+    let err =
+        pulls::merge_pull_request(&agent, &a, "t", "me", "app", 12, MergeMethod::Merge, &other)
+            .unwrap_err();
+    assert!(
+        err.to_string().contains("Head branch was modified"),
+        "{err}"
+    );
+
+    // Checked before any request.
+    let before = log.lock().unwrap().len();
+    let bad = [
+        pulls::review_pull_request(&agent, &a, "t", "me", "app", 12, ReviewEvent::Comment, " "),
+        pulls::comment_pull_request(&agent, &a, "t", "me", "app", 12, ""),
+        pulls::merge_pull_request(&agent, &a, "t", "me", "app", 12, MergeMethod::Merge, "-x"),
+    ];
+    assert!(bad.iter().all(Result::is_err));
+    assert_eq!(log.lock().unwrap().len(), before);
 }

@@ -1,5 +1,6 @@
 //! Pull requests on GitHub (and GitHub Enterprise): find the repository behind a remote,
-//! list open pull requests with their checks and reviews, create one, fetch one locally.
+//! list open (and recently merged) pull requests with their checks and reviews, create one,
+//! fetch one locally, read one in full, review, comment on and merge it.
 
 use std::path::Path;
 
@@ -138,11 +139,21 @@ pub struct Label {
     pub color: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum PullState {
+    Open,
+    Merged,
+    Closed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct PullRequest {
     pub number: u32,
+    pub state: PullState,
     pub title: String,
     pub url: String,
     pub author: Option<String>,
@@ -195,12 +206,15 @@ fn s(v: &Value, p: &str) -> Option<String> {
 
 const LIST_QUERY: &str = "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){\
 pullRequests(states:OPEN,first:50,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{\
-number title url isDraft updatedAt headRefName headRefOid baseRefName isCrossRepository \
+number title url state isDraft updatedAt headRefName headRefOid baseRefName isCrossRepository \
 author{login} headRepository{nameWithOwner} \
 labels(first:10){nodes{name color}} \
 reviewRequests(first:10){nodes{requestedReviewer{...on User{login} ...on Team{name}}}} \
 latestReviews(first:10){nodes{author{login} state}} \
-commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}";
+commits(last:1){nodes{commit{statusCheckRollup{state}}}}}} \
+merged:pullRequests(states:MERGED,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{\
+number title url state isDraft updatedAt headRefName headRefOid baseRefName isCrossRepository \
+author{login} headRepository{nameWithOwner}}}}}";
 
 fn pull_from(v: &Value) -> Option<PullRequest> {
     let nodes = |p: &str| {
@@ -240,8 +254,14 @@ fn pull_from(v: &Value) -> Option<PullRequest> {
         .get("isCrossRepository")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let state = match s(v, "/state").as_deref() {
+        Some("MERGED") => PullState::Merged,
+        Some("CLOSED") => PullState::Closed,
+        _ => PullState::Open,
+    };
     Some(PullRequest {
         number: u32::try_from(v.get("number")?.as_u64()?).ok()?,
+        state,
         title: s(v, "/title")?,
         url: s(v, "/url")?,
         author: s(v, "/author/login"),
@@ -271,7 +291,8 @@ fn pull_from(v: &Value) -> Option<PullRequest> {
     })
 }
 
-/// Open pull requests of a repository, most recently updated first (at most 50).
+/// Open pull requests of a repository, most recently updated first (at most 50), then the
+/// 30 most recently merged ones (with fewer details: no labels, reviews nor checks).
 pub fn list_pull_requests(
     agent: &ureq::Agent,
     a: &Account,
@@ -279,11 +300,7 @@ pub fn list_pull_requests(
     owner: &str,
     name: &str,
 ) -> Result<Vec<PullRequest>> {
-    if a.kind != ProviderKind::Github {
-        return Err(Error::InvalidInput(
-            "pull requests need a GitHub account for now".into(),
-        ));
-    }
+    require_github(a)?;
     let url = graphql_url(a);
     let mut resp = agent
         .post(&url)
@@ -301,12 +318,17 @@ pub fn list_pull_requests(
             .unwrap_or_else(|| "the repository was not found with this account".into());
         return Err(Error::InvalidInput(message));
     }
-    Ok(v.pointer("/data/repository/pullRequests/nodes")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(pull_from)
-        .collect())
+    let nodes = |p: &str| {
+        v.pointer(p)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(pull_from)
+            .collect::<Vec<_>>()
+    };
+    let mut all = nodes("/data/repository/pullRequests/nodes");
+    all.extend(nodes("/data/repository/merged/nodes"));
+    Ok(all)
 }
 
 /// A pull request that was just opened.
@@ -330,6 +352,16 @@ pub struct NewPull {
     pub draft: bool,
 }
 
+fn require_github(a: &Account) -> Result<()> {
+    if a.kind == ProviderKind::Github {
+        Ok(())
+    } else {
+        Err(Error::InvalidInput(
+            "pull requests need a GitHub account for now".into(),
+        ))
+    }
+}
+
 /// Opens a pull request.
 pub fn create_pull_request(
     agent: &ureq::Agent,
@@ -339,11 +371,7 @@ pub fn create_pull_request(
     name: &str,
     pr: &NewPull,
 ) -> Result<CreatedPull> {
-    if a.kind != ProviderKind::Github {
-        return Err(Error::InvalidInput(
-            "pull requests need a GitHub account for now".into(),
-        ));
-    }
+    require_github(a)?;
     let title = pr.title.trim();
     if title.is_empty() {
         return Err(Error::InvalidInput("the pull request needs a title".into()));
@@ -418,4 +446,370 @@ pub fn fetch_pull_request(
         }
         other => other.map(|_| ()),
     }
+}
+
+/// A commit of a pull request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PullCommit {
+    pub sha: String,
+    pub summary: String,
+    /// Login when the author has an account, else the commit's author name.
+    pub author: Option<String>,
+    pub date: String,
+}
+
+/// A file changed by a pull request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PullFile {
+    pub path: String,
+    pub additions: u32,
+    pub deletions: u32,
+    /// `added`, `deleted`, `modified`, `renamed`, `copied` or `changed`.
+    pub change: String,
+}
+
+/// A conversation entry: a comment, or a review with its verdict.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PullComment {
+    pub author: Option<String>,
+    /// Markdown, shown as plain text.
+    pub body: String,
+    pub date: String,
+    /// The verdict, for a review.
+    pub review: Option<ReviewState>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum MergeMethod {
+    Merge,
+    Squash,
+    Rebase,
+}
+
+/// Everything the pull request view shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PullDetail {
+    pub pull: PullRequest,
+    pub body: String,
+    pub created_at: String,
+    pub additions: u32,
+    pub deletions: u32,
+    /// `None` while the provider is still computing it.
+    pub mergeable: Option<bool>,
+    /// The merge methods the repository allows.
+    pub merge_methods: Vec<MergeMethod>,
+    /// The signed-in user opened it (and so cannot approve it).
+    pub viewer_is_author: bool,
+    /// Commits, oldest first (at most 100); `total_commits` counts them all.
+    pub commits: Vec<PullCommit>,
+    pub total_commits: u32,
+    /// Changed files (at most 100); `total_files` counts them all.
+    pub files: Vec<PullFile>,
+    pub total_files: u32,
+    /// Comments and reviews with a body, oldest first.
+    pub comments: Vec<PullComment>,
+}
+
+const DETAIL_QUERY: &str = "query($owner:String!,$name:String!,$number:Int!){\
+repository(owner:$owner,name:$name){mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed \
+pullRequest(number:$number){number title url state isDraft updatedAt createdAt body mergeable \
+viewerDidAuthor additions deletions headRefName headRefOid baseRefName isCrossRepository \
+author{login} headRepository{nameWithOwner} \
+labels(first:10){nodes{name color}} \
+reviewRequests(first:10){nodes{requestedReviewer{...on User{login} ...on Team{name}}}} \
+latestReviews(first:10){nodes{author{login} state}} \
+commits(last:100){totalCount nodes{commit{oid messageHeadline authoredDate \
+author{name user{login}} statusCheckRollup{state}}}} \
+files(first:100){totalCount nodes{path additions deletions changeType}} \
+comments(last:50){nodes{author{login} body createdAt}} \
+reviews(last:50){nodes{author{login} body state submittedAt}}}}}";
+
+fn u32_at(v: &Value, p: &str) -> u32 {
+    v.pointer(p)
+        .and_then(Value::as_u64)
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(0)
+}
+
+fn array<'a>(v: &'a Value, p: &str) -> &'a [Value] {
+    v.pointer(p)
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+}
+
+/// One pull request in full.
+pub fn pull_request_detail(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    owner: &str,
+    name: &str,
+    number: u32,
+) -> Result<PullDetail> {
+    require_github(a)?;
+    let url = graphql_url(a);
+    let mut resp = agent
+        .post(&url)
+        .header("Authorization", &auth_header(a.kind, &a.login, token))
+        .header("Accept", "application/json")
+        .send_json(json!({
+            "query": DETAIL_QUERY,
+            "variables": { "owner": owner, "name": name, "number": number },
+        }))
+        .map_err(|e| Error::Http(e.to_string()))?;
+    let status = resp.status().as_u16();
+    if !(200..300).contains(&status) {
+        return Err(status_error(status, &url));
+    }
+    let v = read_body(&mut resp)?;
+    let repo = v.pointer("/data/repository").unwrap_or(&Value::Null);
+    let pr = repo.get("pullRequest").unwrap_or(&Value::Null);
+    if pr.is_null() {
+        let message = s(&v, "/errors/0/message")
+            .unwrap_or_else(|| format!("pull request #{number} was not found"));
+        return Err(Error::InvalidInput(message));
+    }
+    let commit_nodes = array(pr, "/commits/nodes");
+    // The list reads the checks of `commits(last:1)`: here, of the last of the 100.
+    let summary = pull_from(&json!({
+        "commits": { "nodes": commit_nodes.last().into_iter().collect::<Vec<_>>() },
+        "number": pr.get("number"), "title": pr.get("title"), "url": pr.get("url"),
+        "state": pr.get("state"), "isDraft": pr.get("isDraft"), "updatedAt": pr.get("updatedAt"),
+        "headRefName": pr.get("headRefName"), "headRefOid": pr.get("headRefOid"),
+        "baseRefName": pr.get("baseRefName"), "isCrossRepository": pr.get("isCrossRepository"),
+        "author": pr.get("author"), "headRepository": pr.get("headRepository"),
+        "labels": pr.get("labels"), "reviewRequests": pr.get("reviewRequests"),
+        "latestReviews": pr.get("latestReviews"),
+    }))
+    .ok_or_else(|| Error::Http("unexpected answer for the pull request".into()))?;
+
+    let mut merge_methods = Vec::new();
+    for (field, method) in [
+        ("mergeCommitAllowed", MergeMethod::Merge),
+        ("squashMergeAllowed", MergeMethod::Squash),
+        ("rebaseMergeAllowed", MergeMethod::Rebase),
+    ] {
+        if repo.get(field).and_then(Value::as_bool).unwrap_or(false) {
+            merge_methods.push(method);
+        }
+    }
+    let commits = commit_nodes
+        .iter()
+        .filter_map(|c| {
+            Some(PullCommit {
+                sha: s(c, "/commit/oid")?,
+                summary: s(c, "/commit/messageHeadline").unwrap_or_default(),
+                author: s(c, "/commit/author/user/login").or_else(|| s(c, "/commit/author/name")),
+                date: s(c, "/commit/authoredDate").unwrap_or_default(),
+            })
+        })
+        .collect();
+    let files = array(pr, "/files/nodes")
+        .iter()
+        .filter_map(|f| {
+            Some(PullFile {
+                path: s(f, "/path")?,
+                additions: u32_at(f, "/additions"),
+                deletions: u32_at(f, "/deletions"),
+                change: s(f, "/changeType").unwrap_or_default().to_ascii_lowercase(),
+            })
+        })
+        .collect();
+    let mut comments: Vec<PullComment> = array(pr, "/comments/nodes")
+        .iter()
+        .map(|c| PullComment {
+            author: s(c, "/author/login"),
+            body: s(c, "/body").unwrap_or_default(),
+            date: s(c, "/createdAt").unwrap_or_default(),
+            review: None,
+        })
+        .collect();
+    for r in array(pr, "/reviews/nodes") {
+        let review = match s(r, "/state").as_deref() {
+            Some("APPROVED") => ReviewState::Approved,
+            Some("CHANGES_REQUESTED") => ReviewState::ChangesRequested,
+            Some("COMMENTED") => ReviewState::Commented,
+            _ => continue,
+        };
+        let body = s(r, "/body").unwrap_or_default();
+        // A bare "commented" review is the envelope of line comments: nothing to show.
+        if review == ReviewState::Commented && body.trim().is_empty() {
+            continue;
+        }
+        comments.push(PullComment {
+            author: s(r, "/author/login"),
+            body,
+            date: s(r, "/submittedAt").unwrap_or_default(),
+            review: Some(review),
+        });
+    }
+    // ISO 8601 UTC dates sort as text.
+    comments.sort_by(|x, y| x.date.cmp(&y.date));
+
+    Ok(PullDetail {
+        pull: summary,
+        body: s(pr, "/body").unwrap_or_default(),
+        created_at: s(pr, "/createdAt").unwrap_or_default(),
+        additions: u32_at(pr, "/additions"),
+        deletions: u32_at(pr, "/deletions"),
+        mergeable: match s(pr, "/mergeable").as_deref() {
+            Some("MERGEABLE") => Some(true),
+            Some("CONFLICTING") => Some(false),
+            _ => None,
+        },
+        merge_methods,
+        viewer_is_author: pr
+            .get("viewerDidAuthor")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        commits,
+        total_commits: u32_at(pr, "/commits/totalCount"),
+        files,
+        total_files: u32_at(pr, "/files/totalCount"),
+        comments,
+    })
+}
+
+/// A review verdict to submit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum ReviewEvent {
+    Approve,
+    RequestChanges,
+    Comment,
+}
+
+/// Sends a REST request with a JSON body and maps the usual refusals.
+fn rest(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    put: bool,
+    url: &str,
+    body: Value,
+) -> Result<Value> {
+    let auth = auth_header(a.kind, &a.login, token);
+    let rq = if put { agent.put(url) } else { agent.post(url) };
+    let mut resp = rq
+        .header("Authorization", &auth)
+        .header("Accept", "application/vnd.github+json")
+        .send_json(body)
+        .map_err(|e| Error::Http(e.to_string()))?;
+    let status = resp.status().as_u16();
+    let v = read_body(&mut resp).unwrap_or(Value::Null);
+    if matches!(status, 405 | 409 | 422) {
+        let detail = s(&v, "/errors/0/message")
+            .or_else(|| s(&v, "/errors/0"))
+            .or_else(|| s(&v, "/message"))
+            .unwrap_or_else(|| "the provider refused the request".into());
+        return Err(Error::InvalidInput(detail));
+    }
+    if !(200..300).contains(&status) {
+        return Err(status_error(status, url));
+    }
+    Ok(v)
+}
+
+/// Approves, requests changes on, or comments on a pull request (a body is needed for the
+/// last two).
+#[allow(clippy::too_many_arguments)]
+pub fn review_pull_request(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    owner: &str,
+    name: &str,
+    number: u32,
+    event: ReviewEvent,
+    body: &str,
+) -> Result<()> {
+    require_github(a)?;
+    let body = body.trim();
+    if event != ReviewEvent::Approve && body.is_empty() {
+        return Err(Error::InvalidInput("write what should change".into()));
+    }
+    let event = match event {
+        ReviewEvent::Approve => "APPROVE",
+        ReviewEvent::RequestChanges => "REQUEST_CHANGES",
+        ReviewEvent::Comment => "COMMENT",
+    };
+    let url = format!(
+        "{}/repos/{owner}/{name}/pulls/{number}/reviews",
+        a.kind.api_base(&a.host)
+    );
+    let mut payload = json!({ "event": event });
+    if !body.is_empty() {
+        payload["body"] = json!(body);
+    }
+    rest(agent, a, token, false, &url, payload).map(|_| ())
+}
+
+/// Adds a comment to a pull request's conversation.
+pub fn comment_pull_request(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    owner: &str,
+    name: &str,
+    number: u32,
+    body: &str,
+) -> Result<()> {
+    require_github(a)?;
+    let body = body.trim();
+    if body.is_empty() {
+        return Err(Error::InvalidInput("the comment is empty".into()));
+    }
+    let url = format!(
+        "{}/repos/{owner}/{name}/issues/{number}/comments",
+        a.kind.api_base(&a.host)
+    );
+    rest(agent, a, token, false, &url, json!({ "body": body })).map(|_| ())
+}
+
+/// Merges a pull request, only if its head is still `head_sha` (what the user saw).
+#[allow(clippy::too_many_arguments)]
+pub fn merge_pull_request(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    owner: &str,
+    name: &str,
+    number: u32,
+    method: MergeMethod,
+    head_sha: &str,
+) -> Result<()> {
+    require_github(a)?;
+    if head_sha.len() < 40 || !head_sha.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(Error::InvalidInput(format!("invalid commit: {head_sha}")));
+    }
+    let method = match method {
+        MergeMethod::Merge => "merge",
+        MergeMethod::Squash => "squash",
+        MergeMethod::Rebase => "rebase",
+    };
+    let url = format!(
+        "{}/repos/{owner}/{name}/pulls/{number}/merge",
+        a.kind.api_base(&a.host)
+    );
+    rest(
+        agent,
+        a,
+        token,
+        true,
+        &url,
+        json!({ "merge_method": method, "sha": head_sha }),
+    )
+    .map(|_| ())
 }
