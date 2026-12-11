@@ -719,6 +719,50 @@ async fetchPullRequest(opId: string, path: string, remote: string, number: numbe
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * One pull request in full, for the pull request view.
+ */
+async pullRequestDetail(path: string, number: number) : Promise<Result<PullDetail, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pull_request_detail", { path, number }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Approves, requests changes on, or comments on a pull request.
+ */
+async reviewPullRequest(path: string, number: number, event: ReviewEvent, body: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("review_pull_request", { path, number, event, body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Adds a comment to a pull request.
+ */
+async commentPullRequest(path: string, number: number, body: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("comment_pull_request", { path, number, body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Merges a pull request if its head is still `head_sha`.
+ */
+async mergePullRequest(path: string, number: number, method: MergeMethod, headSha: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("merge_pull_request", { path, number, method, headSha }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };
@@ -1757,6 +1801,7 @@ export type LineRef = {
  * `true`: a removed line, numbered in the old file; `false`: an added line, numbered in the new file.
  */
 old: boolean; line: number }
+export type MergeMethod = "merge" | "squash" | "rebase"
 export type MergeMode = 
 /**
  * Fast-forward when possible, merge commit otherwise.
@@ -1897,6 +1942,62 @@ tokenNeedsLogin: boolean }
  * A hosting service Arbor can connect to.
  */
 export type ProviderKind = "github" | "gitlab" | "bitbucket" | "azureDevops" | "gitea"
+/**
+ * A conversation entry: a comment, or a review with its verdict.
+ */
+export type PullComment = { author: string | null; 
+/**
+ * Markdown, shown as plain text.
+ */
+body: string; date: string; 
+/**
+ * The verdict, for a review.
+ */
+review: ReviewState | null }
+/**
+ * A commit of a pull request.
+ */
+export type PullCommit = { sha: string; summary: string; 
+/**
+ * Login when the author has an account, else the commit's author name.
+ */
+author: string | null; date: string }
+/**
+ * Everything the pull request view shows.
+ */
+export type PullDetail = { pull: PullRequest; body: string; createdAt: string; additions: number; deletions: number; 
+/**
+ * `None` while the provider is still computing it.
+ */
+mergeable: boolean | null; 
+/**
+ * The merge methods the repository allows.
+ */
+mergeMethods: MergeMethod[]; 
+/**
+ * The signed-in user opened it (and so cannot approve it).
+ */
+viewerIsAuthor: boolean; 
+/**
+ * Commits, oldest first (at most 100); `total_commits` counts them all.
+ */
+commits: PullCommit[]; totalCommits: number; 
+/**
+ * Changed files (at most 100); `total_files` counts them all.
+ */
+files: PullFile[]; totalFiles: number; 
+/**
+ * Comments and reviews with a body, oldest first.
+ */
+comments: PullComment[] }
+/**
+ * A file changed by a pull request.
+ */
+export type PullFile = { path: string; additions: number; deletions: number; 
+/**
+ * `added`, `deleted`, `modified`, `renamed`, `copied` or `changed`.
+ */
+change: string }
 export type PullMode = 
 /**
  * Fast-forward when possible, merge otherwise.
@@ -1910,11 +2011,12 @@ export type PullMode =
  * Fetch every remote without touching the current branch.
  */
 "fetchAll"
-export type PullRequest = { number: number; title: string; url: string; author: string | null; draft: boolean; headBranch: string; 
+export type PullRequest = { number: number; state: PullState; title: string; url: string; author: string | null; draft: boolean; headBranch: string; 
 /**
  * `owner/name` of the head repository when it is a fork.
  */
 headFork: string | null; headSha: string; baseBranch: string; labels: Label[]; reviewers: Reviewer[]; checks: ChecksState | null; updatedAt: string }
+export type PullState = "open" | "merged" | "closed"
 export type PushRequest = { 
 /**
  * Local branch to push (current branch when `None`).
@@ -2040,6 +2142,10 @@ files: number;
  * Uncommitted tracked files a hard reset would discard.
  */
 dirty: number }
+/**
+ * A review verdict to submit.
+ */
+export type ReviewEvent = "approve" | "requestChanges" | "comment"
 export type ReviewState = "requested" | "approved" | "changesRequested" | "commented"
 export type Reviewer = { 
 /**

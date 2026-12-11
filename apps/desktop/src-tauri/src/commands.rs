@@ -2926,3 +2926,109 @@ pub async fn fetch_pull_request(
     )
     .await
 }
+
+/// One pull request in full, for the pull request view.
+#[tauri::command]
+#[specta::specta]
+pub async fn pull_request_detail(
+    state: State<'_, AppState>,
+    path: String,
+    number: u32,
+) -> IpcResult<arbor_core::pulls::PullDetail> {
+    let repo = require_hosted(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::pulls::pull_request_detail(
+            &agent,
+            &account,
+            &token,
+            &repo.owner,
+            &repo.name,
+            number,
+        )
+    })
+    .await
+}
+
+/// Approves, requests changes on, or comments on a pull request.
+#[tauri::command]
+#[specta::specta]
+pub async fn review_pull_request(
+    state: State<'_, AppState>,
+    path: String,
+    number: u32,
+    event: arbor_core::pulls::ReviewEvent,
+    body: String,
+) -> IpcResult<()> {
+    let repo = require_hosted(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::pulls::review_pull_request(
+            &agent,
+            &account,
+            &token,
+            &repo.owner,
+            &repo.name,
+            number,
+            event,
+            &body,
+        )
+    })
+    .await
+}
+
+/// Adds a comment to a pull request.
+#[tauri::command]
+#[specta::specta]
+pub async fn comment_pull_request(
+    state: State<'_, AppState>,
+    path: String,
+    number: u32,
+    body: String,
+) -> IpcResult<()> {
+    let repo = require_hosted(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::pulls::comment_pull_request(
+            &agent,
+            &account,
+            &token,
+            &repo.owner,
+            &repo.name,
+            number,
+            &body,
+        )
+    })
+    .await
+}
+
+/// Merges a pull request if its head is still `head_sha`.
+#[tauri::command]
+#[specta::specta]
+pub async fn merge_pull_request(
+    state: State<'_, AppState>,
+    path: String,
+    number: u32,
+    method: arbor_core::pulls::MergeMethod,
+    head_sha: String,
+) -> IpcResult<()> {
+    let repo = require_hosted(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::pulls::merge_pull_request(
+            &agent,
+            &account,
+            &token,
+            &repo.owner,
+            &repo.name,
+            number,
+            method,
+            &head_sha,
+        )
+    })
+    .await
+}

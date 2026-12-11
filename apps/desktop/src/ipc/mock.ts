@@ -9,6 +9,9 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
+  PullComment,
+  PullCommit,
+  PullFile,
   PullRequest,
   Account,
   BlameCommit,
@@ -235,13 +238,14 @@ export function createMockBackend(
   let pulls: PullRequest[] = [
     {
       number: 42,
+      state: "open",
       title: "Sync tasks across devices",
       url: "https://github.com/demo/orchard/pull/42",
       author: "ada-lovegood",
       draft: false,
       headBranch: "feature/sync",
       headFork: null,
-      headSha: "",
+      headSha: "42".repeat(20),
       baseBranch: "main",
       labels: [
         { name: "feature", color: "1d76db" },
@@ -256,13 +260,14 @@ export function createMockBackend(
     },
     {
       number: 39,
+      state: "open",
       title: "Tag filter in the sidebar",
       url: "https://github.com/demo/orchard/pull/39",
       author: "grace-h",
       draft: false,
       headBranch: "feature/tags",
       headFork: null,
-      headSha: "",
+      headSha: "39".repeat(20),
       baseBranch: "main",
       labels: [{ name: "ui", color: "fbca04" }],
       reviewers: [{ name: "ada-lovegood", state: "approved" }],
@@ -271,13 +276,14 @@ export function createMockBackend(
     },
     {
       number: 37,
+      state: "open",
       title: "Release 0.3 notes",
       url: "https://github.com/demo/orchard/pull/37",
       author: "ada-lovegood",
       draft: true,
       headBranch: "release/0.3",
       headFork: null,
-      headSha: "",
+      headSha: "37".repeat(20),
       baseBranch: "main",
       labels: [],
       reviewers: [],
@@ -286,20 +292,62 @@ export function createMockBackend(
     },
     {
       number: 35,
+      state: "open",
       title: "Fix typo in the README",
       url: "https://github.com/demo/orchard/pull/35",
       author: "first-timer",
       draft: false,
       headBranch: "patch-1",
       headFork: "first-timer/orchard",
-      headSha: "",
+      headSha: "35".repeat(20),
       baseBranch: "main",
       labels: [{ name: "docs", color: "0e8a16" }],
       reviewers: [],
       checks: null,
       updatedAt: hours(120),
     },
+    {
+      number: 31,
+      state: "merged",
+      title: "Allow an empty commit title",
+      url: "https://github.com/demo/orchard/pull/31",
+      author: "ada-lovegood",
+      draft: false,
+      headBranch: "fix/empty-title",
+      headFork: null,
+      headSha: "31".repeat(20),
+      baseBranch: "main",
+      labels: [],
+      reviewers: [],
+      checks: null,
+      updatedAt: hours(30),
+    },
   ];
+  const pullComments = new Map<number, PullComment[]>([
+    [
+      42,
+      [
+        {
+          author: "linus-t",
+          body: "Does this survive a device going offline for a week?",
+          date: hours(26),
+          review: null,
+        },
+        {
+          author: "ada-lovegood",
+          body: "Yes: changes queue up and replay in order, see the new test.",
+          date: hours(25),
+          review: null,
+        },
+        {
+          author: "grace-h",
+          body: "Conflicts on the same task need a rule before this goes in.",
+          date: hours(4),
+          review: "changesRequested",
+        },
+      ],
+    ],
+  ]);
   const deviceFlows = new Map<number, { kind: ProviderKind; host: string; polls: number }>();
   const hostOf = (kind: ProviderKind, host: string | null) =>
     (host?.trim().replace(/\/+$/, "") || null) ??
@@ -756,6 +804,98 @@ export function createMockBackend(
         return err("invalid_input", "invalid input: no connected account reaches this repository");
       return ok(pulls.map((p) => ({ ...p })));
     },
+    async pullRequestDetail(_path, number) {
+      await delay(latency * 2);
+      const p = pulls.find((x) => x.number === number);
+      if (!p)
+        return err(
+          "invalid_input",
+          `invalid input: Could not resolve to a PullRequest with the number of ${number}.`,
+        );
+      const files: PullFile[] = [
+        { path: "src/sync/queue.ts", additions: 84, deletions: 0, change: "added" },
+        { path: "src/sync/index.ts", additions: 21, deletions: 6, change: "modified" },
+        { path: "src/store/tasks.ts", additions: 12, deletions: 9, change: "modified" },
+        { path: "src/legacy/poll.ts", additions: 0, deletions: 31, change: "deleted" },
+      ];
+      const commits: PullCommit[] = [
+        "Add an offline queue for task changes",
+        "Replay queued changes in order",
+        "Drop the polling fallback",
+        "Test a week offline",
+      ].map((summary, i) => ({
+        sha: (String(number) + String(i)).repeat(14).slice(0, 40),
+        summary,
+        author: p.author,
+        date: hours(40 - i * 8),
+      }));
+      return ok({
+        pull: { ...p },
+        body:
+          number === 35
+            ? "Fixes a typo in the install section."
+            : "Tasks edited on one device now show up on the others.\n\n- Changes made offline are queued and replayed in order\n- The polling fallback is gone\n\nCloses #28.",
+        createdAt: hours(48),
+        additions: 117,
+        deletions: 46,
+        mergeable: p.state === "open" ? number !== 37 : null,
+        mergeMethods: ["merge", "squash", "rebase"],
+        viewerIsAuthor: p.author === "ada-lovegood",
+        commits,
+        totalCommits: commits.length,
+        files,
+        totalFiles: files.length,
+        comments: (pullComments.get(number) ?? []).map((c) => ({ ...c })),
+      });
+    },
+    async reviewPullRequest(_path, number, event, body) {
+      await delay(latency * 2);
+      if (event !== "approve" && !body.trim())
+        return err("invalid_input", "invalid input: write what should change");
+      const review =
+        event === "approve"
+          ? "approved"
+          : event === "requestChanges"
+            ? "changesRequested"
+            : "commented";
+      pullComments.set(number, [
+        ...(pullComments.get(number) ?? []),
+        { author: "ada-lovegood", body: body.trim(), date: new Date().toISOString(), review },
+      ]);
+      pulls = pulls.map((p) =>
+        p.number !== number
+          ? p
+          : {
+              ...p,
+              reviewers: [
+                ...p.reviewers.filter((r) => r.name !== "ada-lovegood"),
+                { name: "ada-lovegood", state: review },
+              ],
+            },
+      );
+      return ok(null);
+    },
+    async commentPullRequest(_path, number, body) {
+      await delay(latency * 2);
+      if (!body.trim()) return err("invalid_input", "invalid input: the comment is empty");
+      pullComments.set(number, [
+        ...(pullComments.get(number) ?? []),
+        { author: "ada-lovegood", body: body.trim(), date: new Date().toISOString(), review: null },
+      ]);
+      return ok(null);
+    },
+    async mergePullRequest(_path, number) {
+      await delay(latency * 3);
+      const p = pulls.find((x) => x.number === number);
+      if (!p || p.state !== "open")
+        return err("invalid_input", "invalid input: Pull Request is not mergeable");
+      if (number === 37)
+        return err("invalid_input", "invalid input: Pull Request is still a draft");
+      pulls = pulls.map((x) =>
+        x.number === number ? { ...x, state: "merged", updatedAt: new Date().toISOString() } : x,
+      );
+      return ok(null);
+    },
     async createPullRequest(_path, pull) {
       await delay(latency * 2);
       if (!pull.title.trim())
@@ -770,13 +910,14 @@ export function createMockBackend(
       pulls = [
         {
           number,
+          state: "open",
           title: pull.title.trim(),
           url,
           author: "ada-lovegood",
           draft: pull.draft,
           headBranch: pull.head,
           headFork: null,
-          headSha: "",
+          headSha: String(number).repeat(20).slice(0, 40),
           baseBranch: pull.base,
           labels: [],
           reviewers: [],
