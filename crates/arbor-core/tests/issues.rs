@@ -1,12 +1,12 @@
-//! Issues: listing and creating against a fake GitHub and a fake GitLab, the remote that
-//! leads to an issue tracker, and branch ↔ issue links in the local config.
+//! Issues: listing and creating against a fake GitHub, GitLab and Jira, the tracker a
+//! repository uses, and branch ↔ issue links and the Jira project in the local config.
 
 mod common;
 
 use std::sync::{Arc, Mutex};
 
 use arbor_core::hosting::{self, Account, ProviderKind};
-use arbor_core::issues::{self, IssueState};
+use arbor_core::issues::{self, IssueState, IssueTracker, JiraLink};
 use arbor_core::pulls::{self, HostedRepo};
 use arbor_core::remote::RemoteInfo;
 use common::{git, Fixture};
@@ -54,15 +54,15 @@ fn account(kind: ProviderKind, host: &str) -> Account {
     }
 }
 
-fn repo(kind: ProviderKind, owner: &str) -> HostedRepo {
-    HostedRepo {
+fn repo(kind: ProviderKind, owner: &str) -> IssueTracker {
+    IssueTracker::for_repo(HostedRepo {
         account_id: 3,
         kind,
         remote: "origin".into(),
         owner: owner.into(),
         name: "app".into(),
         web_url: String::new(),
-    }
+    })
 }
 
 const GITHUB_LIST: &str = r#"{"data":{"repository":{"issues":{"nodes":[
@@ -105,8 +105,8 @@ fn github_issues_are_listed_and_created() {
     assert_eq!(list.len(), 1);
     let i = &list[0];
     assert_eq!(
-        (i.number, i.title.as_str(), i.state),
-        (12, "Crash on start", IssueState::Open)
+        (i.key.as_str(), i.title.as_str(), i.state),
+        ("12", "Crash on start", IssueState::Open)
     );
     assert_eq!(i.author.as_deref(), Some("ada"));
     assert_eq!(i.assignees, ["me"]);
@@ -117,7 +117,7 @@ fn github_issues_are_listed_and_created() {
     assert_eq!(i.comments, 3);
 
     let made = issues::create_issue(&agent, &a, "t", &r, " Slow ", " When syncing ").unwrap();
-    assert_eq!(made.number, 14);
+    assert_eq!(made.key, "14");
     assert!(log
         .lock()
         .unwrap()
@@ -155,13 +155,13 @@ fn gitlab_issues_are_listed_and_created_in_a_subgroup() {
     assert_eq!(list.len(), 1);
     let i = &list[0];
     assert_eq!(
-        (i.number, i.author.as_deref(), i.comments),
-        (7, Some("grace"), 2)
+        (i.key.as_str(), i.author.as_deref(), i.comments),
+        ("7", Some("grace"), 2)
     );
     assert_eq!(i.assignees, ["me", "linus"]);
     assert_eq!(i.labels[0].color, "5843AD");
     let made = issues::create_issue(&agent, &a, "t", &r, "Docs", "Write them").unwrap();
-    assert_eq!(made.number, 8);
+    assert_eq!(made.key, "8");
     assert!(log
         .lock()
         .unwrap()
@@ -173,6 +173,8 @@ fn gitlab_issues_are_listed_and_created_in_a_subgroup() {
     let before = log.lock().unwrap().len();
     let bb = account(ProviderKind::Bitbucket, &host);
     assert!(issues::list_issues(&agent, &bb, "t", &r).is_err());
+    let jira = account(ProviderKind::Jira, &host);
+    assert!(issues::list_issues(&agent, &jira, "t", &r).is_err());
     assert_eq!(log.lock().unwrap().len(), before);
 }
 
@@ -191,7 +193,31 @@ fn the_tracker_repository_is_found_on_github_or_gitlab() {
     let found = pulls::find_repo_for(&[gh.clone(), gl.clone()], &remotes, &kinds).unwrap();
     assert_eq!((found.account_id, found.owner.as_str()), (4, "team/sub"));
     // Pull requests stay GitHub-only.
-    assert!(pulls::find_hosted_repo(&[gh, gl], &remotes).is_none());
+    assert!(pulls::find_hosted_repo(&[gh.clone(), gl.clone()], &remotes).is_none());
+
+    // A Jira project chosen for the repository wins once its account is connected.
+    let mut jira = account(ProviderKind::Jira, "https://team.atlassian.net");
+    jira.id = 5;
+    let link = JiraLink {
+        site: "https://team.atlassian.net".into(),
+        project: "ORC".into(),
+    };
+    let t = issues::find_tracker(&[gh.clone(), gl.clone()], &remotes, Some(&link)).unwrap();
+    assert_eq!((t.account_id, t.name.as_str()), (4, "team/sub/app"));
+    assert_eq!(
+        t.issue_url,
+        "https://gitlab.example.com/team/sub/app/-/issues/"
+    );
+    let t = issues::find_tracker(&[gh, gl, jira], &remotes, Some(&link)).unwrap();
+    assert_eq!(
+        (t.account_id, t.kind, t.name.as_str(), t.issue_url.as_str()),
+        (
+            5,
+            ProviderKind::Jira,
+            "ORC",
+            "https://team.atlassian.net/browse/"
+        )
+    );
 }
 
 #[test]
@@ -202,17 +228,133 @@ fn branches_are_linked_to_issues() {
     w.git(&["branch", "Fix/Case"]);
     let g = git();
     assert!(issues::issue_links(&g, w.path()).unwrap().is_empty());
-    issues::link_issue(&g, w.path(), "feature/12-crash-on-start", 12).unwrap();
-    issues::link_issue(&g, w.path(), "Fix/Case", 3).unwrap();
+    issues::link_issue(&g, w.path(), "feature/12-crash-on-start", "12").unwrap();
+    issues::link_issue(&g, w.path(), "Fix/Case", "ORC_2-31").unwrap();
     let mut links = issues::issue_links(&g, w.path()).unwrap();
     links.sort();
     assert_eq!(
         links,
         [
-            ("Fix/Case".to_string(), 3),
-            ("feature/12-crash-on-start".to_string(), 12)
+            ("Fix/Case".to_string(), "ORC_2-31".to_string()),
+            ("feature/12-crash-on-start".to_string(), "12".to_string())
         ]
     );
-    assert!(issues::link_issue(&g, w.path(), "-bad", 1).is_err());
-    assert!(issues::link_issue(&g, w.path(), "feature/x", 0).is_err());
+    assert!(issues::link_issue(&g, w.path(), "-bad", "1").is_err());
+    for bad in ["0", "", "orc-1", "ORC-", "-1", "1-2", "A B-1", "--x"] {
+        assert!(
+            issues::link_issue(&g, w.path(), "feature/x", bad).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn the_jira_project_is_kept_in_the_local_config() {
+    let w = Fixture::new();
+    w.commit("a.txt", "a\n", "A");
+    let g = git();
+    assert_eq!(issues::jira_link(&g, w.path()).unwrap(), None);
+    // Nothing to remove yet: no error.
+    issues::set_jira_link(&g, w.path(), None).unwrap();
+    let link = JiraLink {
+        site: "https://team.atlassian.net/jira/software/projects/ORC/boards/1".into(),
+        project: "ORC".into(),
+    };
+    issues::set_jira_link(&g, w.path(), Some(&link)).unwrap();
+    assert_eq!(
+        issues::jira_link(&g, w.path()).unwrap(),
+        Some(JiraLink {
+            site: "https://team.atlassian.net".into(),
+            project: "ORC".into()
+        })
+    );
+    let bad = JiraLink {
+        site: "https://team.atlassian.net".into(),
+        project: "orc\"; x".into(),
+    };
+    assert!(issues::set_jira_link(&g, w.path(), Some(&bad)).is_err());
+    let plain = JiraLink {
+        site: "http://team.atlassian.net".into(),
+        project: "ORC".into(),
+    };
+    assert!(issues::set_jira_link(&g, w.path(), Some(&plain)).is_err());
+    issues::set_jira_link(&g, w.path(), None).unwrap();
+    assert_eq!(issues::jira_link(&g, w.path()).unwrap(), None);
+}
+
+const JIRA_LIST: &str = r#"{"issues":[
+ {"key":"ORC-12","fields":{"summary":"Sync fails offline","status":{"statusCategory":{"key":"indeterminate"}},
+  "reporter":{"displayName":"Ada"},"assignee":{"displayName":"Me Myself"},"labels":["sync"],
+  "comment":{"total":4},"updated":"2026-12-01T10:00:00.000+0000"}},
+ {"key":"bad key","fields":{"summary":"x"}}
+]}"#;
+
+#[test]
+fn jira_projects_and_issues_are_listed_and_created() {
+    let (host, log) = server(Arc::new(|method: &str, url: &str, body: &str| {
+        match (method, url) {
+            ("GET", u) if u.starts_with("/rest/api/3/project/search?") => (
+                200,
+                r#"{"isLast":true,"values":[{"key":"ORC","name":"Orchard"},{"key":"x y","name":"Bad"}]}"#
+                    .into(),
+            ),
+            ("POST", "/rest/api/3/search/jql") if body.contains(r#"project = \"ORC\""#) => {
+                (200, JIRA_LIST.into())
+            }
+            ("GET", "/rest/api/3/issue/createmeta/ORC/issuetypes?maxResults=50") => (
+                200,
+                r#"{"issueTypes":[{"id":"5","name":"Sub-task","subtask":true},{"id":"9","name":"Story"},{"id":"10","name":"Task"}]}"#
+                    .into(),
+            ),
+            ("POST", "/rest/api/3/issue") if body.contains("\"summary\":\"Empty\"") => (
+                400,
+                r#"{"errorMessages":[],"errors":{"summary":"You must specify a summary."}}"#.into(),
+            ),
+            ("POST", "/rest/api/3/issue") => (201, r#"{"id":"1","key":"ORC-13"}"#.into()),
+            _ => (404, "{}".into()),
+        }
+    }));
+    let agent = hosting::http_agent();
+    let mut a = account(ProviderKind::Jira, &host);
+    a.login = "me@example.com".into();
+    let projects = issues::jira_projects(&agent, &a, "t").unwrap();
+    assert_eq!(projects.len(), 1);
+    assert_eq!(
+        (projects[0].key.as_str(), projects[0].name.as_str()),
+        ("ORC", "Orchard")
+    );
+
+    let t = IssueTracker::for_jira(&a, "ORC");
+    let list = issues::list_issues(&agent, &a, "t", &t).unwrap();
+    assert_eq!(list.len(), 1);
+    let i = &list[0];
+    assert_eq!(
+        (i.key.as_str(), i.title.as_str(), i.state, i.comments),
+        ("ORC-12", "Sync fails offline", IssueState::Open, 4)
+    );
+    assert_eq!(i.url, format!("{host}/browse/ORC-12"));
+    assert_eq!(i.assignees, ["Me Myself"]);
+    assert_eq!(i.labels[0].name, "sync");
+    // Basic authentication with the e-mail address.
+    let first = log.lock().unwrap()[0].clone();
+    assert!(
+        first.starts_with("GET /rest/api/3/project/search"),
+        "{first}"
+    );
+
+    let made = issues::create_issue(&agent, &a, "t", &t, "Docs", "One\n\nTwo").unwrap();
+    assert_eq!((made.key.as_str(), made.title.as_str()), ("ORC-13", "Docs"));
+    let sent = log.lock().unwrap().last().unwrap().clone();
+    assert!(sent.contains(r#""issuetype":{"id":"10"}"#), "{sent}");
+    assert!(
+        sent.contains(r#"{"content":[{"text":"Two","type":"text"}],"type":"paragraph"}"#),
+        "{sent}"
+    );
+    let err = issues::create_issue(&agent, &a, "t", &t, "Empty", "").unwrap_err();
+    assert!(err.to_string().contains("summary"), "{err}");
+
+    // A GitHub account cannot read a Jira project.
+    let gh = account(ProviderKind::Github, &host);
+    assert!(issues::list_issues(&agent, &gh, "t", &t).is_err());
+    assert!(issues::jira_projects(&agent, &gh, "t").is_err());
 }

@@ -34,15 +34,18 @@ pub enum ProviderKind {
     Bitbucket,
     AzureDevops,
     Gitea,
+    /// Jira Cloud: an issue tracker, no repositories.
+    Jira,
 }
 
 impl ProviderKind {
-    pub const ALL: [ProviderKind; 5] = [
+    pub const ALL: [ProviderKind; 6] = [
         ProviderKind::Github,
         ProviderKind::Gitlab,
         ProviderKind::Bitbucket,
         ProviderKind::AzureDevops,
         ProviderKind::Gitea,
+        ProviderKind::Jira,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -52,6 +55,7 @@ impl ProviderKind {
             ProviderKind::Bitbucket => "bitbucket",
             ProviderKind::AzureDevops => "azureDevops",
             ProviderKind::Gitea => "gitea",
+            ProviderKind::Jira => "jira",
         }
     }
 
@@ -66,7 +70,7 @@ impl ProviderKind {
             ProviderKind::Gitlab => Some("https://gitlab.com"),
             ProviderKind::Bitbucket => Some("https://bitbucket.org"),
             ProviderKind::AzureDevops => Some("https://dev.azure.com"),
-            ProviderKind::Gitea => None,
+            ProviderKind::Gitea | ProviderKind::Jira => None,
         }
     }
 
@@ -74,8 +78,13 @@ impl ProviderKind {
     pub fn self_hosted(self) -> bool {
         matches!(
             self,
-            ProviderKind::Github | ProviderKind::Gitlab | ProviderKind::Gitea
+            ProviderKind::Github | ProviderKind::Gitlab | ProviderKind::Gitea | ProviderKind::Jira
         )
+    }
+
+    /// Whether the provider hosts Git repositories (Jira only tracks issues).
+    pub fn hosts_code(self) -> bool {
+        self != ProviderKind::Jira
     }
 
     /// Base URL of the REST API for `host`.
@@ -90,6 +99,7 @@ impl ProviderKind {
             }
             ProviderKind::AzureDevops => format!("{host}/_apis"),
             ProviderKind::Gitea => format!("{host}/api/v1"),
+            ProviderKind::Jira => format!("{host}/rest/api/3"),
         }
     }
 
@@ -140,7 +150,7 @@ impl ProviderKind {
 
     /// Whether signing in with a token also needs a user name (Basic authentication).
     pub fn token_needs_login(self) -> bool {
-        matches!(self, ProviderKind::Bitbucket)
+        matches!(self, ProviderKind::Bitbucket | ProviderKind::Jira)
     }
 
     /// Page where the user creates a personal access token, with the scopes Arbor needs.
@@ -152,7 +162,7 @@ impl ProviderKind {
             ProviderKind::Gitlab => format!(
                 "{host}/-/user_settings/personal_access_tokens?name={APP_NAME}&scopes=api,read_user"
             ),
-            ProviderKind::Bitbucket => {
+            ProviderKind::Bitbucket | ProviderKind::Jira => {
                 "https://id.atlassian.com/manage-profile/security/api-tokens".into()
             }
             ProviderKind::AzureDevops => {
@@ -298,6 +308,10 @@ pub fn normalize_host(kind: ProviderKind, host: Option<&str>) -> Result<String> 
     {
         return Err(bad("expected https://host[/path]"));
     }
+    // A Jira site is its origin: a pasted board or issue address keeps only that.
+    if kind == ProviderKind::Jira {
+        return Ok(host[..host.len() - rest.len() + authority.len()].to_string());
+    }
     Ok(host.to_string())
 }
 
@@ -355,7 +369,7 @@ pub fn auth_header(kind: ProviderKind, login: &str, token: &str) -> String {
     match kind {
         ProviderKind::Github | ProviderKind::Gitlab => format!("Bearer {token}"),
         ProviderKind::Gitea => format!("token {token}"),
-        ProviderKind::Bitbucket => basic(login),
+        ProviderKind::Bitbucket | ProviderKind::Jira => basic(login),
         ProviderKind::AzureDevops => basic(""),
     }
 }
@@ -378,6 +392,7 @@ pub fn fetch_user(
 ) -> Result<UserInfo> {
     let path = match kind {
         ProviderKind::AzureDevops => "/profile/profiles/me?api-version=7.1",
+        ProviderKind::Jira => "/myself",
         _ => "/user",
     };
     let url = format!("{}{path}", kind.api_base(host));
@@ -420,6 +435,12 @@ pub fn fetch_user(
             str_at(&v, "/login"),
             str_at(&v, "/full_name"),
             str_at(&v, "/avatar_url"),
+        ),
+        // The e-mail address signs in; Jira may hide it from the profile.
+        ProviderKind::Jira => (
+            Some(login.to_string()).filter(|l| !l.is_empty()),
+            str_at(&v, "/displayName"),
+            str_at(&v, "/avatarUrls/48x48"),
         ),
     };
     let login = user.ok_or_else(|| Error::Http("the provider did not say who you are".into()))?;
@@ -849,7 +870,7 @@ fn repo_from(kind: ProviderKind, v: &Value) -> Option<RemoteRepo> {
                 updated_at: str_at(v, "/updated_on"),
             }
         }
-        ProviderKind::AzureDevops => return None,
+        ProviderKind::AzureDevops | ProviderKind::Jira => return None,
     };
     // Only clone over the protocols Arbor expects from a provider.
     let https_ok =
@@ -859,6 +880,11 @@ fn repo_from(kind: ProviderKind, v: &Value) -> Option<RemoteRepo> {
 
 /// Repositories the account owns or belongs to, most recently active first.
 pub fn list_repos(agent: &ureq::Agent, a: &Account, token: &str) -> Result<Vec<RemoteRepo>> {
+    if !a.kind.hosts_code() {
+        return Err(Error::InvalidInput(
+            "this account tracks issues and has no repositories".into(),
+        ));
+    }
     let base = a.kind.api_base(&a.host);
     let mut repos = Vec::new();
     match a.kind {
@@ -1042,6 +1068,11 @@ pub fn add_ssh_key(
             // Azure DevOps has no public API for SSH keys.
             return Err(Error::InvalidInput(
                 "Azure DevOps keys are added on its website".into(),
+            ));
+        }
+        ProviderKind::Jira => {
+            return Err(Error::InvalidInput(
+                "Jira accounts do not take SSH keys".into(),
             ));
         }
     };
