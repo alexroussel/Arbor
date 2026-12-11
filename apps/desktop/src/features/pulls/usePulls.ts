@@ -61,19 +61,34 @@ export function pullOfBranch(pulls: PullRequest[], branch: string) {
   return pulls.find((p) => p.state === "open" && !p.headFork && p.headBranch === branch) ?? null;
 }
 
+/** The local branch a merged pull request left behind (`pr/<n>` for a fork's). */
+const mergedBranch = (p: PullRequest) => (p.headFork ? `pr/${p.number}` : p.headBranch);
+
 /**
- * The merged pull request of a local branch (`pr/<n>` for a fork's), when the branch has
- * no open one: it can go.
+ * The merged pull request of a local branch, when the branch has no open one and still
+ * points at the merged head (or behind it), so deleting it loses nothing. `cleanable` comes
+ * from `useMergedBranches`.
  */
-export function mergedPullOfBranch(pulls: PullRequest[], branch: string) {
-  if (pullOfBranch(pulls, branch)) return null;
-  return (
-    pulls.find(
-      (p) =>
-        p.state === "merged" &&
-        (p.headFork ? branch === `pr/${p.number}` : p.headBranch === branch),
-    ) ?? null
-  );
+export function mergedPullOfBranch(pulls: PullRequest[], branch: string, cleanable: string[]) {
+  if (!cleanable.includes(branch) || pullOfBranch(pulls, branch)) return null;
+  return pulls.find((p) => p.state === "merged" && mergedBranch(p) === branch) ?? null;
+}
+
+const NO_BRANCHES: string[] = [];
+
+/** Local branches of merged pull requests that are still at the merged head. */
+export function useMergedBranches(path: string, pulls: PullRequest[], localBranches: string[]) {
+  const candidates: [string, string][] = pulls
+    .filter((p) => p.state === "merged" && localBranches.includes(mergedBranch(p)))
+    .map((p) => [mergedBranch(p), p.headSha]);
+  const q = useQuery({
+    queryKey: ["merged-branches", path, candidates],
+    queryFn: async () =>
+      unwrap(await (await getBackend()).commands.mergedPullBranches(path, candidates)),
+    enabled: candidates.length > 0,
+    staleTime: 30_000,
+  });
+  return candidates.length > 0 ? (q.data ?? NO_BRANCHES) : NO_BRANCHES;
 }
 
 /** The pull request shown in place of the graph, per repository. */

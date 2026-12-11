@@ -813,3 +813,92 @@ pub fn merge_pull_request(
     )
     .map(|_| ())
 }
+
+/// Branches nobody should delete as "the branch of a merged pull request".
+const KEPT_BRANCHES: [&str; 4] = ["main", "master", "develop", "trunk"];
+
+fn is_full_sha(sha: &str) -> bool {
+    sha.len() == 40 && sha.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Of `candidates` (local branch, merged pull request head), the branches that still point
+/// at that head or at one of its ancestors: deleting them loses no work. A branch reused for
+/// new commits since, a head missing locally, or a long-lived branch is left out.
+pub fn branches_within_heads(
+    git: &Git,
+    repo: &Path,
+    candidates: &[(String, String)],
+) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for (branch, head) in candidates {
+        if KEPT_BRANCHES.contains(&branch.as_str())
+            || crate::repo::validate_branch_name(branch).is_err()
+            || !is_full_sha(head)
+        {
+            continue;
+        }
+        let Ok(tip) = git
+            .command([
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("refs/heads/{branch}"),
+            ])
+            .cwd(repo)
+            .run()
+        else {
+            continue;
+        };
+        let tip = tip.stdout.trim().to_string();
+        let within = tip.eq_ignore_ascii_case(head)
+            || matches!(
+                git.command(["merge-base", "--is-ancestor", &tip, head])
+                    .cwd(repo)
+                    .run_unchecked(),
+                Ok((Some(0), _))
+            );
+        if within {
+            out.push(branch.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// Deletes `remote/branch` on the remote only while it still points at `expected_sha`
+/// (`--force-with-lease`): new commits pushed there since the merge keep it alive.
+pub fn delete_remote_branch_at(
+    git: &Git,
+    repo: &Path,
+    remote_branch: &str,
+    expected_sha: &str,
+    cancel: &CancelToken,
+) -> Result<()> {
+    let (remote, branch) = remote_branch
+        .split_once('/')
+        .ok_or_else(|| Error::InvalidInput(format!("not a remote branch: {remote_branch}")))?;
+    if remote.is_empty() || remote.starts_with('-') || remote.contains(char::is_whitespace) {
+        return Err(Error::InvalidInput(format!("invalid remote: {remote}")));
+    }
+    crate::repo::validate_branch_name(branch)?;
+    if KEPT_BRANCHES.contains(&branch) {
+        return Err(Error::InvalidInput(format!("{branch} is kept")));
+    }
+    if !is_full_sha(expected_sha) {
+        return Err(Error::InvalidInput(format!(
+            "invalid commit: {expected_sha}"
+        )));
+    }
+    let lease = format!("--force-with-lease=refs/heads/{branch}:{expected_sha}");
+    match crate::remote::network(
+        git,
+        repo,
+        &["push", &lease, remote, &format!(":refs/heads/{branch}")],
+        cancel,
+        |_| {},
+    ) {
+        Err(Error::PushRejected(_)) => Err(Error::InvalidInput(format!(
+            "{remote_branch} has new commits since the merge: it was kept"
+        ))),
+        other => other.map(|_| ()),
+    }
+}

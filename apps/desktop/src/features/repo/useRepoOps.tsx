@@ -135,18 +135,32 @@ export function useRepoOps(path: string) {
     /**
      * After a merge: deletes the pull request's local branch (with a restore point) and its
      * branch on the remote, leaving it first for the base branch when it is checked out.
+     * Only branches still at the merged head (or behind it) go: a branch name reused for
+     * new work since is kept, locally and on the remote (`--force-with-lease`).
      */
     async cleanupPull(
       pull: PullRequest,
       remote: string,
       refs: { local: string[]; remote: string[]; current: string | null },
     ) {
+      const c = await commands();
       const local = pull.headFork ? `pr/${pull.number}` : pull.headBranch;
-      const hasLocal = refs.local.includes(local);
+      let hasLocal = false;
+      if (refs.local.includes(local)) {
+        const r = await c.mergedPullBranches(path, [[local, pull.headSha]]);
+        hasLocal = r.status === "ok" && r.data.includes(local);
+      }
       const upstream = `${remote}/${pull.headBranch}`;
-      const hasRemote = !pull.headFork && refs.remote.includes(upstream);
+      const hasRemote =
+        !pull.headFork &&
+        !["main", "master", "develop", "trunk"].includes(pull.headBranch) &&
+        refs.remote.includes(upstream);
       if (!hasLocal && !hasRemote) {
-        toast.success(t("pulls.nothingToClean"));
+        toast.success(
+          refs.local.includes(local)
+            ? t("pulls.keptReused", { name: local })
+            : t("pulls.nothingToClean"),
+        );
         return false;
       }
       const ok = await confirmDialog({
@@ -172,10 +186,10 @@ export function useRepoOps(path: string) {
       }
       const done = await act(
         async () => {
-          const c = await commands();
-          // The local branch first: it gets a restore point, the remote one cannot.
+          // The remote first: if it moved since the merge, it is kept and so is the local one.
+          if (hasRemote)
+            unwrap(await c.deleteRemoteBranchAt(newOpId("delete"), path, upstream, pull.headSha));
           if (hasLocal) unwrap(await c.deleteBranch(path, local, true));
-          if (hasRemote) unwrap(await c.deleteRemoteBranch(newOpId("delete"), path, upstream));
           return true;
         },
         t("pulls.cleaned", { number: pull.number }),

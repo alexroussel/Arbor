@@ -1274,6 +1274,7 @@
     "moreOnSite_one": "{{count}} more on the website",
     "moreOnSite_other": "{{count}} more on the website",
     "mergedCommits_one": "{{author}} merged {{count}} commit",
-    "mergedCommits_other": "{{author}} merged {{count}} commits"
+    "mergedCommits_other": "{{author}} merged {{count}} commits",
+    "keptReused": "{{name}} has new commits since the merge: it was kept"
   }
 }

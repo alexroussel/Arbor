@@ -763,6 +763,29 @@ async mergePullRequest(path: string, number: number, method: MergeMethod, headSh
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Of (local branch, merged pull request head) pairs, the branches still at that head or
+ * behind it: those can be deleted without losing work.
+ */
+async mergedPullBranches(path: string, candidates: ([string, string])[]) : Promise<Result<string[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("merged_pull_branches", { path, candidates }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes a branch on its remote only while it still points at `expected_sha`.
+ */
+async deleteRemoteBranchAt(opId: string, path: string, name: string, expectedSha: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch_at", { opId, path, name, expectedSha }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };

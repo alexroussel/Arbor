@@ -1813,6 +1813,14 @@ This change keeps the **task list** responsive and adds tests.
     async deleteRemoteBranch(opId, _path, name) {
       return simulateOp(opId, `delete ${name}`, ["Writing objects"]);
     },
+    async deleteRemoteBranchAt(opId, _path, name) {
+      return simulateOp(opId, `delete ${name}`, ["Writing objects"]);
+    },
+    async mergedPullBranches(_path, candidates) {
+      await delay(latency / 3);
+      const kept = ["main", "master", "develop", "trunk"];
+      return ok(candidates.map(([b]) => b).filter((b) => !kept.includes(b)));
+    },
     async createBranch(_path, name, start) {
       await delay(latency / 2);
       const row = start ? demoRows.findIndex((r) => r.sha === start) : graphFixture.headRow;

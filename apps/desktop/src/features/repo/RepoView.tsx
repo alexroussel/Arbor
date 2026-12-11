@@ -94,6 +94,7 @@ import {
   mergedPullOfBranch,
   pullOfBranch,
   useCreatePull,
+  useMergedBranches,
   usePulls,
   usePullView,
 } from "../pulls/usePulls";
@@ -246,6 +247,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const createPull = hosted
     ? (head: string, base?: string) => useCreatePull.getState().show(head, base ?? null)
     : undefined;
+  const cleanable = useMergedBranches(repo.path, prs.pulls, localBranchNames);
   const shownPull = usePullView((s) => (hosted ? (s.byPath[repo.path] ?? null) : null));
   const openPull = (p: PullRequest) => {
     setOpenDiff(null);
@@ -263,7 +265,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const menuCtx: MenuContext = {
     createPull,
     pullOf: (b) => pullOfBranch(prs.pulls, b),
-    mergedPullOf: (b) => mergedPullOfBranch(prs.pulls, b),
+    mergedPullOf: (b) => mergedPullOfBranch(prs.pulls, b, cleanable),
     openPull: hosted ? openPull : undefined,
     cleanupPull: hosted ? cleanupPull : undefined,
     ops,
@@ -605,7 +607,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                         : undefined
                     }
                     branchBadge={(b) => {
-                      const merged = hosted ? mergedPullOfBranch(prs.pulls, b) : null;
+                      const merged = hosted ? mergedPullOfBranch(prs.pulls, b, cleanable) : null;
                       return merged ? (
                         <MergedPill pull={merged} onClick={() => openPull(merged)} />
                       ) : null;

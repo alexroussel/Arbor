@@ -3032,3 +3032,44 @@ pub async fn merge_pull_request(
     })
     .await
 }
+
+/// Of (local branch, merged pull request head) pairs, the branches still at that head or
+/// behind it: those can be deleted without losing work.
+#[tauri::command]
+#[specta::specta]
+pub async fn merged_pull_branches(
+    state: State<'_, AppState>,
+    path: String,
+    candidates: Vec<(String, String)>,
+) -> IpcResult<Vec<String>> {
+    let git = state.git.clone();
+    blocking(move || {
+        arbor_core::pulls::branches_within_heads(&git, &PathBuf::from(path), &candidates)
+    })
+    .await
+}
+
+/// Deletes a branch on its remote only while it still points at `expected_sha`.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_remote_branch_at(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    name: String,
+    expected_sha: String,
+) -> IpcResult<()> {
+    let label = format!("delete {name}");
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, _| {
+            arbor_core::pulls::delete_remote_branch_at(git, repo, &name, &expected_sha, cancel)
+        },
+    )
+    .await
+}

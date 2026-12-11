@@ -446,3 +446,64 @@ fn pull_requests_are_reviewed_commented_and_merged() {
     assert!(bad.iter().all(Result::is_err));
     assert_eq!(log.lock().unwrap().len(), before);
 }
+
+#[test]
+fn only_branches_still_at_the_merged_head_are_cleaned_up() {
+    let origin = tempfile::tempdir().unwrap();
+    let origin_path = dunce::canonicalize(origin.path()).unwrap();
+    git()
+        .command(["init", "-q", "--bare", "-b", "main"])
+        .cwd(&origin_path)
+        .run()
+        .unwrap();
+    let url = origin_path.to_string_lossy().into_owned();
+    let w = Fixture::new();
+    w.commit("a.txt", "a\n", "A");
+    w.git(&["remote", "add", "origin", &url]);
+    w.git(&["push", "-q", "origin", "main"]);
+    // feature/done: merged at its tip. feature/behind: the PR got one more commit later.
+    // feature/reused: recreated with new work after the merge.
+    w.git(&["switch", "-q", "-c", "feature/done"]);
+    w.commit("d.txt", "d\n", "Done");
+    let done = w.git(&["rev-parse", "HEAD"]).trim().to_string();
+    w.git(&["switch", "-q", "-c", "feature/behind"]);
+    let behind_old = w.git(&["rev-parse", "HEAD"]).trim().to_string();
+    w.commit("e.txt", "e\n", "Review fix");
+    let behind_head = w.git(&["rev-parse", "HEAD"]).trim().to_string();
+    w.git(&["switch", "-q", "--detach"]);
+    w.git(&["branch", "-f", "feature/behind", &behind_old]);
+    w.git(&["switch", "-q", "-c", "feature/reused", "main"]);
+    w.commit("r.txt", "r\n", "New work");
+    w.git(&["push", "-q", "origin", "feature/done", "feature/reused"]);
+    w.git(&["switch", "-q", "main"]);
+
+    let g = git();
+    let c = |b: &str, s: &str| (b.to_string(), s.to_string());
+    let kept = pulls::branches_within_heads(
+        &g,
+        w.path(),
+        &[
+            c("feature/done", &done),
+            c("feature/behind", &behind_head),
+            c("feature/reused", &done),
+            c("main", &done),
+            c("gone", &done),
+            c("feature/done", "not-a-sha"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(kept, ["feature/done", "feature/behind"]);
+
+    // The remote branch goes only while it is still at the merged head.
+    let cancel = CancelToken::new();
+    let err = pulls::delete_remote_branch_at(&g, w.path(), "origin/feature/reused", &done, &cancel)
+        .unwrap_err();
+    assert!(err.to_string().contains("new commits"), "{err}");
+    pulls::delete_remote_branch_at(&g, w.path(), "origin/feature/done", &done, &cancel).unwrap();
+    let left = w.git(&["ls-remote", "--heads", "origin"]);
+    assert!(
+        left.contains("feature/reused") && !left.contains("feature/done"),
+        "{left}"
+    );
+    assert!(pulls::delete_remote_branch_at(&g, w.path(), "origin/main", &done, &cancel).is_err());
+}

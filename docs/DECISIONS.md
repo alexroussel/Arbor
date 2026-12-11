@@ -316,4 +316,8 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Cleanup**: the list also brings the 30 most recently merged pull requests; a local branch
   whose pull request is merged gets a "merged" pill and a "Delete branch" action, offered
   again after a merge. It deletes the local branch (restore point first, leaving it for the
-  base branch when checked out) and its branch on the remote, after one confirmation.
+  base branch when checked out) and its branch on the remote, after one confirmation. Only a
+  branch still at the merged head (or behind it) counts: a name reused for new work keeps
+  its pill off and stays. The remote branch is deleted with
+  `--force-with-lease=<branch>:<merged head>`, before the local one, and `main`, `master`,
+  `develop` and `trunk` are never offered.
