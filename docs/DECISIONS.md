@@ -276,10 +276,11 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Sign-in**: the OAuth device flow (RFC 8628) for GitHub and GitLab, a personal access token
   for every provider (Bitbucket Cloud needs the user name too: Basic authentication). No
   client secret is embedded anywhere: device-flow clients are public.
-- **OAuth application**: release builds read the client IDs of Arbor's own OAuth applications
-  from `ARBOR_GITHUB_CLIENT_ID` / `ARBOR_GITLAB_CLIENT_ID` at compile time. A build without
-  them, an Enterprise or a self-managed server asks for the client ID of the user's own
-  application; tokens always work.
+- **OAuth application**: Arbor's own GitHub OAuth application (device flow enabled, tokens
+  that do not expire, since refreshing needs a client secret) has its public client ID in
+  the source; `ARBOR_GITHUB_CLIENT_ID` / `ARBOR_GITLAB_CLIENT_ID` at compile time replace or
+  add one (forks, GitLab). Enterprise and self-managed servers ask for the client ID of the
+  user's own application; tokens always work.
 - **Storage**: the account (provider, server, login, name, avatar URL) goes to SQLite; the
   credential (token, GitLab refresh token and expiry) only to the OS keyring (service `Arbor`,
   key `provider:server:login`). Disconnecting deletes both. The device code never leaves the

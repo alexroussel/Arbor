@@ -187,8 +187,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [~] Providers: GitHub (+ Enterprise), GitLab (+ self-managed), Bitbucket Cloud, Azure DevOps,
   Gitea/Forgejo (bonus); OAuth device flow (no embedded client secret) or PAT; tokens in OS keyring > Note: accounts for all five providers in Preferences > Integrations (ADR-025): device
   flow for GitHub and GitLab, tokens everywhere, credentials in the OS keyring only. Checked in the Windows app
-  against a local fake provider and api.github.com. Missing: the client ID of Arbor's own GitHub OAuth application
-  for the built-in browser sign-in.
+  against a local fake provider and api.github.com. Arbor's own GitHub OAuth application is built in; browser sign-in to
+  github.com checked with a real account.
 - [ ] Connected account: real avatars, remote repo list to clone, add SSH key, provider icons
 - [ ] Pull requests: filtered list, CI status, reviewers, labels, drafts; create from drag & drop
       / menu / after push; PR view (description, commits, files, comments, approve, request
@@ -202,7 +202,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 **AC Phase 3**
 
-- [ ] GitHub device-flow sign-in with no secret written to disk
+- [x] GitHub device-flow sign-in with no secret written to disk > Note: real github.com account; the token is only in the Windows
+      Credential Manager, `arbor.db` holds none.
 - [ ] PR created by drag & drop in < 15 s
 - [ ] Launchpad shows PRs from 3 different repos
 
