@@ -2,13 +2,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, KeyRound } from "lucide-react";
+import { Check, Copy, KeyRound, Upload } from "lucide-react";
 import { Button } from "@arbor/ui";
 import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
 import { getBackend, unwrap, type GeneratedKey } from "../../ipc";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { signingKeysKey } from "./useSigning";
+import { defaultKeyTitle, useAddSshKey } from "../integrations/AddSshKeyPanel";
+import { PROVIDER_NAMES, useAccounts } from "../integrations/useAccounts";
 
 export const useSshKeyDialog = create<{
   open: boolean;
@@ -108,6 +110,7 @@ function SshKeyForm() {
             </button>
           </div>
           <p className="mt-2 text-[0.923rem] text-fg-2">{t("sshKey.next")}</p>
+          <SendToAccounts keyPath={done.path} />
         </div>
       ) : (
         <form
@@ -154,5 +157,34 @@ function SshKeyForm() {
         </form>
       )}
     </Dialog>
+  );
+}
+
+/** One-click upload of a new key to the connected accounts that accept SSH keys. */
+function SendToAccounts({ keyPath }: { keyPath: string }) {
+  const { t } = useTranslation();
+  const { accounts } = useAccounts();
+  const add = useAddSshKey();
+  const [sent, setSent] = useState<number[]>([]);
+  const [busy, setBusy] = useState<number | null>(null);
+  const usable = accounts.filter((a) => a.kind !== "azureDevops");
+  if (usable.length === 0) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {usable.map((a) => (
+        <Button
+          key={a.id}
+          disabled={busy !== null || sent.includes(a.id)}
+          onClick={async () => {
+            setBusy(a.id);
+            if (await add(a, keyPath, defaultKeyTitle(keyPath))) setSent((s) => [...s, a.id]);
+            setBusy(null);
+          }}
+        >
+          {sent.includes(a.id) ? <Check size={13} /> : <Upload size={13} />}
+          {t("sshKey.addTo", { login: a.login, provider: PROVIDER_NAMES[a.kind] })}
+        </Button>
+      ))}
+    </div>
   );
 }

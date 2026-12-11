@@ -51,7 +51,15 @@
     "willCreate": "Will be created at {{path}}",
     "submit": "Clone",
     "cancel": "Cancel",
-    "inProgress": "Cloning…"
+    "inProgress": "Cloning…",
+    "fromAccount": "From your account",
+    "account": "Account",
+    "searchRepos": "Search repositories",
+    "reloadRepos": "Reload the list",
+    "repos": "Repositories",
+    "noRepos": "No repository found.",
+    "fork": "Fork",
+    "private": "Private"
   },
   "init": {
     "title": "Start a new repository",
@@ -994,7 +1002,8 @@
     "done": "Key created: {{path}}",
     "copy": "Copy the public key",
     "next": "Add this public key to your hosting service (SSH keys, or signing keys for verified commits).",
-    "close": "Done"
+    "close": "Done",
+    "addTo": "Add to {{login}} ({{provider}})"
   },
   "hooks": {
     "title": "Hook output",
@@ -1151,6 +1160,14 @@
     "waiting": "Waiting for your approval…",
     "expired": "The code expired before the access was approved.",
     "denied": "The access was refused in the browser.",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "addKeyShort": "SSH key",
+    "addKeyTo": "Add an SSH key to {{login}} on {{provider}}",
+    "addKeyHint": "Lets this account clone and push over SSH with one of your keys in ~/.ssh. Only the public key is sent.",
+    "keys": "SSH keys",
+    "noKeys": "No SSH key in ~/.ssh yet.",
+    "keyTitle": "Name on the provider",
+    "addKey": "Add the key",
+    "keyAdded": "{{key}} added to {{provider}}"
   }
 }

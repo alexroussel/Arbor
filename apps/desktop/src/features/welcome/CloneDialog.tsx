@@ -9,6 +9,7 @@ import { toast } from "../../components/Toaster";
 import { joinPath, repoNameFromUrl, useErrorMessage } from "./useRepoActions";
 import { useQueryClient } from "@tanstack/react-query";
 import { RECENT_KEY } from "./useRepoActions";
+import { RemoteRepoPicker } from "../integrations/RemoteRepoPicker";
 
 interface Props {
   open: boolean;
@@ -100,6 +101,13 @@ export function CloneDialog({ open, onOpenChange }: Props) {
           void submit();
         }}
       >
+        <RemoteRepoPicker
+          disabled={!!running}
+          onPick={(picked) => {
+            setUrl(picked);
+            setCustomName(null);
+          }}
+        />
         <Field label={t("clone.url")}>
           <input
             ref={urlRef}

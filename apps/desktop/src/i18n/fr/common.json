@@ -51,7 +51,15 @@
     "willCreate": "Sera créé dans {{path}}",
     "submit": "Cloner",
     "cancel": "Annuler",
-    "inProgress": "Clonage…"
+    "inProgress": "Clonage…",
+    "fromAccount": "Depuis votre compte",
+    "account": "Compte",
+    "searchRepos": "Rechercher un dépôt",
+    "reloadRepos": "Recharger la liste",
+    "repos": "Dépôts",
+    "noRepos": "Aucun dépôt trouvé.",
+    "fork": "Fork",
+    "private": "Privé"
   },
   "init": {
     "title": "Créer un nouveau dépôt",
@@ -994,7 +1002,8 @@
     "done": "Clé créée : {{path}}",
     "copy": "Copier la clé publique",
     "next": "Ajoutez cette clé publique chez votre hébergeur (clés SSH, ou clés de signature pour des commits vérifiés).",
-    "close": "Terminé"
+    "close": "Terminé",
+    "addTo": "Ajouter à {{login}} ({{provider}})"
   },
   "hooks": {
     "title": "Sortie des hooks",
@@ -1151,6 +1160,14 @@
     "waiting": "En attente de votre autorisation…",
     "expired": "Le code a expiré avant que l'accès soit autorisé.",
     "denied": "L'accès a été refusé dans le navigateur.",
-    "tryAgain": "Réessayer"
+    "tryAgain": "Réessayer",
+    "addKeyShort": "Clé SSH",
+    "addKeyTo": "Ajouter une clé SSH à {{login}} sur {{provider}}",
+    "addKeyHint": "Permet à ce compte de cloner et pousser en SSH avec une de vos clés de ~/.ssh. Seule la clé publique est envoyée.",
+    "keys": "Clés SSH",
+    "noKeys": "Aucune clé SSH dans ~/.ssh pour l'instant.",
+    "keyTitle": "Nom chez le fournisseur",
+    "addKey": "Ajouter la clé",
+    "keyAdded": "{{key}} ajoutée à {{provider}}"
   }
 }

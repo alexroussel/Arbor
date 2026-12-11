@@ -10,6 +10,7 @@ import { copyText } from "../../lib/clipboard";
 import { openExternal } from "../../lib/openUrl";
 import { initialsOf } from "../profiles/useProfiles";
 import { useErrorMessage } from "../welcome/useRepoActions";
+import { AddSshKeyPanel } from "./AddSshKeyPanel";
 import { ProviderBadge } from "./ProviderBadge";
 import { PROVIDER_NAMES, useAccounts } from "./useAccounts";
 
@@ -18,6 +19,9 @@ export function IntegrationsEditor() {
   const { t } = useTranslation();
   const { accounts, loading, providers, added, signOut } = useAccounts();
   const [connecting, setConnecting] = useState<ProviderInfo | null>(null);
+  const [addingKey, setAddingKey] = useState<Account | null>(null);
+
+  if (addingKey) return <AddSshKeyPanel account={addingKey} onBack={() => setAddingKey(null)} />;
 
   if (connecting)
     return (
@@ -45,6 +49,7 @@ export function IntegrationsEditor() {
               key={a.id}
               account={a}
               defaultHost={providers.find((p) => p.kind === a.kind)?.defaultHost ?? null}
+              onAddKey={a.kind === "azureDevops" ? undefined : () => setAddingKey(a)}
               onSignOut={async () => {
                 const ok = await confirmDialog({
                   title: t("integrations.disconnectTitle", { login: a.login }),
@@ -82,10 +87,12 @@ export function IntegrationsEditor() {
 function AccountRow({
   account: a,
   defaultHost,
+  onAddKey,
   onSignOut,
 }: {
   account: Account;
   defaultHost: string | null;
+  onAddKey?: () => void;
   onSignOut: () => void;
 }) {
   const { t } = useTranslation();
@@ -116,6 +123,11 @@ function AccountRow({
           {a.host !== defaultHost && <span className="truncate">· {a.host}</span>}
         </div>
       </div>
+      {onAddKey && (
+        <Button variant="ghost" onClick={onAddKey}>
+          <KeyRound size={13} /> {t("integrations.addKeyShort")}
+        </Button>
+      )}
       <Button variant="ghost" onClick={onSignOut} aria-label={t("integrations.disconnect")}>
         <LogOut size={13} /> {t("integrations.disconnect")}
       </Button>
