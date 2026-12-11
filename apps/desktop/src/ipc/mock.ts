@@ -361,7 +361,7 @@ export function createMockBackend(
   const restacked = new Set<string>();
   let issues: Issue[] = [
     {
-      number: 28,
+      key: "28",
       title: "Tasks edited offline are lost",
       url: "https://github.com/demo/orchard/issues/28",
       state: "open",
@@ -372,7 +372,7 @@ export function createMockBackend(
       updatedAt: hours(3),
     },
     {
-      number: 33,
+      key: "33",
       title: "Remind me before a task is due",
       url: "https://github.com/demo/orchard/issues/33",
       state: "open",
@@ -383,7 +383,7 @@ export function createMockBackend(
       updatedAt: hours(26),
     },
     {
-      number: 36,
+      key: "36",
       title: "Keyboard shortcut to add a task",
       url: "https://github.com/demo/orchard/issues/36",
       state: "open",
@@ -394,7 +394,7 @@ export function createMockBackend(
       updatedAt: hours(70),
     },
     {
-      number: 40,
+      key: "40",
       title: "Export tasks as CSV",
       url: "https://github.com/demo/orchard/issues/40",
       state: "open",
@@ -405,7 +405,29 @@ export function createMockBackend(
       updatedAt: hours(140),
     },
   ];
-  const issueLinks = new Map<string, number>([["feature/sync", 28]]);
+  const issueLinks = new Map<string, string>([["feature/sync", "28"]]);
+  // Jira: projects of a connected Jira account, the one chosen for the demo repository.
+  const jiraProjects = [
+    { key: "ORC", name: "Orchard" },
+    { key: "WEB", name: "Orchard website" },
+  ];
+  let jiraLink: { site: string; project: string } | null = null;
+  const jiraIssue = (n: number, title: string, assignee: string | null, h: number): Issue => ({
+    key: `ORC-${n}`,
+    title,
+    url: `https://orchard.atlassian.net/browse/ORC-${n}`,
+    state: "open",
+    author: "Grace Hopper",
+    assignees: assignee ? [assignee] : [],
+    labels: [],
+    comments: n % 3,
+    updatedAt: hours(h),
+  });
+  let jiraIssues: Issue[] = [
+    jiraIssue(21, "Conflict banner hides the sync status", "Ada Lovegood", 2),
+    jiraIssue(19, "Recurring tasks", null, 20),
+    jiraIssue(17, "Onboarding checklist", "Linus T", 50),
+  ];
   const pullComments = new Map<number, PullComment[]>([
     [
       42,
@@ -432,6 +454,8 @@ export function createMockBackend(
     ],
   ]);
   const deviceFlows = new Map<number, { kind: ProviderKind; host: string; polls: number }>();
+  const okOf = <T>(r: { status: "ok"; data: T } | { status: "error"; error: unknown }) =>
+    r.status === "ok" ? r.data : null;
   const hostOf = (kind: ProviderKind, host: string | null) =>
     (host?.trim().replace(/\/+$/, "") || null) ??
     {
@@ -440,6 +464,7 @@ export function createMockBackend(
       bitbucket: "https://bitbucket.org",
       azureDevops: "https://dev.azure.com",
       gitea: "",
+      jira: "",
     }[kind];
   const addAccount = (a: Omit<Account, "id">) => {
     const existing = accounts.find(
@@ -752,13 +777,15 @@ export function createMockBackend(
       return ok([`refs/arbor/backup/discard-${Math.floor(Date.now() / 1000)}`]);
     },
     async hostingProviders() {
-      return (["github", "gitlab", "bitbucket", "azureDevops", "gitea"] as const).map((kind) => ({
+      const kinds = ["github", "gitlab", "bitbucket", "azureDevops", "gitea", "jira"] as const;
+      return kinds.map((kind) => ({
         kind,
         defaultHost: hostOf(kind, null) || null,
-        selfHosted: kind === "github" || kind === "gitlab" || kind === "gitea",
+        selfHosted: kind === "github" || kind === "gitlab" || kind === "gitea" || kind === "jira",
         deviceFlow: kind === "github" || kind === "gitlab",
         builtinClientId: kind === "github",
-        tokenNeedsLogin: kind === "bitbucket",
+        tokenNeedsLogin: kind === "bitbucket" || kind === "jira",
+        hostsCode: kind !== "jira",
       }));
     },
     async hostingTokenUrl(kind, host) {
@@ -772,11 +799,12 @@ export function createMockBackend(
     },
     async hostingSignInToken(kind, host, login, token) {
       await delay(latency);
-      const h = hostOf(kind, host);
+      let h = hostOf(kind, host);
       if (!h) return err("invalid_input", "this provider needs the address of its server");
+      if (kind === "jira") h = /^https:\/\/[^/]+/.exec(h)?.[0] ?? h;
       if (!token.trim() || /\s/.test(token.trim()))
         return err("invalid_input", "the token is empty or malformed");
-      if (kind === "bitbucket" && !login?.trim())
+      if ((kind === "bitbucket" || kind === "jira") && !login?.trim())
         return err("invalid_input", "this provider needs your user name with the token");
       // In the demo, tokens starting with "bad" are refused by the provider.
       if (token.startsWith("bad")) return err("auth_failed", "the provider refused this token");
@@ -831,6 +859,11 @@ export function createMockBackend(
       await delay(latency * 2);
       const a = accounts.find((x) => x.id === id);
       if (!a) return err("invalid_input", "invalid input: unknown account");
+      if (a.kind === "jira")
+        return err(
+          "invalid_input",
+          "invalid input: this account tracks issues and has no repositories",
+        );
       const web = a.host.replace(/^https?:\/\//, "");
       const names: [string, string | null, boolean, boolean, number][] = [
         ["arbor-docs", "User guide and screenshots", false, false, 1],
@@ -867,19 +900,52 @@ export function createMockBackend(
         );
       return ok(null);
     },
-    async issueRepo(path) {
-      return this.hostedRepo(path);
+    async issueTracker(path) {
+      const jira = jiraLink && accounts.find((a) => a.kind === "jira" && a.host === jiraLink?.site);
+      if (jira && jiraLink) {
+        await delay(latency / 3);
+        return ok({
+          accountId: jira.id,
+          kind: "jira" as const,
+          name: jiraLink.project,
+          webUrl: `${jira.host}/browse/${jiraLink.project}`,
+          issueUrl: `${jira.host}/browse/`,
+        });
+      }
+      const repo = okOf(await this.hostedRepo(path));
+      return ok(
+        repo && {
+          accountId: repo.accountId,
+          kind: repo.kind,
+          name: `${repo.owner}/${repo.name}`,
+          webUrl: repo.webUrl,
+          issueUrl: `${repo.webUrl}/issues/`,
+        },
+      );
     },
-    async issues() {
+    async issues(path) {
       await delay(latency * 2);
+      const t = okOf(await this.issueTracker(path));
+      if (!t)
+        return err("invalid_input", "invalid input: no connected account reaches this repository");
+      if (t.kind === "jira") return ok(t.name === "ORC" ? jiraIssues : []);
       return ok(issues.filter((i) => i.state === "open"));
     },
-    async createIssue(_path, title) {
+    async createIssue(path, title) {
       await delay(latency * 2);
       if (!title.trim()) return err("invalid_input", "invalid input: an issue needs a title");
-      const number = Math.max(...issues.map((i) => i.number), ...pulls.map((p) => p.number)) + 1;
+      const t = okOf(await this.issueTracker(path));
+      if (t?.kind === "jira") {
+        const n = Math.max(...jiraIssues.map((i) => Number(i.key.split("-")[1]))) + 1;
+        const issue = { ...jiraIssue(n, title.trim(), null, 0), key: `${t.name}-${n}` };
+        issue.url = `${t.issueUrl}${issue.key}`;
+        jiraIssues = [issue, ...jiraIssues];
+        return ok(issue);
+      }
+      const number =
+        Math.max(...issues.map((i) => Number(i.key)), ...pulls.map((p) => p.number)) + 1;
       const issue: Issue = {
-        number,
+        key: String(number),
         title: title.trim(),
         url: `https://github.com/demo/orchard/issues/${number}`,
         state: "open",
@@ -892,9 +958,21 @@ export function createMockBackend(
       issues = [issue, ...issues];
       return ok(issue);
     },
-    async linkIssue(_path, branch, number) {
+    async linkIssue(_path, branch, key) {
       await delay(latency / 3);
-      issueLinks.set(branch, number);
+      issueLinks.set(branch, key);
+      return ok(null);
+    },
+    async jiraProjects(id) {
+      await delay(latency * 2);
+      if (!accounts.some((a) => a.id === id && a.kind === "jira"))
+        return err("invalid_input", "invalid input: this is not a Jira account");
+      return ok(jiraProjects);
+    },
+    async setJiraProject(_path, accountId, project) {
+      await delay(latency / 3);
+      const a = accounts.find((x) => x.id === accountId && x.kind === "jira");
+      jiraLink = a && project ? { site: a.host, project } : null;
       return ok(null);
     },
     async issueLinks() {

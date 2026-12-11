@@ -833,19 +833,19 @@ async restackOnto(path: string, onto: string, upstream: string) : Promise<Result
 }
 },
 /**
- * The GitHub or GitLab repository whose issues this repository shows, if a connected
- * account reaches it.
+ * Where this repository's issues live: its Jira project, else its GitHub or GitLab
+ * repository, when a connected account reaches it.
  */
-async issueRepo(path: string) : Promise<Result<HostedRepo | null, IpcError>> {
+async issueTracker(path: string) : Promise<Result<IssueTracker | null, IpcError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("issue_repo", { path }) };
+    return { status: "ok", data: await TAURI_INVOKE("issue_tracker", { path }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * Open issues of the repository's GitHub or GitLab project.
+ * Open issues of the repository's tracker.
  */
 async issues(path: string) : Promise<Result<Issue[], IpcError>> {
     try {
@@ -856,7 +856,7 @@ async issues(path: string) : Promise<Result<Issue[], IpcError>> {
 }
 },
 /**
- * Opens an issue on the repository's GitHub or GitLab project.
+ * Opens an issue in the repository's tracker.
  */
 async createIssue(path: string, title: string, body: string) : Promise<Result<Issue, IpcError>> {
     try {
@@ -867,11 +867,34 @@ async createIssue(path: string, title: string, body: string) : Promise<Result<Is
 }
 },
 /**
- * Records that `branch` was started for issue `number`.
+ * Records that `branch` was started for issue `key` (`28`, `ORC-12`).
  */
-async linkIssue(path: string, branch: string, number: number) : Promise<Result<null, IpcError>> {
+async linkIssue(path: string, branch: string, key: string) : Promise<Result<null, IpcError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("link_issue", { path, branch, number }) };
+    return { status: "ok", data: await TAURI_INVOKE("link_issue", { path, branch, key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Projects of a connected Jira account.
+ */
+async jiraProjects(accountId: number) : Promise<Result<JiraProject[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("jira_projects", { accountId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Shows the issues of a Jira project of `account_id` in this repository, or its own
+ * GitHub or GitLab issues again with `None`.
+ */
+async setJiraProject(path: string, accountId: number | null, project: string | null) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_jira_project", { path, accountId, project }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -880,7 +903,7 @@ async linkIssue(path: string, branch: string, number: number) : Promise<Result<n
 /**
  * Branch ↔ issue links of the repository.
  */
-async issueLinks(path: string) : Promise<Result<([string, number])[], IpcError>> {
+async issueLinks(path: string) : Promise<Result<([string, string])[], IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("issue_links", { path }) };
 } catch (e) {
@@ -1888,10 +1911,30 @@ export type InitRequest = { path: string; initialBranch: string | null; gitignor
 export type IpcError = { code: string; message: string }
 export type Issue = { 
 /**
- * Number within the repository (`iid` on GitLab).
+ * `28` on GitHub and GitLab (`iid`), `ORC-12` on Jira.
  */
-number: number; title: string; url: string; state: IssueState; author: string | null; assignees: string[]; labels: Label[]; comments: number; updatedAt: string }
+key: string; title: string; url: string; state: IssueState; author: string | null; assignees: string[]; labels: Label[]; comments: number; updatedAt: string }
 export type IssueState = "open" | "closed"
+/**
+ * Where a repository's issues live.
+ */
+export type IssueTracker = { 
+/**
+ * The connected account that reaches it.
+ */
+accountId: number; kind: ProviderKind; 
+/**
+ * What the user sees: `owner/name`, or the Jira project key.
+ */
+name: string; webUrl: string; 
+/**
+ * An issue's page is this followed by its key.
+ */
+issueUrl: string }
+/**
+ * A Jira project the account can see.
+ */
+export type JiraProject = { key: string; name: string }
 export type JournalState = { undo: EntrySummary | null; redo: EntrySummary | null; 
 /**
  * Remote branch that already has the commit the next undo would remove, if any.
@@ -2068,11 +2111,19 @@ builtinClientId: boolean;
 /**
  * A token sign-in also needs the user name.
  */
-tokenNeedsLogin: boolean }
+tokenNeedsLogin: boolean; 
+/**
+ * It hosts repositories (clone, SSH keys); Jira only tracks issues.
+ */
+hostsCode: boolean }
 /**
  * A hosting service Arbor can connect to.
  */
-export type ProviderKind = "github" | "gitlab" | "bitbucket" | "azureDevops" | "gitea"
+export type ProviderKind = "github" | "gitlab" | "bitbucket" | "azureDevops" | "gitea" | 
+/**
+ * Jira Cloud: an issue tracker, no repositories.
+ */
+"jira"
 /**
  * A conversation entry: a comment, or a review with its verdict.
  */
