@@ -70,8 +70,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       restore point before hard), compare with HEAD and WIP, copy SHA/message/remote link and save as patch done. Cherry-pick,
       revert and rebase come with their phase 2.2/2.3 UI; compare with WIP lists the tracked files that differ from the working tree.
 - [~] Branch context menu (checkout, merge, rebase, interactive rebase, push, pull, set
-  upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: checkout, pull, push, set upstream, rename, delete local/remote, copy name, hide,
-  solo, pin done. Merge and rebase come with phase 2.2; create PR with phase 3.
+  upstream, rename, delete local/remote/both, create PR, copy name, hide, solo, pin) > Note: everything but create PR (phase 3) works.
+  Push and pull also work on a branch that is not checked out (pull is a fast-forward only, refused when the branch
+  diverged); "delete both" removes the local branch (with a restore point) and its upstream after one typed confirmation.
 
 ### 1.3 Left panel (List mode)
 
@@ -176,7 +177,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 - [x] Beginner resolves 3 conflicts on the "conflicts" fixture with the mouse only
 - [x] 10-commit interactive rebase (reorder + squash + reword + drop) by drag & drop, then Undo
-- [ ] Every context menu of section 1.2 works
+- [x] Every context menu of section 1.2 works > Note: every entry checked in the mock; the new ones (pull/push a branch that
+      is not checked out, delete local and remote, rebase onto a commit) in the Windows desktop app too. Create PR waits on phase 3.
 
 ---
 
