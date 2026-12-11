@@ -19,6 +19,7 @@ pub mod journal;
 pub mod lfs;
 pub mod merge;
 pub mod patch;
+pub mod pulls;
 pub mod remote;
 pub mod repo;
 pub mod search;
