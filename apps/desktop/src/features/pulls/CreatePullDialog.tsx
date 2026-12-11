@@ -1,17 +1,18 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { GitPullRequestCreateArrow } from "lucide-react";
 import { Button } from "@arbor/ui";
 import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
-import { getBackend, unwrap, type HostedRepo } from "../../ipc";
+import { getBackend, unwrap, type HostedRepo, type PullRequest } from "../../ipc";
 import { openExternal } from "../../lib/openUrl";
 import { TrackingContext } from "../graph/TrackingBadge";
 import { useErrorMessage } from "../welcome/useRepoActions";
-import { pullsKey, titleFromBranch, useCreatePull } from "./usePulls";
+import { pullsKey, titleFromBranch, useCreatePull, usePullState } from "./usePulls";
 
 let seq = 0;
+const NO_PULLS: PullRequest[] = [];
 
 /** Opens a pull request on GitHub, pushing the branch first when the remote lacks it. */
 export function CreatePullDialog(props: {
@@ -51,6 +52,39 @@ function CreatePullForm({
   const { head: initialHead, base: initialBase, hide } = useCreatePull();
   const [head, setHead] = useState(initialHead);
   const [base, setBase] = useState(initialBase ?? defaultBase(remoteBranches, initialHead));
+  // The user picked a base (or the drop target did): stop proposing one.
+  const [baseChosen, setBaseChosen] = useState(initialBase != null);
+  const allPulls = usePullState((s) => s.byPath[path]?.pulls ?? NO_PULLS);
+  const openPulls = allPulls.filter((p) => p.state === "open" && !p.headFork);
+  const stackedOn = openPulls.find((p) => p.headBranch === base && p.headBranch !== head) ?? null;
+
+  // A branch built on another pull request's branch targets it: the new one is stacked.
+  const pullHeads = openPulls.map((p) => p.headBranch).join("\n");
+  const remoteList = remoteBranches.join("\n");
+  useEffect(() => {
+    if (baseChosen || !head) return;
+    let live = true;
+    const remotes = remoteList.split("\n");
+    const fallback = defaultBase(remotes, head);
+    const names = [fallback, ...pullHeads.split("\n")].filter(
+      (b, i, all) => b && b !== head && remotes.includes(b) && all.indexOf(b) === i,
+    );
+    const prefix = `refs/remotes/${hosted.remote}/`;
+    void (async () => {
+      const r = await (
+        await getBackend()
+      ).commands.nearestPullBase(
+        path,
+        head,
+        names.map((b) => prefix + b),
+      );
+      if (!live) return;
+      setBase(r.status === "ok" && r.data ? r.data.slice(prefix.length) : fallback);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [head, baseChosen, pullHeads, remoteList, hosted.remote, path]);
   const [title, setTitle] = useState(() => titleFromBranch(initialHead));
   const [body, setBody] = useState("");
   const [draft, setDraft] = useState(false);
@@ -155,7 +189,10 @@ function CreatePullForm({
             <select
               className={`${inputClass} font-mono`}
               value={base}
-              onChange={(e) => setBase(e.target.value)}
+              onChange={(e) => {
+                setBaseChosen(true);
+                setBase(e.target.value);
+              }}
               disabled={busy}
             >
               {bases.map((b) => (
@@ -183,6 +220,11 @@ function CreatePullForm({
           />
           {t("pulls.draft")}
         </label>
+        {stackedOn && (
+          <p className="text-fg-2">
+            {t("pulls.stackedOnHint", { number: stackedOn.number, title: stackedOn.title })}
+          </p>
+        )}
         {head === base && <p className="mt-2 text-danger">{t("pulls.sameBranch")}</p>}
         <button type="submit" hidden />
       </form>

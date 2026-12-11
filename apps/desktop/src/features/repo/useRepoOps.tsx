@@ -22,7 +22,14 @@ import { useErrorMessage } from "../welcome/useRepoActions";
 import { remotesKey, statusKey, submodulesKey, worktreesKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
 import { isValidRefName } from "../../lib/refName";
-import { pullOfBranch, useCreatePull, usePullState, pullsKey } from "../pulls/usePulls";
+import {
+  pullDetailKey,
+  pullOfBranch,
+  useCreatePull,
+  usePullState,
+  pullsKey,
+} from "../pulls/usePulls";
+import { stackChildren } from "../pulls/stack";
 import type { PullRequest } from "../../ipc";
 import { FLOW_KINDS, flowKey } from "../flow/flow";
 import { lfsKey } from "../lfs/lfs";
@@ -186,6 +193,14 @@ export function useRepoOps(path: string) {
       }
       const done = await act(
         async () => {
+          // Pull requests stacked on this one would lose their base with the branch: they
+          // move to the base it merged into first.
+          if (hasRemote)
+            for (const child of stackChildren(
+              usePullState.getState().byPath[path]?.pulls ?? [],
+              pull,
+            ))
+              unwrap(await c.retargetPullRequest(path, child.number, pull.baseBranch));
           // The remote first: if it moved since the merge, it is kept and so is the local one.
           if (hasRemote)
             unwrap(await c.deleteRemoteBranchAt(newOpId("delete"), path, upstream, pull.headSha));
@@ -199,6 +214,73 @@ export function useRepoOps(path: string) {
 
     /** Refetches everything shown for the repository (after a command run elsewhere). */
     refresh,
+    /**
+     * Moves a stacked pull request off the one below it once that one is merged: replays the
+     * branch's own commits on the base it merged into (when a squash or rebase merge rewrote
+     * them), pushes with `--force-with-lease`, and makes that base the pull request's.
+     */
+    async restackPull(
+      pull: PullRequest,
+      below: PullRequest,
+      remote: string,
+      todo: { restack: boolean; retarget: boolean; hasLocal: boolean; current: string | null },
+    ) {
+      const c = await commands();
+      const branch = pull.headBranch;
+      const onto = `${remote}/${below.baseBranch}`;
+      const steps = [
+        todo.restack && t("pulls.stepRestack", { branch, onto, number: below.number }),
+        todo.hasLocal && t("pulls.stepPush", { branch, dest: `${remote}/${branch}` }),
+        todo.retarget && t("pulls.stepRetarget", { number: pull.number, base: below.baseBranch }),
+      ].filter((x): x is string => !!x);
+      const ok = await confirmDialog({
+        title: t("pulls.restackTitle", { number: pull.number }),
+        body: (
+          <>
+            <p>{t("pulls.restackBody", { number: below.number, base: below.baseBranch })}</p>
+            <ol className="mt-2 list-decimal space-y-0.5 pl-5">
+              {steps.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ol>
+          </>
+        ),
+        confirm: t("pulls.restack"),
+      });
+      if (!ok) return false;
+      if (todo.restack) {
+        if (todo.current !== branch && !(await ops.checkout(branch, "local"))) return false;
+        const out = await act(async () => {
+          unwrap(await c.fetchRemote(newOpId("fetch"), path, remote, false));
+          return unwrap(await c.restackOnto(path, `refs/remotes/${onto}`, below.headSha));
+        });
+        // Paused on conflicts: the banner above the graph takes over; run this again after.
+        if (!out || out.status !== "done") return false;
+      }
+      const done = await act(
+        async () => {
+          if (todo.hasLocal)
+            unwrap(
+              await c.push(newOpId("push"), path, {
+                branch,
+                remote,
+                setUpstream: false,
+                force: true,
+                to: branch,
+              }),
+            );
+          if (todo.retarget)
+            unwrap(await c.retargetPullRequest(path, pull.number, below.baseBranch));
+          return true;
+        },
+        t("pulls.restacked", { number: pull.number, base: below.baseBranch }),
+      );
+      await qc.invalidateQueries({ queryKey: pullsKey(path) });
+      await qc.invalidateQueries({ queryKey: pullDetailKey(path, pull.number) });
+      await qc.invalidateQueries({ queryKey: ["stale-stack", path] });
+      return done === true;
+    },
+
     async stageAll() {
       await act(async () => unwrap(await (await commands()).stageAll(path)));
     },

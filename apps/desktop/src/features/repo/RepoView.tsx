@@ -736,6 +736,13 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   onClose={() => usePullView.getState().close(repo.path)}
                   onCheckout={(p) => void ops.checkoutPull(p, hosted.remote, localBranchNames)}
                   onCleanup={cleanupPull}
+                  pulls={prs.pulls}
+                  localBranches={localBranchNames}
+                  currentBranch={branch}
+                  onOpen={(n) => usePullView.getState().show(repo.path, n)}
+                  onRestack={(p, below, todo) =>
+                    void ops.restackPull(p, below, hosted.remote, todo)
+                  }
                   onJump={(sha) => {
                     usePullView.getState().close(repo.path);
                     void jumpToCommit(sha);

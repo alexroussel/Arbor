@@ -17,6 +17,7 @@ import type { HostedRepo, PullRequest, ReviewState } from "../../ipc";
 import { fuzzyMatch } from "../../lib/fuzzy";
 import { PullMenu } from "../repo/menus";
 import { useErrorMessage } from "../welcome/useRepoActions";
+import { orderStacks, stackParent } from "./stack";
 
 const REVIEW_ORDER: ReviewState[] = ["changesRequested", "approved", "commented", "requested"];
 
@@ -50,14 +51,17 @@ export function PullRequestSection({
   const [open, setOpen] = useState(true);
   const text = filter.trim();
   const open_ = pulls.filter((p) => p.state === "open");
+  // Filtered: a flat list of matches. Otherwise stacks stay together, indented.
   const shown = text
-    ? open_.filter(
-        (p) =>
-          fuzzyMatch(text, p.title) !== null ||
-          fuzzyMatch(text, p.headBranch) !== null ||
-          String(p.number).startsWith(text.replace(/^#/, "")),
-      )
-    : open_;
+    ? open_
+        .filter(
+          (p) =>
+            fuzzyMatch(text, p.title) !== null ||
+            fuzzyMatch(text, p.headBranch) !== null ||
+            String(p.number).startsWith(text.replace(/^#/, "")),
+        )
+        .map((pull) => ({ pull, depth: 0 }))
+    : orderStacks(open_);
 
   return (
     <section className="mb-1" aria-label={t("pulls.section")}>
@@ -106,7 +110,7 @@ export function PullRequestSection({
         ) : shown.length === 0 ? (
           <p className="px-6 py-1 text-fg-3">{text ? t("panel.noMatch") : t("pulls.none")}</p>
         ) : (
-          shown.map((p) => (
+          shown.map(({ pull: p, depth }) => (
             <PullMenu
               key={p.number}
               pull={p}
@@ -115,13 +119,14 @@ export function PullRequestSection({
               onCopy={onCopy}
             >
               <button
-                className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-1.5 pl-[21px] text-left hover:bg-bg-3 ${
+                style={{ paddingLeft: 21 + depth * 12 }}
+                className={`flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-1.5 text-left hover:bg-bg-3 ${
                   !p.headFork && p.headBranch === currentBranch
                     ? "font-medium text-fg-0"
                     : "text-fg-1"
                 } ${shownNumber === p.number ? "bg-bg-3" : ""}`}
                 aria-current={shownNumber === p.number || undefined}
-                title={tooltip(t, p, hosted)}
+                title={tooltip(t, p, hosted, stackParent(open_, p))}
                 onClick={() => onOpen(p)}
                 onDoubleClick={() => onCheckout(p)}
               >
@@ -143,12 +148,13 @@ export function PullRequestSection({
   );
 }
 
-function tooltip(t: TFunction, p: PullRequest, hosted: HostedRepo) {
+function tooltip(t: TFunction, p: PullRequest, hosted: HostedRepo, below: PullRequest | null) {
   const head = p.headFork ? `${p.headFork}:${p.headBranch}` : p.headBranch;
   const lines = [
     `#${p.number} ${p.title}`,
     `${head} → ${p.baseBranch}${p.author ? ` · ${p.author}` : ""}`,
   ];
+  if (below) lines.push(t("pulls.stackedOn", { number: below.number }));
   if (p.draft) lines.push(t("pulls.isDraft"));
   if (p.checks) lines.push(t(`pulls.checks.${p.checks}`));
   for (const r of p.reviewers) lines.push(`${r.name}: ${t(`pulls.review.${r.state}`)}`);

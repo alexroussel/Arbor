@@ -1275,6 +1275,21 @@
     "moreOnSite_other": "{{count}} de plus sur le site",
     "mergedCommits_one": "{{author}} a fusionné {{count}} commit",
     "mergedCommits_other": "{{author}} a fusionné {{count}} commits",
-    "keptReused": "{{name}} a de nouveaux commits depuis la fusion : elle est conservée"
+    "keptReused": "{{name}} a de nouveaux commits depuis la fusion : elle est conservée",
+    "stackedOn": "Empilée sur #{{number}}",
+    "stackedOnHint": "Empilée sur #{{number}} {{title}} : elle ne montre que les commits propres à cette branche jusqu'à la fusion de #{{number}}.",
+    "stack_one": "Pile de {{count}} pull request",
+    "stack_other": "Pile de {{count}} pull requests",
+    "belowMergedRestack": "#{{number}}, en dessous, a été fusionnée dans {{base}} : {{branch}} contient encore ses anciens commits.",
+    "belowMergedRetarget": "#{{number}}, en dessous, a été fusionnée : cette pull request vise encore sa branche au lieu de {{base}}.",
+    "restackOn": "Rempiler sur {{base}}",
+    "retargetOn": "Passer sur {{base}}",
+    "restack": "Rempiler",
+    "restackTitle": "Rempiler #{{number}} ?",
+    "restackBody": "#{{number}} est fusionnée dans {{base}}. Arbor va :",
+    "stepRestack": "rejouer les commits de {{branch}} faits après #{{number}} sur {{onto}} (point de restauration d'abord)",
+    "stepPush": "pousser {{branch}} vers {{dest}} avec --force-with-lease",
+    "stepRetarget": "faire de {{base}} la base de #{{number}} sur le site",
+    "restacked": "#{{number}} vise maintenant {{base}}"
   }
 }

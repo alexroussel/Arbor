@@ -15,6 +15,7 @@ import {
   GitPullRequest,
   GitPullRequestClosed,
   GitPullRequestDraft,
+  Layers,
   MessageSquare,
   Trash2,
   X,
@@ -37,6 +38,15 @@ import { openExternal } from "../../lib/openUrl";
 import { relativeTime, useNow } from "../../lib/time";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { pullDetailKey, pullsKey } from "./usePulls";
+import { mergedBase, stackOf } from "./stack";
+
+/** What moving a stacked pull request off a merged one takes. */
+export type RestackTodo = {
+  restack: boolean;
+  retarget: boolean;
+  hasLocal: boolean;
+  current: string | null;
+};
 
 type Tab = "conversation" | "commits" | "files";
 
@@ -49,10 +59,21 @@ export function PullView({
   onCheckout,
   onCleanup,
   onJump,
+  onOpen,
+  onRestack,
+  pulls,
+  localBranches,
+  currentBranch,
 }: {
   path: string;
   hosted: HostedRepo;
   number: number;
+  /** Open and recently merged pull requests of the repository (for stacks). */
+  pulls: PullRequest[];
+  localBranches: string[];
+  currentBranch: string | null;
+  onOpen: (number: number) => void;
+  onRestack: (pull: PullRequest, below: PullRequest, todo: RestackTodo) => void;
   onClose: () => void;
   onCheckout: (p: PullRequest) => void;
   /** Deletes the merged branch, locally and on the remote. */
@@ -172,7 +193,23 @@ export function PullView({
         ) : detail.isError ? (
           <div className="p-4 text-danger">{errorMessage(detail.error)}</div>
         ) : d && tab === "conversation" ? (
-          <Conversation path={path} d={d} onCleanup={onCleanup} />
+          <Conversation
+            path={path}
+            d={d}
+            onCleanup={onCleanup}
+            stack={
+              <Stack
+                path={path}
+                remote={hosted.remote}
+                pull={d.pull}
+                pulls={pulls}
+                localBranches={localBranches}
+                currentBranch={currentBranch}
+                onOpen={onOpen}
+                onRestack={onRestack}
+              />
+            }
+          />
         ) : d && tab === "commits" ? (
           <Commits d={d} onJump={onJump} />
         ) : d ? (
@@ -222,15 +259,18 @@ function Conversation({
   path,
   d,
   onCleanup,
+  stack,
 }: {
   path: string;
   d: PullDetail;
   onCleanup: (p: PullRequest) => void;
+  stack: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const p = d.pull;
   return (
     <div className="mx-auto max-w-[860px] space-y-3 p-4">
+      {stack}
       <Entry author={p.author} date={d.createdAt} label={t("pulls.opened")}>
         {d.body.trim() ? d.body : <span className="text-fg-3 italic">{t("pulls.noBody")}</span>}
       </Entry>
@@ -577,6 +617,114 @@ function Files({ d }: { d: PullDetail }) {
         <p className="px-2 py-1 text-fg-3">
           {t("pulls.moreOnSite", { count: d.totalFiles - d.files.length })}
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The stack this pull request belongs to, and the way off a merged pull request below it:
+ * restack on the base that one merged into, push, retarget.
+ */
+function Stack({
+  path,
+  remote,
+  pull,
+  pulls,
+  localBranches,
+  currentBranch,
+  onOpen,
+  onRestack,
+}: {
+  path: string;
+  remote: string;
+  pull: PullRequest;
+  pulls: PullRequest[];
+  localBranches: string[];
+  currentBranch: string | null;
+  onOpen: (number: number) => void;
+  onRestack: (pull: PullRequest, below: PullRequest, todo: RestackTodo) => void;
+}) {
+  const { t } = useTranslation();
+  const isOpen = pull.state === "open" && !pull.headFork;
+  const hasLocal = isOpen && localBranches.includes(pull.headBranch);
+  const merged = pulls.filter((p) => p.state === "merged" && !p.headFork);
+  const candidates: [number, string, string][] = merged.map((m) => [
+    m.number,
+    m.headSha,
+    `refs/remotes/${remote}/${m.baseBranch}`,
+  ]);
+  const stale = useQuery({
+    queryKey: ["stale-stack", path, pull.headBranch, candidates],
+    queryFn: async () =>
+      unwrap(await (await getBackend()).commands.staleStackBase(path, pull.headBranch, candidates)),
+    enabled: hasLocal && candidates.length > 0,
+    staleTime: 30_000,
+  });
+  const staleBelow = hasLocal ? (merged.find((m) => m.number === stale.data) ?? null) : null;
+  const retargetBelow = isOpen ? mergedBase(pulls, pull) : null;
+  const below = staleBelow ?? retargetBelow;
+  const entries = stackOf(
+    pulls.map((p) => (p.number === pull.number ? pull : p)),
+    pull,
+  );
+  if (entries.length === 0 && !below) return null;
+  return (
+    <div className="space-y-2 rounded-ui bg-bg-2 p-3">
+      {entries.length > 0 && (
+        <>
+          <p className="flex items-center gap-1.5 font-medium text-fg-1">
+            <Layers size={14} className="text-accent" />
+            {t("pulls.stack", { count: entries.length })}
+          </p>
+          <ol className="space-y-0.5">
+            {[...entries].reverse().map(({ pull: p, depth }) => (
+              <li key={p.number} style={{ paddingLeft: depth * 12 }}>
+                <button
+                  onClick={() => onOpen(p.number)}
+                  aria-current={p.number === pull.number || undefined}
+                  className={`flex w-full min-w-0 items-center gap-1.5 rounded-[4px] px-1.5 py-0.5 text-left hover:bg-bg-3 ${
+                    p.number === pull.number ? "bg-bg-3 font-medium text-fg-0" : "text-fg-1"
+                  }`}
+                >
+                  <StateIcon pull={p} />
+                  <span className="text-fg-3">#{p.number}</span>
+                  <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                  <code className="shrink-0 font-mono text-[0.846rem] text-fg-3">
+                    {p.headBranch} → {p.baseBranch}
+                  </code>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {below && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-ui bg-[color-mix(in_srgb,#a371f7_14%,transparent)] px-3 py-2">
+          <GitMerge size={16} className="shrink-0 text-[#a371f7]" />
+          <p className="min-w-[14rem] flex-1 text-fg-1">
+            {t(staleBelow ? "pulls.belowMergedRestack" : "pulls.belowMergedRetarget", {
+              number: below.number,
+              base: below.baseBranch,
+              branch: pull.headBranch,
+            })}
+          </p>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() =>
+              onRestack(pull, below, {
+                restack: !!staleBelow,
+                retarget: pull.baseBranch !== below.baseBranch,
+                hasLocal,
+                current: currentBranch,
+              })
+            }
+          >
+            <Layers size={13} />
+            {t(staleBelow ? "pulls.restackOn" : "pulls.retargetOn", { base: below.baseBranch })}
+          </Button>
+        </div>
       )}
     </div>
   );

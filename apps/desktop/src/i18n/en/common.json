@@ -1275,6 +1275,21 @@
     "moreOnSite_other": "{{count}} more on the website",
     "mergedCommits_one": "{{author}} merged {{count}} commit",
     "mergedCommits_other": "{{author}} merged {{count}} commits",
-    "keptReused": "{{name}} has new commits since the merge: it was kept"
+    "keptReused": "{{name}} has new commits since the merge: it was kept",
+    "stackedOn": "Stacked on #{{number}}",
+    "stackedOnHint": "Stacked on #{{number}} {{title}}: it shows only this branch's own commits until #{{number}} is merged.",
+    "stack_one": "Stack of {{count}} pull request",
+    "stack_other": "Stack of {{count}} pull requests",
+    "belowMergedRestack": "#{{number}} below was merged into {{base}}: {{branch}} still carries its old commits.",
+    "belowMergedRetarget": "#{{number}} below was merged: this pull request still targets its branch instead of {{base}}.",
+    "restackOn": "Restack on {{base}}",
+    "retargetOn": "Move to {{base}}",
+    "restack": "Restack",
+    "restackTitle": "Restack #{{number}}?",
+    "restackBody": "#{{number}} is merged into {{base}}. Arbor will:",
+    "stepRestack": "replay the commits of {{branch}} made after #{{number}} on {{onto}} (restore point first)",
+    "stepPush": "push {{branch}} to {{dest}} with --force-with-lease",
+    "stepRetarget": "make {{base}} the base of #{{number}} on the website",
+    "restacked": "#{{number}} now targets {{base}}"
   }
 }
