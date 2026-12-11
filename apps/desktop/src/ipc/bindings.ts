@@ -582,6 +582,76 @@ async pullBranch(opId: string, path: string, name: string) : Promise<Result<null
     else return { status: "error", error: e  as any };
 }
 },
+async hostingProviders() : Promise<ProviderInfo[]> {
+    return await TAURI_INVOKE("hosting_providers");
+},
+/**
+ * The page where a personal access token is created, for `host` (default instance when `None`).
+ */
+async hostingTokenUrl(kind: ProviderKind, host: string | null) : Promise<Result<string, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_token_url", { kind, host }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async hostingAccounts() : Promise<Result<Account[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_accounts") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Connects an account with a personal access token. The token goes to the OS keyring only.
+ */
+async hostingSignInToken(kind: ProviderKind, host: string | null, login: string | null, token: string) : Promise<Result<Account, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_sign_in_token", { kind, host, login, token }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Starts a browser sign-in (OAuth device flow). `client_id` is needed when the build ships
+ * no OAuth application for this server.
+ */
+async hostingDeviceStart(kind: ProviderKind, host: string | null, clientId: string | null) : Promise<Result<DeviceStart, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_device_start", { kind, host, clientId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Polls a browser sign-in; the flow is forgotten once it ends.
+ */
+async hostingDevicePoll(flowId: number) : Promise<Result<DeviceStatus, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_device_poll", { flowId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async hostingDeviceCancel(flowId: number) : Promise<void> {
+    await TAURI_INVOKE("hosting_device_cancel", { flowId });
+},
+/**
+ * Disconnects an account and deletes its token from the keyring.
+ */
+async hostingSignOut(id: number) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_sign_out", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };
@@ -1196,6 +1266,14 @@ terminalOutput: "terminal-output"
 /** user-defined types **/
 
 /**
+ * A connected account. The token is not part of it.
+ */
+export type Account = { id: number; kind: ProviderKind; 
+/**
+ * Web address of the instance, e.g. `https://github.com`, without a trailing slash.
+ */
+host: string; login: string; name: string | null; avatarUrl: string | null }
+/**
  * What [`add`] checks out in the new worktree.
  */
 export type AddWorktree = { 
@@ -1367,6 +1445,22 @@ finalNewline: boolean;
  * Empty for a binary file or when a side is missing.
  */
 regions: MergeRegion[] }
+/**
+ * A started browser sign-in: the code the user types, and where.
+ */
+export type DeviceStart = { flowId: number; userCode: string; verificationUri: string; 
+/**
+ * Seconds between two polls.
+ */
+interval: number; 
+/**
+ * Seconds before the code expires.
+ */
+expiresIn: number }
+/**
+ * Where a browser sign-in stands.
+ */
+export type DeviceStatus = { status: "pending" } | { status: "slowDown" } | { status: "expired" } | { status: "denied" } | { status: "done"; account: Account }
 /**
  * Which pair of versions to compare.
  */
@@ -1678,6 +1772,34 @@ export type Profiles = { profiles: Profile[];
  * `None`: git's own configuration decides the identity.
  */
 active: number | null }
+/**
+ * What the UI needs to offer a provider.
+ */
+export type ProviderInfo = { kind: ProviderKind; 
+/**
+ * Public instance, `None` when every instance is self-hosted.
+ */
+defaultHost: string | null; 
+/**
+ * Another server address can be given (Enterprise, self-managed).
+ */
+selfHosted: boolean; 
+/**
+ * Browser sign-in (OAuth device flow) exists for this provider.
+ */
+deviceFlow: boolean; 
+/**
+ * The build ships an OAuth application for the public instance.
+ */
+builtinClientId: boolean; 
+/**
+ * A token sign-in also needs the user name.
+ */
+tokenNeedsLogin: boolean }
+/**
+ * A hosting service Arbor can connect to.
+ */
+export type ProviderKind = "github" | "gitlab" | "bitbucket" | "azureDevops" | "gitea"
 export type PullMode = 
 /**
  * Fast-forward when possible, merge otherwise.

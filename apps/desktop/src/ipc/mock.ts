@@ -9,7 +9,9 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
+  Account,
   BlameCommit,
+  ProviderKind,
   FlowConfig,
   LfsStatus,
   Profile,
@@ -209,6 +211,35 @@ export function createMockBackend(
   let flowCfg: FlowConfig | null = null;
 
   // Working tree of the demo repository.
+  // Hosting accounts: one GitLab account connected; GitHub signs in through the device flow.
+  let accounts: Account[] = [
+    {
+      id: 1,
+      kind: "gitlab",
+      host: "https://gitlab.com",
+      login: "ada.lovegood",
+      name: "Ada Lovegood",
+      avatarUrl: null,
+    },
+  ];
+  const deviceFlows = new Map<number, { kind: ProviderKind; host: string; polls: number }>();
+  const hostOf = (kind: ProviderKind, host: string | null) =>
+    (host?.trim().replace(/\/+$/, "") || null) ??
+    {
+      github: "https://github.com",
+      gitlab: "https://gitlab.com",
+      bitbucket: "https://bitbucket.org",
+      azureDevops: "https://dev.azure.com",
+      gitea: "",
+    }[kind];
+  const addAccount = (a: Omit<Account, "id">) => {
+    const existing = accounts.find(
+      (x) => x.kind === a.kind && x.host === a.host && x.login === a.login,
+    );
+    const account = { ...a, id: existing?.id ?? Math.max(0, ...accounts.map((x) => x.id)) + 1 };
+    accounts = [...accounts.filter((x) => x.id !== account.id), account];
+    return account;
+  };
   let profiles: Profile[] = [
     {
       id: 1,
@@ -510,6 +541,87 @@ export function createMockBackend(
     async discardPaths(_path, paths) {
       wt.unstaged = wt.unstaged.filter((f) => !paths.includes(f.path));
       return ok([`refs/arbor/backup/discard-${Math.floor(Date.now() / 1000)}`]);
+    },
+    async hostingProviders() {
+      return (["github", "gitlab", "bitbucket", "azureDevops", "gitea"] as const).map((kind) => ({
+        kind,
+        defaultHost: hostOf(kind, null) || null,
+        selfHosted: kind === "github" || kind === "gitlab" || kind === "gitea",
+        deviceFlow: kind === "github" || kind === "gitlab",
+        builtinClientId: kind === "github",
+        tokenNeedsLogin: kind === "bitbucket",
+      }));
+    },
+    async hostingTokenUrl(kind, host) {
+      const h = hostOf(kind, host);
+      if (!h) return err("invalid_input", "this provider needs the address of its server");
+      return ok(`${h}/settings/tokens`);
+    },
+    async hostingAccounts() {
+      await delay(latency / 3);
+      return ok([...accounts].sort((a, b) => a.kind.localeCompare(b.kind)));
+    },
+    async hostingSignInToken(kind, host, login, token) {
+      await delay(latency);
+      const h = hostOf(kind, host);
+      if (!h) return err("invalid_input", "this provider needs the address of its server");
+      if (!token.trim() || /\s/.test(token.trim()))
+        return err("invalid_input", "the token is empty or malformed");
+      if (kind === "bitbucket" && !login?.trim())
+        return err("invalid_input", "this provider needs your user name with the token");
+      // In the demo, tokens starting with "bad" are refused by the provider.
+      if (token.startsWith("bad")) return err("auth_failed", "the provider refused this token");
+      return ok(
+        addAccount({
+          kind,
+          host: h,
+          login: login?.trim() || "ada-lovegood",
+          name: "Ada Lovegood",
+          avatarUrl: null,
+        }),
+      );
+    },
+    async hostingDeviceStart(kind, host, clientId) {
+      await delay(latency);
+      const h = hostOf(kind, host);
+      if (!h) return err("invalid_input", "this provider needs the address of its server");
+      if (kind !== "github" && kind !== "gitlab")
+        return err("invalid_input", "this provider has no browser sign-in");
+      if (!(kind === "github" && h === "https://github.com") && !clientId?.trim())
+        return err("invalid_input", "browser sign-in needs the client id of an OAuth application");
+      const flowId = deviceFlows.size + 1 + Math.floor(Math.random() * 1000);
+      deviceFlows.set(flowId, { kind, host: h, polls: 0 });
+      return ok({
+        flowId,
+        userCode: "WDJB-MJHT",
+        verificationUri: `${h}/login/device`,
+        interval: 2,
+        expiresIn: 900,
+      });
+    },
+    async hostingDevicePoll(flowId) {
+      await delay(latency / 3);
+      const flow = deviceFlows.get(flowId);
+      if (!flow) return err("invalid_input", "unknown sign-in");
+      // The demo user approves after three polls.
+      if (++flow.polls < 3) return ok({ status: "pending" as const });
+      deviceFlows.delete(flowId);
+      const account = addAccount({
+        kind: flow.kind,
+        host: flow.host,
+        login: "ada-lovegood",
+        name: "Ada Lovegood",
+        avatarUrl: null,
+      });
+      return ok({ status: "done" as const, account });
+    },
+    async hostingDeviceCancel(flowId) {
+      deviceFlows.delete(flowId);
+    },
+    async hostingSignOut(id) {
+      await delay(latency / 3);
+      accounts = accounts.filter((a) => a.id !== id);
+      return ok(null);
     },
     async listProfiles() {
       await delay(latency / 3);

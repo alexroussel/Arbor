@@ -10,6 +10,15 @@ use arbor_core::store::Store;
 /// Undo / redo journals per repository path (shared with blocking tasks).
 pub type Journals = Arc<Mutex<HashMap<PathBuf, Journal>>>;
 
+/// A device-flow sign-in in progress. The device code never leaves the backend.
+#[derive(Debug, Clone)]
+pub struct DeviceFlow {
+    pub kind: arbor_core::hosting::ProviderKind,
+    pub host: String,
+    pub client_id: String,
+    pub device_code: String,
+}
+
 pub struct AppState {
     pub git: Git,
     pub store: Mutex<Store>,
@@ -27,6 +36,13 @@ pub struct AppState {
     /// Integrated terminals, by id.
     pub terminals: Mutex<HashMap<u32, arbor_core::terminal::Terminal>>,
     pub next_terminal: std::sync::atomic::AtomicU32,
+    /// Where hosting tokens are kept (the OS keyring).
+    pub secrets: Arc<dyn arbor_core::hosting::Secrets>,
+    /// HTTP client for hosting providers.
+    pub http: arbor_core::hosting::HttpAgent,
+    /// Device-flow sign-ins waiting for the user, by id.
+    pub device_flows: Mutex<HashMap<u32, DeviceFlow>>,
+    pub next_device_flow: std::sync::atomic::AtomicU32,
     /// One write operation at a time per repository.
     write_locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
 }
@@ -48,6 +64,10 @@ impl AppState {
             watchers: Mutex::new(HashMap::new()),
             terminals: Mutex::new(HashMap::new()),
             next_terminal: std::sync::atomic::AtomicU32::new(1),
+            secrets: Arc::new(arbor_core::hosting::Keyring),
+            http: arbor_core::hosting::http_agent(),
+            device_flows: Mutex::new(HashMap::new()),
+            next_device_flow: std::sync::atomic::AtomicU32::new(1),
             journals: Arc::new(Mutex::new(HashMap::new())),
             commit_graph_tried: Mutex::new(HashSet::new()),
             startup_paths: Mutex::new(

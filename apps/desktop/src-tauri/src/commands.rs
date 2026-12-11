@@ -12,6 +12,7 @@ use arbor_core::flow;
 use arbor_core::git_exec::{CancelToken, MIN_GIT_VERSION};
 use arbor_core::graph::{Graph, GraphRef, GraphRow, LayoutOptions};
 use arbor_core::history::{self, Blame, HistoryEntry};
+use arbor_core::hosting;
 use arbor_core::ignore::{self, IgnoreScope};
 use arbor_core::journal::{self, Entry, EntrySummary, Head, JournalState};
 use arbor_core::lfs;
@@ -2539,4 +2540,246 @@ pub async fn blame_file(
 ) -> IpcResult<Blame> {
     let git = state.git.clone();
     blocking(move || history::blame(&git, &PathBuf::from(path), &file, rev.as_deref())).await
+}
+
+// ---------------------------------------------------------------------------------------
+// Hosting accounts
+
+/// What the UI needs to offer a provider.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderInfo {
+    pub kind: hosting::ProviderKind,
+    /// Public instance, `None` when every instance is self-hosted.
+    pub default_host: Option<String>,
+    /// Another server address can be given (Enterprise, self-managed).
+    pub self_hosted: bool,
+    /// Browser sign-in (OAuth device flow) exists for this provider.
+    pub device_flow: bool,
+    /// The build ships an OAuth application for the public instance.
+    pub builtin_client_id: bool,
+    /// A token sign-in also needs the user name.
+    pub token_needs_login: bool,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn hosting_providers() -> Vec<ProviderInfo> {
+    hosting::ProviderKind::ALL
+        .into_iter()
+        .map(|kind| ProviderInfo {
+            kind,
+            default_host: kind.default_host().map(str::to_string),
+            self_hosted: kind.self_hosted(),
+            device_flow: kind.supports_device_flow(),
+            builtin_client_id: kind
+                .default_host()
+                .and_then(|h| kind.builtin_client_id(h))
+                .is_some(),
+            token_needs_login: kind.token_needs_login(),
+        })
+        .collect()
+}
+
+/// The page where a personal access token is created, for `host` (default instance when `None`).
+#[tauri::command]
+#[specta::specta]
+pub fn hosting_token_url(kind: hosting::ProviderKind, host: Option<String>) -> IpcResult<String> {
+    let host = hosting::normalize_host(kind, host.as_deref())?;
+    Ok(kind.token_url(&host))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn hosting_accounts(state: State<'_, AppState>) -> IpcResult<Vec<hosting::Account>> {
+    Ok(hosting::list_accounts(
+        &state.store.lock().expect("store poisoned"),
+    )?)
+}
+
+/// Connects an account with a personal access token. The token goes to the OS keyring only.
+#[tauri::command]
+#[specta::specta]
+pub async fn hosting_sign_in_token(
+    state: State<'_, AppState>,
+    kind: hosting::ProviderKind,
+    host: Option<String>,
+    login: Option<String>,
+    token: String,
+) -> IpcResult<hosting::Account> {
+    let agent = state.http.clone();
+    let verified = blocking(move || {
+        hosting::verify_token(&agent, kind, host.as_deref(), login.as_deref(), &token)
+    })
+    .await?;
+    let store = state.store.lock().expect("store poisoned");
+    Ok(hosting::save_account(
+        &store,
+        state.secrets.as_ref(),
+        kind,
+        &verified.host,
+        verified.user,
+        &verified.credential,
+        None,
+    )?)
+}
+
+/// A started browser sign-in: the code the user types, and where.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceStart {
+    pub flow_id: u32,
+    pub user_code: String,
+    pub verification_uri: String,
+    /// Seconds between two polls.
+    pub interval: u32,
+    /// Seconds before the code expires.
+    pub expires_in: u32,
+}
+
+/// Starts a browser sign-in (OAuth device flow). `client_id` is needed when the build ships
+/// no OAuth application for this server.
+#[tauri::command]
+#[specta::specta]
+pub async fn hosting_device_start(
+    state: State<'_, AppState>,
+    kind: hosting::ProviderKind,
+    host: Option<String>,
+    client_id: Option<String>,
+) -> IpcResult<DeviceStart> {
+    let host = hosting::normalize_host(kind, host.as_deref())?;
+    let client_id = client_id
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+        .or_else(|| kind.builtin_client_id(&host).map(str::to_string))
+        .ok_or_else(|| {
+            IpcError::from(arbor_core::Error::InvalidInput(
+                "browser sign-in needs the client id of an OAuth application".into(),
+            ))
+        })?;
+    if client_id.len() > 200 || !client_id.chars().all(|c| c.is_ascii_graphic()) {
+        return Err(arbor_core::Error::InvalidInput("invalid client id".into()).into());
+    }
+    let agent = state.http.clone();
+    let (h, c) = (host.clone(), client_id.clone());
+    let auth = blocking(move || hosting::start_device_flow(&agent, kind, &h, &c)).await?;
+    let flow_id = state
+        .next_device_flow
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    state.device_flows.lock().expect("flows poisoned").insert(
+        flow_id,
+        crate::state::DeviceFlow {
+            kind,
+            host,
+            client_id,
+            device_code: auth.device_code,
+        },
+    );
+    Ok(DeviceStart {
+        flow_id,
+        user_code: auth.user_code,
+        verification_uri: auth.verification_uri,
+        interval: auth.interval.min(u32::MAX as u64) as u32,
+        expires_in: auth.expires_in.min(u32::MAX as u64) as u32,
+    })
+}
+
+/// Where a browser sign-in stands.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum DeviceStatus {
+    Pending,
+    SlowDown,
+    Expired,
+    Denied,
+    Done { account: hosting::Account },
+}
+
+/// Polls a browser sign-in; the flow is forgotten once it ends.
+#[tauri::command]
+#[specta::specta]
+pub async fn hosting_device_poll(
+    state: State<'_, AppState>,
+    flow_id: u32,
+) -> IpcResult<DeviceStatus> {
+    let flow = state
+        .device_flows
+        .lock()
+        .expect("flows poisoned")
+        .get(&flow_id)
+        .cloned()
+        .ok_or_else(|| IpcError::from(arbor_core::Error::InvalidInput("unknown sign-in".into())))?;
+    let agent = state.http.clone();
+    let f = flow.clone();
+    let polled = blocking(move || {
+        let poll =
+            hosting::poll_device_flow(&agent, f.kind, &f.host, &f.client_id, &f.device_code)?;
+        // Ask who signed in before taking the store lock.
+        Ok(match poll {
+            hosting::DevicePoll::Granted(c) => {
+                let user = hosting::fetch_user(&agent, f.kind, &f.host, "", &c.token)?;
+                Ok((user, c))
+            }
+            other => Err(other),
+        })
+    })
+    .await;
+    let forget = || {
+        state
+            .device_flows
+            .lock()
+            .expect("flows poisoned")
+            .remove(&flow_id);
+    };
+    let polled = match polled {
+        Ok(p) => p,
+        Err(e) => {
+            forget();
+            return Err(e);
+        }
+    };
+    Ok(match polled {
+        Ok((user, credential)) => {
+            forget();
+            let store = state.store.lock().expect("store poisoned");
+            let account = hosting::save_account(
+                &store,
+                state.secrets.as_ref(),
+                flow.kind,
+                &flow.host,
+                user,
+                &credential,
+                Some(&flow.client_id),
+            )?;
+            DeviceStatus::Done { account }
+        }
+        Err(hosting::DevicePoll::Pending) => DeviceStatus::Pending,
+        Err(hosting::DevicePoll::SlowDown) => DeviceStatus::SlowDown,
+        Err(hosting::DevicePoll::Expired) => {
+            forget();
+            DeviceStatus::Expired
+        }
+        Err(_) => {
+            forget();
+            DeviceStatus::Denied
+        }
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn hosting_device_cancel(state: State<'_, AppState>, flow_id: u32) {
+    state
+        .device_flows
+        .lock()
+        .expect("flows poisoned")
+        .remove(&flow_id);
+}
+
+/// Disconnects an account and deletes its token from the keyring.
+#[tauri::command]
+#[specta::specta]
+pub fn hosting_sign_out(state: State<'_, AppState>, id: u32) -> IpcResult<()> {
+    let store = state.store.lock().expect("store poisoned");
+    Ok(hosting::sign_out(&store, state.secrets.as_ref(), id)?)
 }
