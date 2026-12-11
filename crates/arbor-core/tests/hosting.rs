@@ -88,6 +88,19 @@ fn hosts_are_normalized_and_checked() {
 }
 
 #[test]
+fn github_com_ships_a_client_id_other_servers_do_not() {
+    let gh = ProviderKind::Github;
+    assert!(gh
+        .builtin_client_id("https://github.com")
+        .is_some_and(|id| !id.is_empty()));
+    assert_eq!(gh.builtin_client_id("https://ghe.corp"), None);
+    assert_eq!(
+        ProviderKind::Bitbucket.builtin_client_id("https://bitbucket.org"),
+        None
+    );
+}
+
+#[test]
 fn device_flow_signs_in_and_keeps_the_token_out_of_the_database() {
     let polls = Arc::new(AtomicUsize::new(0));
     let p = polls.clone();

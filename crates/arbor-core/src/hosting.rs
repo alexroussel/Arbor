@@ -20,6 +20,10 @@ use crate::{Error, Result, APP_NAME};
 /// The HTTP client type returned by [`http_agent`].
 pub use ureq::Agent as HttpAgent;
 
+/// Client ID of Arbor's OAuth application on github.com (device flow enabled, tokens that
+/// do not expire, no client secret).
+const GITHUB_CLIENT_ID: &str = "Ov23lieQhKAiqbbXFJDr";
+
 /// A hosting service Arbor can connect to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -116,11 +120,12 @@ impl ProviderKind {
     }
 
     /// OAuth application shipped with the build for the public instance, if any. It is a
-    /// public client id: the device flow needs no client secret.
+    /// public client id: the device flow needs no client secret. A build may replace
+    /// Arbor's own application with `ARBOR_GITHUB_CLIENT_ID` / `ARBOR_GITLAB_CLIENT_ID`.
     pub fn builtin_client_id(self, host: &str) -> Option<&'static str> {
         let id = match self {
             ProviderKind::Github if host == "https://github.com" => {
-                option_env!("ARBOR_GITHUB_CLIENT_ID")
+                Some(option_env!("ARBOR_GITHUB_CLIENT_ID").unwrap_or(GITHUB_CLIENT_ID))
             }
             ProviderKind::Gitlab if host == "https://gitlab.com" => {
                 option_env!("ARBOR_GITLAB_CLIENT_ID")
