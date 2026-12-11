@@ -270,3 +270,22 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   works.
 - Sessions live outside React: switching tabs or hiding the panel keeps shells and their
   scrollback. Closing the last terminal hides the panel.
+
+## ADR-025 — Hosting accounts: device flow or token, tokens in the OS keyring
+
+- **Sign-in**: the OAuth device flow (RFC 8628) for GitHub and GitLab, a personal access token
+  for every provider (Bitbucket Cloud needs the user name too: Basic authentication). No
+  client secret is embedded anywhere: device-flow clients are public.
+- **OAuth application**: release builds read the client IDs of Arbor's own OAuth applications
+  from `ARBOR_GITHUB_CLIENT_ID` / `ARBOR_GITLAB_CLIENT_ID` at compile time. A build without
+  them, an Enterprise or a self-managed server asks for the client ID of the user's own
+  application; tokens always work.
+- **Storage**: the account (provider, server, login, name, avatar URL) goes to SQLite; the
+  credential (token, GitLab refresh token and expiry) only to the OS keyring (service `Arbor`,
+  key `provider:server:login`). Disconnecting deletes both. The device code never leaves the
+  backend and the webview never sees a token.
+- **Network**: `ureq` with the system TLS stack and certificate store (corporate CAs of
+  Enterprise servers work), 30 s timeout, `https://` only (plain `http://` is accepted for
+  the loopback interface, for tests). Requests happen only on a user action.
+- **Look**: providers are shown with in-house two-letter monograms, never their logos.
+  Avatars load from `https:` (the image CSP allows it), without a referrer.

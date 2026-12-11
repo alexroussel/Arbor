@@ -184,8 +184,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ## Phase 3 — Hosting integrations, PRs, issues, Launchpad
 
-- [ ] Providers: GitHub (+ Enterprise), GitLab (+ self-managed), Bitbucket Cloud, Azure DevOps,
-      Gitea/Forgejo (bonus); OAuth device flow (no embedded client secret) or PAT; tokens in OS keyring
+- [~] Providers: GitHub (+ Enterprise), GitLab (+ self-managed), Bitbucket Cloud, Azure DevOps,
+  Gitea/Forgejo (bonus); OAuth device flow (no embedded client secret) or PAT; tokens in OS keyring > Note: accounts for all five providers in Preferences > Integrations (ADR-025): device
+  flow for GitHub and GitLab, tokens everywhere, credentials in the OS keyring only. Checked in the Windows app
+  against a local fake provider and api.github.com. Missing: the client ID of Arbor's own GitHub OAuth application
+  for the built-in browser sign-in.
 - [ ] Connected account: real avatars, remote repo list to clone, add SSH key, provider icons
 - [ ] Pull requests: filtered list, CI status, reviewers, labels, drafts; create from drag & drop
       / menu / after push; PR view (description, commits, files, comments, approve, request
