@@ -772,6 +772,13 @@ export function createMockBackend(
           behind: 0,
           gone: true,
         },
+        {
+          branch: "release/0.3",
+          upstream: "origin/release/0.3",
+          ahead: 0,
+          behind: 1,
+          gone: false,
+        },
       ]);
     },
     async commitSignature(_path, sha) {
@@ -1369,6 +1376,14 @@ This change keeps the **task list** responsive and adds tests.
     },
     async pushTag(opId, _path, _remote, tag) {
       return simulateOp(opId, `push tag ${tag}`, ["Writing objects"]);
+    },
+    async pullBranch(opId, _path, name) {
+      // feature/sync is both ahead and behind in the demo: it cannot fast-forward.
+      if (name === "feature/sync") {
+        await delay(latency);
+        return err("not_fast_forward", `${name} cannot be fast-forwarded`);
+      }
+      return simulateOp(opId, `pull ${name}`, ["Receiving objects"]);
     },
     async deleteRemoteBranch(opId, _path, name) {
       return simulateOp(opId, `delete ${name}`, ["Writing objects"]);

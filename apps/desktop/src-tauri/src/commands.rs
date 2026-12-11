@@ -1578,6 +1578,28 @@ pub async fn push_tag(
     .await
 }
 
+/// Fast-forwards a branch that is not checked out to its upstream.
+#[tauri::command]
+#[specta::specta]
+pub async fn pull_branch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    name: String,
+) -> IpcResult<()> {
+    let label = format!("pull {name}");
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, p| remote::pull_branch(git, repo, &name, cancel, p),
+    )
+    .await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_remote_branch(

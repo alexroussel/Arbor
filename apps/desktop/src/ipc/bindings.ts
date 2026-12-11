@@ -571,6 +571,17 @@ async pushTag(opId: string, path: string, remoteName: string, tag: string, remov
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Fast-forwards a branch that is not checked out to its upstream.
+ */
+async pullBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pull_branch", { opId, path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };

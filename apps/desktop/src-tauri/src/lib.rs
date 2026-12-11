@@ -74,6 +74,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::pull,
             commands::push,
             commands::push_tag,
+            commands::pull_branch,
             commands::delete_remote_branch,
             commands::create_branch,
             commands::checkout,
