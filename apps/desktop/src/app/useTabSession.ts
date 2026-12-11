@@ -8,6 +8,7 @@ interface SavedTab {
   path: string | null;
   alias?: string;
   inbox?: boolean;
+  workspace?: string;
 }
 interface SavedSession {
   tabs: SavedTab[];
@@ -39,6 +40,8 @@ export function useTabSession() {
               const repo = t.path ? byPath.get(t.path) : null;
               if (repo) tabs.push({ id: newId(), kind: "repo", repo, alias: t.alias });
               else if (t.inbox) tabs.push({ id: newId(), kind: "inbox" });
+              else if (t.workspace)
+                tabs.push({ id: newId(), kind: "workspace", folder: t.workspace });
               else if (!t.path) tabs.push({ id: newId(), kind: "welcome" });
             }
             useUi.getState().restoreTabs(tabs, session.active);
@@ -65,7 +68,9 @@ export function useTabSession() {
                 ? { path: t.repo.path, alias: t.alias }
                 : t.kind === "inbox"
                   ? { path: null, inbox: true }
-                  : { path: null },
+                  : t.kind === "workspace"
+                    ? { path: null, workspace: t.folder }
+                    : { path: null },
             ),
             active: Math.max(
               0,

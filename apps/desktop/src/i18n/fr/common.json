@@ -529,7 +529,8 @@
       "tabs": "Onglets",
       "repositories": "Dépôts",
       "preferences": "Préférences",
-      "openIn": "Ouvrir dans"
+      "openIn": "Ouvrir dans",
+      "workspaces": "Espaces de travail"
     },
     "prefs": {
       "theme": "Thème : {{theme}}",
@@ -537,7 +538,8 @@
       "comfortable": "Densité du graphe : confortable",
       "dimMerges": "Atténuer les commits de merge",
       "undimMerges": "Ne plus atténuer les commits de merge"
-    }
+    },
+    "workspace": "Espace de travail"
   },
   "search": {
     "placeholder": "Chercher des commits : texte, author:, message:, sha:, file:, change:, @me, type:stash, after:, before:",
@@ -668,7 +670,8 @@
       "name": "Nom",
       "path": "Emplacement",
       "opened": "Dernière ouverture"
-    }
+    },
+    "openWorkspace": "Ouvrir {{name}} comme espace de travail"
   },
   "worktrees": {
     "newTitle": "Nouveau worktree",
@@ -1392,5 +1395,72 @@
       "items_one": "{{count}} élément",
       "items_other": "{{count}} éléments"
     }
+  },
+  "workspace": {
+    "count_one": "{{count}} dépôt",
+    "count_other": "{{count}} dépôts",
+    "totals": "{{changed}} avec des modifications, {{behind}} en retard, {{ahead}} en avance",
+    "refresh": "Actualiser",
+    "fetchAll": "Tout récupérer",
+    "pullAll": "Tout tirer",
+    "clone": "Cloner des dépôts…",
+    "fetch": "Récupérer (fetch)",
+    "pull": "Tirer (avance rapide seulement)",
+    "fetchOne": "Récupérer {{name}}",
+    "pullOne": "Tirer {{name}}",
+    "empty": "Cet espace de travail n’a encore aucun dépôt",
+    "emptyHint": "Clonez des dépôts depuis un compte connecté, ou déplacez des dépôts dans ce dossier de projet depuis le gestionnaire de dépôts.",
+    "columns": {
+      "name": "Dépôt",
+      "branch": "Branche",
+      "sync": "Synchro",
+      "changes": "Modifications",
+      "fetched": "Récupéré",
+      "result": "Dernière action"
+    },
+    "missing": "Dossier introuvable",
+    "unreadable": "Illisible",
+    "detached": "Détaché sur {{sha}}",
+    "noUpstream": "Pas de branche amont",
+    "inSync": "À jour",
+    "ahead_one": "{{count}} commit à pousser",
+    "ahead_other": "{{count}} commits à pousser",
+    "behind_one": "{{count}} commit à tirer",
+    "behind_other": "{{count}} commits à tirer",
+    "conflicts_one": "{{count}} conflit",
+    "conflicts_other": "{{count}} conflits",
+    "changes_one": "{{count}} fichier",
+    "changes_other": "{{count}} fichiers",
+    "clean": "Propre",
+    "never": "Jamais",
+    "run": {
+      "queued": "En attente…",
+      "running": "En cours…",
+      "done": "Terminé",
+      "failed": "Échec"
+    },
+    "skip": {
+      "missing": "Ignoré : dossier introuvable",
+      "noUpstream": "Ignoré : pas de branche amont",
+      "conflicts": "Ignoré : conflits"
+    },
+    "fetched_one": "{{count}} dépôt récupéré",
+    "fetched_other": "{{count}} dépôts récupérés",
+    "pulled_one": "{{count}} dépôt tiré",
+    "pulled_other": "{{count}} dépôts tirés",
+    "someFailed_one": "{{count}} dépôt en échec : survolez sa ligne pour la raison",
+    "someFailed_other": "{{count}} dépôts en échec : survolez leurs lignes pour la raison",
+    "cloneTitle": "Cloner des dépôts dans {{folder}}",
+    "cloneInto": "Cloner dans",
+    "cloneCount_one": "Cloner {{count}} dépôt",
+    "cloneCount_other": "Cloner {{count}} dépôts",
+    "cloned_one": "{{count}} dépôt cloné dans {{folder}}",
+    "cloned_other": "{{count}} dépôts clonés dans {{folder}}",
+    "noAccount": "Connectez un compte GitHub, GitLab, Bitbucket, Azure DevOps ou Gitea dans Préférences › Intégrations pour choisir des dépôts ici.",
+    "useSsh": "Cloner en SSH",
+    "loadingRepos": "Chargement des dépôts…",
+    "nothingToClone": "Plus aucun dépôt à cloner.",
+    "chooseFolder": "Choisir un dossier…",
+    "noFolder": "Aucun dossier choisi"
   }
 }

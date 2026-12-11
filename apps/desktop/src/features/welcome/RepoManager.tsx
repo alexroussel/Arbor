@@ -13,6 +13,7 @@ import {
   FolderPlus,
   FolderSearch,
   FolderX,
+  LayoutGrid,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -183,6 +184,7 @@ export function RepoManager() {
       folders: layout.folders.map((f) => (f === from ? to : f)),
       collapsed: layout.collapsed.map((f) => (f === from ? to : f)),
     });
+    useUi.getState().renameWorkspace(from, to);
     run.mutate(async () => unwrap(await (await commands()).renameProjectFolder(from, to)));
   };
 
@@ -191,6 +193,7 @@ export function RepoManager() {
       folders: layout.folders.filter((f) => f !== name),
       collapsed: layout.collapsed.filter((f) => f !== name),
     });
+    useUi.getState().renameWorkspace(name, null);
     run.mutate(async () => unwrap(await (await commands()).renameProjectFolder(name, null)));
   };
 
@@ -434,6 +437,17 @@ export function RepoManager() {
                       </button>
                       {named && (
                         <span className="flex opacity-0 group-hover/folder:opacity-100 group-focus-within/folder:opacity-100">
+                          <button
+                            className="rounded-[4px] p-1 text-fg-2 hover:bg-bg-4 hover:text-fg-0"
+                            onClick={() => {
+                              setOpen(false);
+                              useUi.getState().openWorkspace(folder);
+                            }}
+                            aria-label={t("repos.openWorkspace", { name: folder })}
+                            title={t("repos.openWorkspace", { name: folder })}
+                          >
+                            <LayoutGrid size={13} />
+                          </button>
                           <button
                             className="rounded-[4px] p-1 text-fg-2 hover:bg-bg-4 hover:text-fg-0"
                             onClick={() => void scan(folder)}

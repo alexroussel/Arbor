@@ -14,7 +14,15 @@ export const usePalette = create<{ open: boolean; setOpen: (open: boolean) => vo
   setOpen: (open) => set({ open }),
 }));
 
-const GROUP_ORDER = ["actions", "branches", "files", "tabs", "repositories", "preferences"];
+const GROUP_ORDER = [
+  "actions",
+  "branches",
+  "files",
+  "tabs",
+  "workspaces",
+  "repositories",
+  "preferences",
+];
 const MAX_RESULTS = 60;
 
 interface Ranked {

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Inbox,
+  LayoutGrid,
   ChevronDown,
   Code,
   Copy,
@@ -183,6 +184,8 @@ export function TabBar() {
                   <FolderGit2 size={14} />
                 ) : tab.kind === "inbox" ? (
                   <Inbox size={14} />
+                ) : tab.kind === "workspace" ? (
+                  <LayoutGrid size={14} />
                 ) : (
                   <House size={14} />
                 )}
@@ -279,6 +282,8 @@ export function TabBar() {
                 <FolderGit2 size={14} style={{ color }} className="shrink-0" />
               ) : tab.kind === "inbox" ? (
                 <Inbox size={14} className="shrink-0" />
+              ) : tab.kind === "workspace" ? (
+                <LayoutGrid size={14} className="shrink-0 text-accent" />
               ) : (
                 <House size={14} className="shrink-0" />
               )}

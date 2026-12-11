@@ -99,6 +99,22 @@ describe("ui store", () => {
     expect(ui().activeTabId).toBe("b");
   });
 
+  it("opens workspaces and the inbox once, and follows renamed folders", () => {
+    const ui = useUi.getState();
+    ui.openWorkspace("Aurora");
+    expect(useUi.getState().tabs).toEqual([{ id: "w", kind: "workspace", folder: "Aurora" }]);
+    ui.openInbox();
+    ui.openWorkspace("Client");
+    ui.openWorkspace("Aurora");
+    const s = useUi.getState();
+    expect(s.tabs.map((t) => tabTitle(t) ?? t.kind)).toEqual(["Aurora", "inbox", "Client"]);
+    expect(s.activeTabId).toBe("w");
+    ui.renameWorkspace("Aurora", "Borealis");
+    expect(tabTitle(useUi.getState().tabs[0]!)).toBe("Borealis");
+    ui.renameWorkspace("Client", null);
+    expect(useUi.getState().tabs.map((t) => t.kind)).toEqual(["workspace", "inbox"]);
+  });
+
   it("zoom steps follow the spec and clamp", () => {
     expect([...ZOOM_STEPS]).toEqual([0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3]);
     for (let i = 0; i < 20; i++) useUi.getState().zoomBy(1);

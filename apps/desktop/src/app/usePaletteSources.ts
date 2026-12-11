@@ -46,7 +46,9 @@ export function usePaletteSources() {
           title:
             tab.kind === "repo"
               ? tab.repo.name
-              : t(tab.kind === "inbox" ? "inbox.title" : "tabs.newTab"),
+              : tab.kind === "workspace"
+                ? tab.folder
+                : t(tab.kind === "inbox" ? "inbox.title" : "tabs.newTab"),
           subtitle: tab.kind === "repo" ? tab.repo.path : undefined,
           group: "tabs",
           keys: i < 8 ? [`$mod+Digit${i + 1}`] : undefined,
@@ -62,6 +64,22 @@ export function usePaletteSources() {
             subtitle: r.path,
             group: "repositories",
             run: () => latest.current.open.mutate(r.path),
+          })),
+      ),
+      registerPaletteSource("workspaces", () =>
+        [
+          ...new Set([
+            ...ui().repoManager.folders,
+            ...(latest.current.recent ?? []).flatMap((r) => (r.folder ? [r.folder] : [])),
+          ]),
+        ]
+          .sort((a, b) => a.localeCompare(b))
+          .map((folder) => ({
+            id: `workspace:${folder}`,
+            title: folder,
+            subtitle: t("palette.workspace"),
+            group: "workspaces",
+            run: () => ui().openWorkspace(folder),
           })),
       ),
       registerPaletteSource("preferences", () => [

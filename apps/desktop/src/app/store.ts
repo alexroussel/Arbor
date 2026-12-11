@@ -81,6 +81,8 @@ export interface DiffPrefs {
 export type Tab =
   | { id: string; kind: "welcome" }
   | { id: string; kind: "inbox" }
+  /** A project folder of the repository manager, shown as a workspace. */
+  | { id: string; kind: "workspace"; folder: string }
   | { id: string; kind: "repo"; repo: RepoInfo; alias?: string };
 
 /**
@@ -92,8 +94,9 @@ export function tabGroup(tab: Tab): string | null {
   return (tab.repo.worktreeOf ?? tab.repo.path).replace(/\\/g, "/").toLowerCase();
 }
 
-/** Display name of a tab: its alias, the repository name, or null for a welcome tab. */
+/** Display name of a tab: its alias, the repository or workspace name, or null. */
 export function tabTitle(tab: Tab): string | null {
+  if (tab.kind === "workspace") return tab.folder;
   return tab.kind === "repo" ? tab.alias || tab.repo.name : null;
 }
 
@@ -184,6 +187,10 @@ interface UiState extends DiffPrefs {
   showWelcomeInActiveTab: () => void;
   /** Shows the inbox: its tab if one is open, else a new tab (or the active welcome tab). */
   openInbox: () => void;
+  /** Shows a project folder as a workspace, in its tab if one is open. */
+  openWorkspace: (folder: string) => void;
+  /** Follows a renamed project folder (`to` null: the folder was deleted). */
+  renameWorkspace: (from: string, to: string | null) => void;
   setTheme: (theme: Theme) => void;
   cycleTheme: () => void;
   setZoom: (zoom: number) => void;
@@ -389,6 +396,39 @@ export const useUi = create<UiState>()(
         }
         const tab: Tab = { id: newId(), kind: "inbox" };
         set({ tabs: [...tabs, tab], activeTabId: tab.id });
+      },
+      openWorkspace: (folder) => {
+        const { tabs, activeTabId } = get();
+        const existing = tabs.find((t) => t.kind === "workspace" && t.folder === folder);
+        if (existing) {
+          set({ activeTabId: existing.id });
+          return;
+        }
+        const active = tabs.find((t) => t.id === activeTabId);
+        if (active?.kind === "welcome") {
+          set({
+            tabs: tabs.map((t) =>
+              t.id === active.id ? { id: t.id, kind: "workspace", folder } : t,
+            ),
+          });
+          return;
+        }
+        const tab: Tab = { id: newId(), kind: "workspace", folder };
+        set({ tabs: [...tabs, tab], activeTabId: tab.id });
+      },
+      renameWorkspace: (from, to) => {
+        const { tabs } = get();
+        const hit = tabs.filter((t) => t.kind === "workspace" && t.folder === from);
+        if (hit.length === 0) return;
+        if (to !== null) {
+          set({
+            tabs: tabs.map((t) =>
+              t.kind === "workspace" && t.folder === from ? { ...t, folder: to } : t,
+            ),
+          });
+        } else {
+          for (const t of hit) get().closeTab(t.id);
+        }
       },
       showWelcomeInActiveTab: () => {
         const { activeTabId } = get();

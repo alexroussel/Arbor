@@ -529,7 +529,8 @@
       "tabs": "Tabs",
       "repositories": "Repositories",
       "preferences": "Preferences",
-      "openIn": "Open in"
+      "openIn": "Open in",
+      "workspaces": "Workspaces"
     },
     "prefs": {
       "theme": "Theme: {{theme}}",
@@ -537,7 +538,8 @@
       "comfortable": "Graph density: comfortable",
       "dimMerges": "Dim merge commits",
       "undimMerges": "Stop dimming merge commits"
-    }
+    },
+    "workspace": "Workspace"
   },
   "search": {
     "placeholder": "Search commits: text, author:, message:, sha:, file:, change:, @me, type:stash, after:, before:",
@@ -668,7 +670,8 @@
       "name": "Name",
       "path": "Location",
       "opened": "Last opened"
-    }
+    },
+    "openWorkspace": "Open {{name}} as a workspace"
   },
   "worktrees": {
     "newTitle": "New worktree",
@@ -1392,5 +1395,72 @@
       "items_one": "{{count}} item",
       "items_other": "{{count}} items"
     }
+  },
+  "workspace": {
+    "count_one": "{{count}} repository",
+    "count_other": "{{count}} repositories",
+    "totals": "{{changed}} with changes, {{behind}} behind, {{ahead}} ahead",
+    "refresh": "Refresh",
+    "fetchAll": "Fetch all",
+    "pullAll": "Pull all",
+    "clone": "Clone repositories…",
+    "fetch": "Fetch",
+    "pull": "Pull (fast-forward only)",
+    "fetchOne": "Fetch {{name}}",
+    "pullOne": "Pull {{name}}",
+    "empty": "This workspace has no repository yet",
+    "emptyHint": "Clone repositories from a connected account, or move repositories into this project folder from the repository manager.",
+    "columns": {
+      "name": "Repository",
+      "branch": "Branch",
+      "sync": "Sync",
+      "changes": "Changes",
+      "fetched": "Fetched",
+      "result": "Last action"
+    },
+    "missing": "Folder not found",
+    "unreadable": "Unreadable",
+    "detached": "Detached at {{sha}}",
+    "noUpstream": "No upstream",
+    "inSync": "Up to date",
+    "ahead_one": "{{count}} commit to push",
+    "ahead_other": "{{count}} commits to push",
+    "behind_one": "{{count}} commit to pull",
+    "behind_other": "{{count}} commits to pull",
+    "conflicts_one": "{{count}} conflict",
+    "conflicts_other": "{{count}} conflicts",
+    "changes_one": "{{count}} file",
+    "changes_other": "{{count}} files",
+    "clean": "Clean",
+    "never": "Never",
+    "run": {
+      "queued": "Waiting…",
+      "running": "Running…",
+      "done": "Done",
+      "failed": "Failed"
+    },
+    "skip": {
+      "missing": "Skipped: folder not found",
+      "noUpstream": "Skipped: no upstream",
+      "conflicts": "Skipped: conflicts"
+    },
+    "fetched_one": "{{count}} repository fetched",
+    "fetched_other": "{{count}} repositories fetched",
+    "pulled_one": "{{count}} repository pulled",
+    "pulled_other": "{{count}} repositories pulled",
+    "someFailed_one": "{{count}} repository failed: hover its row for the reason",
+    "someFailed_other": "{{count}} repositories failed: hover their rows for the reason",
+    "cloneTitle": "Clone repositories into {{folder}}",
+    "cloneInto": "Clone into",
+    "cloneCount_one": "Clone {{count}} repository",
+    "cloneCount_other": "Clone {{count}} repositories",
+    "cloned_one": "{{count}} repository cloned into {{folder}}",
+    "cloned_other": "{{count}} repositories cloned into {{folder}}",
+    "noAccount": "Connect a GitHub, GitLab, Bitbucket, Azure DevOps or Gitea account in Preferences › Integrations to pick repositories here.",
+    "useSsh": "Clone over SSH",
+    "loadingRepos": "Loading repositories…",
+    "nothingToClone": "No repository left to clone.",
+    "chooseFolder": "Choose a folder…",
+    "noFolder": "No folder chosen"
   }
 }

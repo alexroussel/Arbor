@@ -24,6 +24,7 @@ import { detectLanguage } from "../i18n";
 import { setKeyOverrides } from "../lib/commands";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 import { InboxView } from "../features/inbox/InboxView";
+import { WorkspaceView } from "../features/workspace/WorkspaceView";
 
 export function useGitInfo() {
   return useQuery({
@@ -117,6 +118,8 @@ export function App() {
             <RepoView key={activeTab.id} repo={activeTab.repo} />
           ) : activeTab?.kind === "inbox" ? (
             <InboxView />
+          ) : activeTab?.kind === "workspace" ? (
+            <WorkspaceView key={activeTab.id} folder={activeTab.folder} />
           ) : (
             <WelcomeScreen key={activeTab?.id} gitVersion={git.data?.version ?? null} />
           )}
