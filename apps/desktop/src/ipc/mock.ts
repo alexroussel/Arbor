@@ -622,8 +622,6 @@ export function createMockBackend(
       await delay(latency * 2);
       const a = accounts.find((x) => x.id === id);
       if (!a) return err("invalid_input", "invalid input: unknown account");
-      if (a.kind === "azureDevops")
-        return err("invalid_input", "listing Azure DevOps repositories is not supported yet");
       const web = a.host.replace(/^https?:\/\//, "");
       const names: [string, string | null, boolean, boolean, number][] = [
         ["arbor-docs", "User guide and screenshots", false, false, 1],

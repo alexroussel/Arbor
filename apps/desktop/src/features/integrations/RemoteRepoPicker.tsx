@@ -24,12 +24,11 @@ export function RemoteRepoPicker({
   const errorMessage = useErrorMessage();
   const now = useNow();
   const { accounts } = useAccounts();
-  const usable = accounts.filter((a) => a.kind !== "azureDevops");
   const [accountId, setAccountId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [protocol, setProtocol] = useState<Protocol>("https");
   const [picked, setPicked] = useState<string | null>(null);
-  const account = usable.find((a) => a.id === accountId) ?? usable[0];
+  const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
 
   const repos = useQuery({
     queryKey: ["hosting-repos", account?.id],
@@ -58,7 +57,7 @@ export function RemoteRepoPicker({
     <section className="mb-4" aria-label={t("clone.fromAccount")}>
       <div className="mb-1.5 flex items-center gap-2">
         <span className="text-[0.923rem] font-medium text-fg-1">{t("clone.fromAccount")}</span>
-        {usable.length > 1 ? (
+        {accounts.length > 1 ? (
           <select
             value={account.id}
             onChange={(e) => {
@@ -69,7 +68,7 @@ export function RemoteRepoPicker({
             aria-label={t("clone.account")}
             disabled={disabled}
           >
-            {usable.map((a) => (
+            {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.login} · {PROVIDER_NAMES[a.kind]}
               </option>
