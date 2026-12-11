@@ -32,6 +32,8 @@ pub enum Error {
     NotFastForward(String),
     #[error("storage error: {0}")]
     Storage(String),
+    #[error("request failed: {0}")]
+    Http(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -54,6 +56,7 @@ impl Error {
             Error::PushRejected(_) => "push_rejected",
             Error::NotFastForward(_) => "not_fast_forward",
             Error::Storage(_) => "storage",
+            Error::Http(_) => "http_failed",
             Error::Io(_) => "io",
         }
     }

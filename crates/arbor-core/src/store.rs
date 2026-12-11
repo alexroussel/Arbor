@@ -33,6 +33,17 @@ const MIGRATIONS: &[&str] = &[
         git_email   TEXT NOT NULL,
         signing_key TEXT
     );",
+    // v5: hosting accounts. Tokens are in the OS keyring, never here.
+    "CREATE TABLE accounts (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind       TEXT NOT NULL,
+        host       TEXT NOT NULL,
+        login      TEXT NOT NULL,
+        name       TEXT,
+        avatar_url TEXT,
+        client_id  TEXT,
+        UNIQUE (kind, host, login)
+    );",
 ];
 
 const ACTIVE_PROFILE: &str = "active_profile";
@@ -129,7 +140,7 @@ fn profile_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Profile> {
 }
 
 pub struct Store {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl From<rusqlite::Error> for Error {

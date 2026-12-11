@@ -13,6 +13,7 @@ pub mod git_exec;
 pub mod graph;
 pub mod history;
 pub mod hooks;
+pub mod hosting;
 pub mod ignore;
 pub mod journal;
 pub mod lfs;
