@@ -1102,6 +1102,7 @@
     "shell": "Shell",
     "shellHint": "Used for new terminals.",
     "shellDefault": "System default",
-    "dropHint": "Drop to insert the path"
+    "dropHint": "Drop to insert the path",
+    "unsafePath": "This file name contains characters that cannot be inserted safely"
   }
 }

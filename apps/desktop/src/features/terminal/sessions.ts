@@ -14,6 +14,8 @@ export interface TermSession {
   repo: string;
   /** Shown in the tab: "1", "2"… */
   index: number;
+  /** Shell program asked for ("" for the system default). */
+  shell: string;
   /** Backend id, once the shell started. */
   id: number | null;
   term: Terminal;
@@ -125,6 +127,7 @@ export async function createSession(
     key: `${repo}#${index}#${Date.now()}`,
     repo,
     index,
+    shell: shell ?? "",
     id: null,
     term,
     fit,

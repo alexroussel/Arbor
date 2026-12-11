@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeGit, LineTracker, quotePath, runsGit } from "./line";
+import { completeGit, LineTracker, quotePath, runsGit, shellFamily } from "./line";
 
 describe("LineTracker", () => {
   it("returns submitted lines and follows backspace", () => {
@@ -51,9 +51,28 @@ describe("completeGit", () => {
 });
 
 describe("quotePath", () => {
-  it("quotes only when needed", () => {
-    expect(quotePath("src/app.ts")).toBe("src/app.ts");
-    expect(quotePath("my file.txt")).toBe("'my file.txt'");
-    expect(quotePath("it's here.txt")).toBe("'it''s here.txt'");
+  it("always quotes, per shell family", () => {
+    expect(quotePath("src/app.ts", "powershell")).toBe("'src/app.ts'");
+    expect(quotePath("it's.txt", "powershell")).toBe("'it''s.txt'");
+    expect(quotePath("it\u2019s.txt", "powershell")).toBe("'it\u2019\u2019s.txt'");
+    expect(quotePath("$(rm x)`y`.txt", "powershell")).toBe("'$(rm x)`y`.txt'");
+    expect(quotePath("it's.txt", "posix")).toBe("'it'\\''s.txt'");
+    expect(quotePath("my file.txt", "cmd")).toBe('"my file.txt"');
+  });
+  it("refuses what cannot be inserted safely", () => {
+    expect(quotePath("a\nrm -rf x", "posix")).toBe(null);
+    expect(quotePath("a\rb", "powershell")).toBe(null);
+    expect(quotePath("100%.txt", "cmd")).toBe(null);
+    expect(quotePath('a".txt', "cmd")).toBe(null);
+  });
+});
+
+describe("shellFamily", () => {
+  it("maps shells to quoting rules", () => {
+    expect(shellFamily("", true)).toBe("powershell");
+    expect(shellFamily("", false)).toBe("posix");
+    expect(shellFamily("pwsh.exe", true)).toBe("powershell");
+    expect(shellFamily("cmd.exe", true)).toBe("cmd");
+    expect(shellFamily("/bin/zsh", false)).toBe("posix");
   });
 });

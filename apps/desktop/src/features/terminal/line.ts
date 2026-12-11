@@ -50,9 +50,29 @@ export function runsGit(line: string): boolean {
   return /^git(\.exe)?$/i.test(name);
 }
 
-/** Quotes a path for a shell when it holds spaces or quotes. */
-export function quotePath(path: string): string {
-  return /[\s'"$`&|;()<>]/.test(path) ? `'${path.replace(/'/g, "''")}'` : path;
+export type ShellFamily = "powershell" | "cmd" | "posix";
+
+/** Quoting rules of a shell program ("" is the system default). */
+export function shellFamily(shell: string, windows: boolean): ShellFamily {
+  const name = (shell.split(/[\\/]/).pop() ?? "").toLowerCase();
+  if (!name) return windows ? "powershell" : "posix";
+  if (name.startsWith("pwsh") || name.startsWith("powershell")) return "powershell";
+  if (name.startsWith("cmd")) return "cmd";
+  return "posix";
+}
+
+/**
+ * A path quoted as one literal argument for `family`, or `null` when it cannot be
+ * inserted safely (control characters such as a newline would run a command).
+ */
+export function quotePath(path: string, family: ShellFamily): string | null {
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return null;
+  if (family === "powershell") return `'${path.replace(/['\u2018\u2019\u201a\u201b]/g, "$&$&")}'`;
+  if (family === "posix") return `'${path.replace(/'/g, "'\\''")}'`;
+  // cmd.exe has no escape inside double quotes, and expands %VAR% even there.
+  if (/["%^!]/.test(path)) return null;
+  return `"${path}"`;
 }
 
 export const GIT_SUBCOMMANDS = [

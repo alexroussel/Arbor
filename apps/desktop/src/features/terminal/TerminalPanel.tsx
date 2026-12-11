@@ -16,7 +16,8 @@ import {
   subscribe,
 } from "./sessions";
 import { INSERT_PATH_EVENT } from "./fileDrag";
-import { quotePath } from "./line";
+import { quotePath, shellFamily } from "./line";
+import { toast } from "../../components/Toaster";
 
 export interface TerminalPanelProps {
   repo: string;
@@ -76,11 +77,15 @@ export default function TerminalPanel({ repo, onGitCommand, branches }: Terminal
     if (!el) return;
     const onDrop = (e: Event) => {
       const path = (e as CustomEvent<string>).detail;
-      insertText(repo, `${quotePath(path)} `);
+      const session = activeSession(repo);
+      const windows = /win/i.test(navigator.userAgent);
+      const quoted = quotePath(path, shellFamily(session?.shell ?? "", windows));
+      if (quoted) insertText(repo, `${quoted} `);
+      else toast.error(t("terminal.unsafePath"));
     };
     el.addEventListener(INSERT_PATH_EVENT, onDrop);
     return () => el.removeEventListener(INSERT_PATH_EVENT, onDrop);
-  }, [repo]);
+  }, [repo, t]);
 
   useEffect(() => {
     // Wait for the theme class to apply before reading the colours.

@@ -1102,6 +1102,7 @@
     "shell": "Shell",
     "shellHint": "Utilisé pour les nouveaux terminaux.",
     "shellDefault": "Celui du système",
-    "dropHint": "Déposer pour insérer le chemin"
+    "dropHint": "Déposer pour insérer le chemin",
+    "unsafePath": "Ce nom de fichier contient des caractères qu'on ne peut pas insérer sans risque"
   }
 }
