@@ -30,7 +30,8 @@ import {
   pullsKey,
 } from "../pulls/usePulls";
 import { stackChildren } from "../pulls/stack";
-import type { PullRequest } from "../../ipc";
+import type { Issue, PullRequest } from "../../ipc";
+import { branchNameForIssue, issueLinksKey } from "../issues/useIssues";
 import { FLOW_KINDS, flowKey } from "../flow/flow";
 import { lfsKey } from "../lfs/lfs";
 
@@ -970,6 +971,40 @@ export function useRepoOps(path: string) {
         async () => unwrap(await (await commands()).createBranch(path, r.value, start, true)),
         t("refs.branchCreated", { name: r.value }),
       );
+    },
+
+    /**
+     * Starts work on an issue: a new branch `feature/<n>-<title>` from HEAD, checked out and
+     * linked to the issue; or the branch already started for it, checked out.
+     */
+    async branchFromIssue(issue: Issue, existing: string | null) {
+      if (existing) {
+        const ok = await confirmDialog({
+          title: t("issues.existingTitle", { number: issue.number }),
+          body: t("issues.existingBody", { number: issue.number, name: existing }),
+          confirm: t("refs.checkout"),
+        });
+        if (ok) await ops.checkout(existing, "local");
+        return;
+      }
+      const r = await promptDialog({
+        title: t("issues.branchTitle", { number: issue.number }),
+        body: issue.title,
+        label: t("refs.branchName"),
+        initial: branchNameForIssue(issue.number, issue.title),
+        confirm: t("refs.createAndCheckout"),
+        validate: validateRef,
+      });
+      if (!r) return;
+      const c = await commands();
+      await act(
+        async () => {
+          unwrap(await c.createBranch(path, r.value, null, true));
+          unwrap(await c.linkIssue(path, r.value, issue.number));
+        },
+        t("issues.branchCreated", { name: r.value, number: issue.number }),
+      );
+      await qc.invalidateQueries({ queryKey: issueLinksKey(path) });
     },
 
     /** Creates a branch at `start` without checking it out (inline creation in the graph). */

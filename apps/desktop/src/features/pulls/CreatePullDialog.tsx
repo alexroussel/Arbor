@@ -10,6 +10,7 @@ import { openExternal } from "../../lib/openUrl";
 import { TrackingContext } from "../graph/TrackingBadge";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { pullsKey, titleFromBranch, useCreatePull, usePullState } from "./usePulls";
+import { issueNumberOfBranch, useIssues } from "../issues/useIssues";
 
 let seq = 0;
 const NO_PULLS: PullRequest[] = [];
@@ -86,7 +87,16 @@ function CreatePullForm({
     };
   }, [head, baseChosen, pullHeads, remoteList, hosted.remote, path]);
   const [title, setTitle] = useState(() => titleFromBranch(initialHead));
-  const [body, setBody] = useState("");
+  // Until edited, the description closes the issue the branch was started for.
+  const [typed, setTyped] = useState<string | null>(null);
+  const iss = useIssues(path);
+  const issueN = iss.tracker ? issueNumberOfBranch(head, iss.links) : null;
+  const closes =
+    issueN !== null &&
+    iss.tracker?.accountId === hosted.accountId &&
+    (iss.links.some(([b]) => b === head) || iss.issues.some((i) => i.number === issueN));
+  const body = typed ?? (closes ? `Closes #${issueN}` : "");
+  const setBody = (v: string) => setTyped(v);
   const [draft, setDraft] = useState(false);
   const [step, setStep] = useState<"idle" | "pushing" | "creating">("idle");
   const busy = step !== "idle";

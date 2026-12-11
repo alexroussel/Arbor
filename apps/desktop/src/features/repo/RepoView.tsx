@@ -24,6 +24,7 @@ import {
   getBackend,
   type GraphRef,
   type GraphRow,
+  type Issue,
   type PullRequest,
   type RepoInfo,
 } from "../../ipc";
@@ -102,6 +103,11 @@ import { PullView } from "../pulls/PullView";
 import { MergedPill } from "../pulls/MergedPill";
 import { PullRequestSection } from "../pulls/PullRequestSection";
 import { CreatePullDialog } from "../pulls/CreatePullDialog";
+import { IssueSection } from "../issues/IssueSection";
+import { IssuePill } from "../issues/IssuePill";
+import { CreateIssueDialog } from "../issues/CreateIssueDialog";
+import { issueNumberOfBranch, useCreateIssue, useIssues } from "../issues/useIssues";
+import { useAccounts } from "../integrations/useAccounts";
 
 function ToolButton({
   icon,
@@ -240,10 +246,23 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const deleteBranches = (names: string[]) =>
     void ops.deleteBranches(names).then((done) => done && setPickedBranches([]));
   const prs = usePulls(repo.path);
+  const iss = useIssues(repo.path);
+  const tracker = iss.tracker;
+  const { accounts } = useAccounts();
+  const me = tracker ? (accounts.find((a) => a.id === tracker.accountId)?.login ?? null) : null;
   const hosted = prs.hosted;
   const localBranchNames = (meta.data?.refs ?? [])
     .filter((r) => r.kind === "local")
     .map((r) => r.short);
+  // Issue number → local branch started for it.
+  const issueBranches = new Map<number, string>();
+  if (tracker)
+    for (const b of localBranchNames) {
+      const n = issueNumberOfBranch(b, iss.links);
+      if (n !== null && !issueBranches.has(n)) issueBranches.set(n, b);
+    }
+  const branchFromIssue = (i: Issue) =>
+    void ops.branchFromIssue(i, issueBranches.get(i.number) ?? null);
   const createPull = hosted
     ? (head: string, base?: string) => useCreatePull.getState().show(head, base ?? null)
     : undefined;
@@ -587,29 +606,62 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     onSelectionChange={setPickedBranches}
                     onDeleteSelection={deleteBranches}
                     pullRequests={
-                      hosted
+                      hosted || tracker
                         ? (filter) => (
-                            <PullRequestSection
-                              hosted={hosted}
-                              pulls={prs.pulls}
-                              query={prs.query}
-                              filter={filter}
-                              currentBranch={branch}
-                              onCreate={() => useCreatePull.getState().show(branch ?? "")}
-                              onCheckout={(p) =>
-                                void ops.checkoutPull(p, hosted.remote, localBranchNames)
-                              }
-                              onOpen={openPull}
-                              shownNumber={shownPull}
-                              onCopy={(text) => ops.copy(text)}
-                            />
+                            <>
+                              {hosted && (
+                                <PullRequestSection
+                                  hosted={hosted}
+                                  pulls={prs.pulls}
+                                  query={prs.query}
+                                  filter={filter}
+                                  currentBranch={branch}
+                                  onCreate={() => useCreatePull.getState().show(branch ?? "")}
+                                  onCheckout={(p) =>
+                                    void ops.checkoutPull(p, hosted.remote, localBranchNames)
+                                  }
+                                  onOpen={openPull}
+                                  shownNumber={shownPull}
+                                  onCopy={(text) => ops.copy(text)}
+                                />
+                              )}
+                              {tracker && (
+                                <IssueSection
+                                  tracker={tracker}
+                                  issues={iss.issues}
+                                  query={iss.query}
+                                  filter={filter}
+                                  me={me}
+                                  linked={new Set(issueBranches.keys())}
+                                  onCreate={() => useCreateIssue.getState().show()}
+                                  onBranch={branchFromIssue}
+                                  onCopy={(text) => ops.copy(text)}
+                                />
+                              )}
+                            </>
                           )
                         : undefined
                     }
                     branchBadge={(b) => {
                       const merged = hosted ? mergedPullOfBranch(prs.pulls, b, cleanable) : null;
-                      return merged ? (
-                        <MergedPill pull={merged} onClick={() => openPull(merged)} />
+                      const n = tracker ? issueNumberOfBranch(b, iss.links) : null;
+                      const issue =
+                        n !== null ? (iss.issues.find((i) => i.number === n) ?? null) : null;
+                      // A number from the name alone counts only for an open issue.
+                      const linked = iss.links.some(([l]) => l === b);
+                      const pill =
+                        n !== null && tracker && (issue || linked) ? (
+                          <IssuePill
+                            number={n}
+                            issue={issue}
+                            url={`${tracker.webUrl}/${tracker.kind === "gitlab" ? "-/" : ""}issues/${n}`}
+                          />
+                        ) : null;
+                      return merged || pill ? (
+                        <>
+                          {pill}
+                          {merged && <MergedPill pull={merged} onClick={() => openPull(merged)} />}
+                        </>
                       ) : null;
                     }}
                     onActivate={(r) =>
@@ -888,6 +940,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           )}
         </div>
       </div>
+      <CreateIssueDialog path={repo.path} tracker={tracker} onBranch={branchFromIssue} />
       <CreatePullDialog
         path={repo.path}
         hosted={hosted}

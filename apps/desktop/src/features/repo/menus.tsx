@@ -40,7 +40,7 @@ import {
   GitPullRequest as GitPullRequestIcon,
 } from "lucide-react";
 import { openExternal } from "../../lib/openUrl";
-import type { PullRequest } from "../../ipc";
+import type { Issue, PullRequest } from "../../ipc";
 import type { FlowConfig, GraphRef, GraphRow, RemoteInfo, Submodule, Worktree } from "../../ipc";
 import { flowBranch } from "../flow/flow";
 import { TrackingContext } from "../graph/TrackingBadge";
@@ -400,6 +400,42 @@ export function PullMenu({
           </Item>
           <Item icon={<Copy size={13} />} onSelect={() => onCopy(pull.headBranch)}>
             {t("menu.copyName")}
+          </Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+export function IssueMenu({
+  issue,
+  onBranch,
+  onCopy,
+  children,
+}: {
+  issue: Issue;
+  onBranch: () => void;
+  onCopy: (text: string) => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{children}</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className={contentClass}>
+          <Item icon={<GitBranchPlus size={13} />} onSelect={onBranch}>
+            {t("issues.branch")}
+          </Item>
+          <Item icon={<ExternalLink size={13} />} onSelect={() => void openExternal(issue.url)}>
+            {t("issues.openOnSite")}
+          </Item>
+          <Separator />
+          <Item icon={<Copy size={13} />} onSelect={() => onCopy(issue.url)}>
+            {t("issues.copyLink")}
+          </Item>
+          <Item icon={<Copy size={13} />} onSelect={() => onCopy(`#${issue.number}`)}>
+            {t("issues.copyNumber", { number: issue.number })}
           </Item>
         </Menu.Content>
       </Menu.Portal>
