@@ -220,7 +220,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 - [x] GitHub device-flow sign-in with no secret written to disk > Note: real github.com account; the token is only in the Windows
       Credential Manager, `arbor.db` holds none.
-- [ ] PR created by drag & drop in < 15 s
+- [x] PR created by drag & drop in < 15 s > Note: real github.com account, a throwaway private
+      repository: branch dropped on `main`, prefilled dialog, PR open 13.9 s after the drag
+      started (driven over CDP); the inbox then listed it with its local clone.
 - [x] Launchpad shows PRs from 3 different repos > Note: the mock inbox shows pull requests
       from 4 GitHub repositories and 1 GitLab project.
 
