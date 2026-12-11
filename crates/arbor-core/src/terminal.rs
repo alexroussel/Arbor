@@ -22,9 +22,30 @@ pub struct TerminalOptions {
     pub rows: u16,
 }
 
+/// Absolute path of `program` from the absolute directories of PATH only, so a program
+/// of the same name in the working folder (a cloned repository) is never picked.
+fn find_on_path(program: &str) -> Option<PathBuf> {
+    let paths = std::env::var_os("PATH")?;
+    std::env::split_paths(&paths)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(program))
+        .find(|p| p.is_file())
+}
+
 fn on_path(program: &str) -> bool {
-    std::env::var_os("PATH")
-        .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(program).is_file()))
+    find_on_path(program).is_some()
+}
+
+/// The absolute program to start for a shell name or path.
+fn shell_program(shell: &str) -> Result<PathBuf> {
+    let path = std::path::Path::new(shell);
+    if path.is_absolute() {
+        return path
+            .is_file()
+            .then(|| path.to_path_buf())
+            .ok_or_else(|| Error::PathNotFound(path.to_path_buf()));
+    }
+    find_on_path(shell).ok_or_else(|| Error::InvalidInput(format!("shell not found: {shell}")))
 }
 
 /// Shells found on this machine, by program name (the choices offered to the user).
@@ -75,7 +96,7 @@ pub fn default_shell() -> String {
     } else {
         std::env::var("SHELL")
             .ok()
-            .filter(|s| !s.is_empty())
+            .filter(|s| s.starts_with('/'))
             .unwrap_or_else(|| "/bin/sh".into())
     }
 }
@@ -146,7 +167,7 @@ impl Terminal {
                 pixel_height: 0,
             })
             .map_err(pty_err)?;
-        let program = resolve_shell(options.shell.as_deref())?;
+        let program = shell_program(&resolve_shell(options.shell.as_deref())?)?;
         let mut cmd = CommandBuilder::new(&program);
         cmd.cwd(&options.cwd);
         cmd.env("TERM", "xterm-256color");
@@ -239,6 +260,8 @@ mod tests {
         assert!(resolve_shell(Some("C:/evil.exe")).is_err());
         for shell in available_shells() {
             assert_eq!(resolve_shell(Some(&shell)).unwrap(), shell);
+            assert!(shell_program(&shell).unwrap().is_absolute());
         }
+        assert!(shell_program(&default_shell()).unwrap().is_absolute());
     }
 }
