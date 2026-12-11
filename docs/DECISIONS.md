@@ -339,3 +339,19 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   the pull requests stacked on it to its base.
 - **Consequences**: works with any branch naming and with stacks made outside Arbor. Only
   GitHub for now; a merge-commit merge needs no restack, only the base change.
+
+## ADR-028 — Issues: the hosting account's tracker first, links in the branch config
+
+- **Context**: issues live in the repository's host (GitHub, GitLab) or in a separate
+  tracker (Jira, Linear). A branch started for an issue should stay tied to it.
+- **Decision**: the Issues section uses the first remote that reaches a connected GitHub or
+  GitLab account (GitLab subgroups included); pull requests stay GitHub-only. GitHub issues
+  come from GraphQL (its REST list counts pull requests in each page), GitLab's from REST;
+  the 50 most recently updated open ones, plus creation (title and description). A click on
+  an issue offers `feature/<number>-<up to five title words>` from HEAD, checks it out and
+  records `branch.<name>.arbor-issue = <number>` in the local git config: no database, it
+  follows renames done with `git branch -m`, and other tools ignore it. A branch named
+  `…/<number>-…` counts as linked when that issue is open. Linked branches get a `#N` pill
+  and their pull request description starts as `Closes #N`.
+- **Consequences**: Jira Cloud needs its own account type (site, email, API token) and a
+  per-repository project key; it comes next, behind the same `Issue` type.
