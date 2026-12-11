@@ -6,27 +6,36 @@ export interface Toast {
   id: number;
   kind: "success" | "error";
   message: string;
+  action?: ToastAction;
+}
+
+/** A button on a toast, such as "Create pull request" after a push. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 interface ToastState {
   toasts: Toast[];
-  push: (kind: Toast["kind"], message: string) => void;
+  push: (kind: Toast["kind"], message: string, action?: ToastAction) => void;
   dismiss: (id: number) => void;
 }
 
 let seq = 0;
 export const useToasts = create<ToastState>((set, get) => ({
   toasts: [],
-  push: (kind, message) => {
+  push: (kind, message, action) => {
     const id = ++seq;
-    set({ toasts: [...get().toasts.slice(-3), { id, kind, message }] });
-    setTimeout(() => get().dismiss(id), kind === "error" ? 7000 : 3500);
+    set({ toasts: [...get().toasts.slice(-3), { id, kind, message, action }] });
+    // A toast with a button stays long enough to reach it.
+    setTimeout(() => get().dismiss(id), kind === "error" || action ? 7000 : 3500);
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }));
 
 export const toast = {
-  success: (message: string) => useToasts.getState().push("success", message),
+  success: (message: string, action?: ToastAction) =>
+    useToasts.getState().push("success", message, action),
   error: (message: string) => useToasts.getState().push("error", message),
 };
 
@@ -56,6 +65,17 @@ export function Toaster() {
               <CircleAlert size={16} className="mt-0.5 shrink-0 text-danger" />
             )}
             <span className="flex-1 text-fg-0">{t.message}</span>
+            {t.action && (
+              <button
+                className="shrink-0 font-medium text-accent hover:underline"
+                onClick={() => {
+                  t.action?.run();
+                  dismiss(t.id);
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
             <button
               className="text-fg-2 hover:text-fg-0"
               onClick={() => dismiss(t.id)}
