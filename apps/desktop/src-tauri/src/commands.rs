@@ -3151,3 +3151,91 @@ pub async fn restack_onto(
     })
     .await
 }
+
+fn issue_repo_of(state: &AppState, path: &str) -> IpcResult<Option<arbor_core::pulls::HostedRepo>> {
+    let remotes = remote::list_remotes(&state.git, &PathBuf::from(path))?;
+    let accounts = {
+        let store = state.store.lock().expect("store poisoned");
+        hosting::list_accounts(&store)?
+    };
+    Ok(arbor_core::pulls::find_repo_for(
+        &accounts,
+        &remotes,
+        &[hosting::ProviderKind::Github, hosting::ProviderKind::Gitlab],
+    ))
+}
+
+/// The GitHub or GitLab repository whose issues this repository shows, if a connected
+/// account reaches it.
+#[tauri::command]
+#[specta::specta]
+pub async fn issue_repo(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Option<arbor_core::pulls::HostedRepo>> {
+    issue_repo_of(&state, &path)
+}
+
+fn require_issue_repo(state: &AppState, path: &str) -> IpcResult<arbor_core::pulls::HostedRepo> {
+    issue_repo_of(state, path)?.ok_or_else(|| {
+        arbor_core::Error::InvalidInput("no connected account reaches this repository".into())
+            .into()
+    })
+}
+
+/// Open issues of the repository's GitHub or GitLab project.
+#[tauri::command]
+#[specta::specta]
+pub async fn issues(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<arbor_core::issues::Issue>> {
+    let repo = require_issue_repo(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || arbor_core::issues::list_issues(&agent, &account, &token, &repo)).await
+}
+
+/// Opens an issue on the repository's GitHub or GitLab project.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_issue(
+    state: State<'_, AppState>,
+    path: String,
+    title: String,
+    body: String,
+) -> IpcResult<arbor_core::issues::Issue> {
+    let repo = require_issue_repo(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::issues::create_issue(&agent, &account, &token, &repo, &title, &body)
+    })
+    .await
+}
+
+/// Records that `branch` was started for issue `number`.
+#[tauri::command]
+#[specta::specta]
+pub async fn link_issue(
+    state: State<'_, AppState>,
+    path: String,
+    branch: String,
+    number: u32,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        arbor_core::issues::link_issue(git, repo, &branch, number)
+    })
+    .await
+}
+
+/// Branch ↔ issue links of the repository.
+#[tauri::command]
+#[specta::specta]
+pub async fn issue_links(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<(String, u32)>> {
+    let git = state.git.clone();
+    blocking(move || arbor_core::issues::issue_links(&git, &PathBuf::from(path))).await
+}

@@ -832,6 +832,62 @@ async restackOnto(path: string, onto: string, upstream: string) : Promise<Result
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The GitHub or GitLab repository whose issues this repository shows, if a connected
+ * account reaches it.
+ */
+async issueRepo(path: string) : Promise<Result<HostedRepo | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("issue_repo", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Open issues of the repository's GitHub or GitLab project.
+ */
+async issues(path: string) : Promise<Result<Issue[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("issues", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens an issue on the repository's GitHub or GitLab project.
+ */
+async createIssue(path: string, title: string, body: string) : Promise<Result<Issue, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_issue", { path, title, body }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Records that `branch` was started for issue `number`.
+ */
+async linkIssue(path: string, branch: string, number: number) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("link_issue", { path, branch, number }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Branch ↔ issue links of the repository.
+ */
+async issueLinks(path: string) : Promise<Result<([string, number])[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("issue_links", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };
@@ -1830,6 +1886,12 @@ export type InitRequest = { path: string; initialBranch: string | null; gitignor
  * Error returned to the frontend. `code` is stable and maps to a translated message.
  */
 export type IpcError = { code: string; message: string }
+export type Issue = { 
+/**
+ * Number within the repository (`iid` on GitLab).
+ */
+number: number; title: string; url: string; state: IssueState; author: string | null; assignees: string[]; labels: Label[]; comments: number; updatedAt: string }
+export type IssueState = "open" | "closed"
 export type JournalState = { undo: EntrySummary | null; redo: EntrySummary | null; 
 /**
  * Remote branch that already has the commit the next undo would remove, if any.

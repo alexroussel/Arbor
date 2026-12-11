@@ -9,6 +9,7 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
+  Issue,
   PullComment,
   PullCommit,
   PullFile,
@@ -358,6 +359,53 @@ export function createMockBackend(
     },
   ];
   const restacked = new Set<string>();
+  let issues: Issue[] = [
+    {
+      number: 28,
+      title: "Tasks edited offline are lost",
+      url: "https://github.com/demo/orchard/issues/28",
+      state: "open",
+      author: "grace-h",
+      assignees: ["ada-lovegood"],
+      labels: [{ name: "bug", color: "d73a4a" }],
+      comments: 4,
+      updatedAt: hours(3),
+    },
+    {
+      number: 33,
+      title: "Remind me before a task is due",
+      url: "https://github.com/demo/orchard/issues/33",
+      state: "open",
+      author: "linus-t",
+      assignees: [],
+      labels: [{ name: "feature", color: "1d76db" }],
+      comments: 1,
+      updatedAt: hours(26),
+    },
+    {
+      number: 36,
+      title: "Keyboard shortcut to add a task",
+      url: "https://github.com/demo/orchard/issues/36",
+      state: "open",
+      author: "first-timer",
+      assignees: [],
+      labels: [{ name: "good first issue", color: "7057ff" }],
+      comments: 0,
+      updatedAt: hours(70),
+    },
+    {
+      number: 40,
+      title: "Export tasks as CSV",
+      url: "https://github.com/demo/orchard/issues/40",
+      state: "open",
+      author: "ada-lovegood",
+      assignees: ["grace-h"],
+      labels: [],
+      comments: 2,
+      updatedAt: hours(140),
+    },
+  ];
+  const issueLinks = new Map<string, number>([["feature/sync", 28]]);
   const pullComments = new Map<number, PullComment[]>([
     [
       42,
@@ -818,6 +866,40 @@ export function createMockBackend(
           "invalid input: this key is already on an account of this provider",
         );
       return ok(null);
+    },
+    async issueRepo(path) {
+      return this.hostedRepo(path);
+    },
+    async issues() {
+      await delay(latency * 2);
+      return ok(issues.filter((i) => i.state === "open"));
+    },
+    async createIssue(_path, title) {
+      await delay(latency * 2);
+      if (!title.trim()) return err("invalid_input", "invalid input: an issue needs a title");
+      const number = Math.max(...issues.map((i) => i.number), ...pulls.map((p) => p.number)) + 1;
+      const issue: Issue = {
+        number,
+        title: title.trim(),
+        url: `https://github.com/demo/orchard/issues/${number}`,
+        state: "open",
+        author: "ada-lovegood",
+        assignees: [],
+        labels: [],
+        comments: 0,
+        updatedAt: new Date().toISOString(),
+      };
+      issues = [issue, ...issues];
+      return ok(issue);
+    },
+    async linkIssue(_path, branch, number) {
+      await delay(latency / 3);
+      issueLinks.set(branch, number);
+      return ok(null);
+    },
+    async issueLinks() {
+      await delay(latency / 3);
+      return ok([...issueLinks.entries()]);
     },
     async hostedRepo() {
       await delay(latency / 3);
