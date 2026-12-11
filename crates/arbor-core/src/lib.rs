@@ -31,6 +31,7 @@ pub mod store;
 pub mod terminal;
 pub mod tools;
 pub mod watch;
+pub mod workspace;
 pub mod worktree;
 
 pub use error::{Error, Result};
