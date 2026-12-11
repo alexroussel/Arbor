@@ -9,6 +9,7 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
+  PullRequest,
   Account,
   BlameCommit,
   ProviderKind,
@@ -220,6 +221,83 @@ export function createMockBackend(
       login: "ada.lovegood",
       name: "Ada Lovegood",
       avatarUrl: null,
+    },
+    {
+      id: 2,
+      kind: "github",
+      host: "https://github.com",
+      login: "ada-lovegood",
+      name: "Ada Lovegood",
+      avatarUrl: null,
+    },
+  ];
+  const hours = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  let pulls: PullRequest[] = [
+    {
+      number: 42,
+      title: "Sync tasks across devices",
+      url: "https://github.com/demo/orchard/pull/42",
+      author: "ada-lovegood",
+      draft: false,
+      headBranch: "feature/sync",
+      headFork: null,
+      headSha: "",
+      baseBranch: "main",
+      labels: [
+        { name: "feature", color: "1d76db" },
+        { name: "sync", color: "5319e7" },
+      ],
+      reviewers: [
+        { name: "grace-h", state: "changesRequested" },
+        { name: "linus-t", state: "requested" },
+      ],
+      checks: "failure",
+      updatedAt: hours(2),
+    },
+    {
+      number: 39,
+      title: "Tag filter in the sidebar",
+      url: "https://github.com/demo/orchard/pull/39",
+      author: "grace-h",
+      draft: false,
+      headBranch: "feature/tags",
+      headFork: null,
+      headSha: "",
+      baseBranch: "main",
+      labels: [{ name: "ui", color: "fbca04" }],
+      reviewers: [{ name: "ada-lovegood", state: "approved" }],
+      checks: "success",
+      updatedAt: hours(20),
+    },
+    {
+      number: 37,
+      title: "Release 0.3 notes",
+      url: "https://github.com/demo/orchard/pull/37",
+      author: "ada-lovegood",
+      draft: true,
+      headBranch: "release/0.3",
+      headFork: null,
+      headSha: "",
+      baseBranch: "main",
+      labels: [],
+      reviewers: [],
+      checks: "pending",
+      updatedAt: hours(50),
+    },
+    {
+      number: 35,
+      title: "Fix typo in the README",
+      url: "https://github.com/demo/orchard/pull/35",
+      author: "first-timer",
+      draft: false,
+      headBranch: "patch-1",
+      headFork: "first-timer/orchard",
+      headSha: "",
+      baseBranch: "main",
+      labels: [{ name: "docs", color: "0e8a16" }],
+      reviewers: [],
+      checks: null,
+      updatedAt: hours(120),
     },
   ];
   const deviceFlows = new Map<number, { kind: ProviderKind; host: string; polls: number }>();
@@ -657,6 +735,60 @@ export function createMockBackend(
           "invalid input: this key is already on an account of this provider",
         );
       return ok(null);
+    },
+    async hostedRepo() {
+      await delay(latency / 3);
+      const gh = accounts.find((a) => a.kind === "github");
+      const origin = remotes.find((r) => r.name === "origin");
+      if (!gh || !origin) return ok(null);
+      return ok({
+        accountId: gh.id,
+        kind: "github" as const,
+        remote: "origin",
+        owner: "demo",
+        name: "orchard",
+        webUrl: "https://github.com/demo/orchard",
+      });
+    },
+    async pullRequests() {
+      await delay(latency * 2);
+      if (!accounts.some((a) => a.kind === "github"))
+        return err("invalid_input", "invalid input: no connected account reaches this repository");
+      return ok(pulls.map((p) => ({ ...p })));
+    },
+    async createPullRequest(_path, pull) {
+      await delay(latency * 2);
+      if (!pull.title.trim())
+        return err("invalid_input", "invalid input: the pull request needs a title");
+      if (pulls.some((p) => p.headBranch === pull.head))
+        return err(
+          "invalid_input",
+          `invalid input: A pull request already exists for demo:${pull.head}.`,
+        );
+      const number = Math.max(...pulls.map((p) => p.number)) + 1;
+      const url = `https://github.com/demo/orchard/pull/${number}`;
+      pulls = [
+        {
+          number,
+          title: pull.title.trim(),
+          url,
+          author: "ada-lovegood",
+          draft: pull.draft,
+          headBranch: pull.head,
+          headFork: null,
+          headSha: "",
+          baseBranch: pull.base,
+          labels: [],
+          reviewers: [],
+          checks: "pending",
+          updatedAt: new Date().toISOString(),
+        },
+        ...pulls,
+      ];
+      return ok({ number, url });
+    },
+    async fetchPullRequest(opId, _path, _remote, number) {
+      return simulateOp(opId, `fetch pull request #${number}`, ["Receiving objects"]);
     },
     async hostingSignOut(id) {
       await delay(latency / 3);

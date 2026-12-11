@@ -2829,3 +2829,100 @@ pub async fn hosting_add_ssh_key(
     })
     .await
 }
+
+/// The provider repository behind this repository's remotes, when a connected account
+/// reaches it.
+fn hosted_repo_of(
+    state: &AppState,
+    path: &str,
+) -> IpcResult<Option<arbor_core::pulls::HostedRepo>> {
+    let remotes = remote::list_remotes(&state.git, &PathBuf::from(path))?;
+    let accounts = {
+        let store = state.store.lock().expect("store poisoned");
+        hosting::list_accounts(&store)?
+    };
+    Ok(arbor_core::pulls::find_hosted_repo(&accounts, &remotes))
+}
+
+fn require_hosted(state: &AppState, path: &str) -> IpcResult<arbor_core::pulls::HostedRepo> {
+    hosted_repo_of(state, path)?.ok_or_else(|| {
+        arbor_core::Error::InvalidInput("no connected account reaches this repository".into())
+            .into()
+    })
+}
+
+/// The GitHub repository of a local repository, if a connected account reaches it.
+#[tauri::command]
+#[specta::specta]
+pub async fn hosted_repo(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Option<arbor_core::pulls::HostedRepo>> {
+    hosted_repo_of(&state, &path)
+}
+
+/// Open pull requests of the repository's GitHub repository.
+#[tauri::command]
+#[specta::specta]
+pub async fn pull_requests(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<arbor_core::pulls::PullRequest>> {
+    let repo = require_hosted(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::pulls::list_pull_requests(&agent, &account, &token, &repo.owner, &repo.name)
+    })
+    .await
+}
+
+/// Opens a pull request from a pushed branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_pull_request(
+    state: State<'_, AppState>,
+    path: String,
+    pull: arbor_core::pulls::NewPull,
+) -> IpcResult<arbor_core::pulls::CreatedPull> {
+    let repo = require_hosted(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::pulls::create_pull_request(
+            &agent,
+            &account,
+            &token,
+            &repo.owner,
+            &repo.name,
+            &pull,
+        )
+    })
+    .await
+}
+
+/// Fetches a pull request's head into a local branch (for pull requests from forks).
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_pull_request(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    remote: String,
+    number: u32,
+    branch: String,
+) -> IpcResult<()> {
+    let label = format!("fetch pull request #{number}");
+    run_op(
+        &app,
+        &state,
+        op_id,
+        label,
+        &path,
+        move |git, repo, cancel, p| {
+            arbor_core::pulls::fetch_pull_request(git, repo, &remote, number, &branch, cancel, p)
+        },
+    )
+    .await
+}

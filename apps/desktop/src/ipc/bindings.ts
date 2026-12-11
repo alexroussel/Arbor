@@ -675,6 +675,50 @@ async hostingAddSshKey(id: number, keyPath: string, title: string) : Promise<Res
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The GitHub repository of a local repository, if a connected account reaches it.
+ */
+async hostedRepo(path: string) : Promise<Result<HostedRepo | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosted_repo", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Open pull requests of the repository's GitHub repository.
+ */
+async pullRequests(path: string) : Promise<Result<PullRequest[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pull_requests", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens a pull request from a pushed branch.
+ */
+async createPullRequest(path: string, pull: NewPull) : Promise<Result<CreatedPull, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_pull_request", { path, pull }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Fetches a pull request's head into a local branch (for pull requests from forks).
+ */
+async fetchPullRequest(opId: string, path: string, remote: string, number: number, branch: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_pull_request", { opId, path, remote, number, branch }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };
@@ -1403,6 +1447,7 @@ autoStashed: boolean;
  * The re-applied stash conflicted; it was kept in the stash list.
  */
 stashConflict: boolean }
+export type ChecksState = "success" | "failure" | "pending"
 export type CloneRequest = { 
 /**
  * Frontend-generated id used for progress events and cancellation.
@@ -1468,6 +1513,10 @@ finalNewline: boolean;
  * Empty for a binary file or when a side is missing.
  */
 regions: MergeRegion[] }
+/**
+ * A pull request that was just opened.
+ */
+export type CreatedPull = { number: number; url: string }
 /**
  * A started browser sign-in: the code the user types, and where.
  */
@@ -1622,6 +1671,22 @@ files: HistoryFile[] }
  * A file a history entry touched: its name in that commit, and the name before for a rename.
  */
 export type HistoryFile = { path: string; oldPath: string | null; status: FileStatus }
+/**
+ * A repository on a provider, as named by one of the local remotes.
+ */
+export type HostedRepo = { 
+/**
+ * The connected account that reaches it.
+ */
+accountId: number; kind: ProviderKind; 
+/**
+ * The local remote that points to it.
+ */
+remote: string; owner: string; name: string; 
+/**
+ * Its web page.
+ */
+webUrl: string }
 export type Hunk = { oldStart: number; oldLines: number; newStart: number; newLines: number; 
 /**
  * Text after the `@@ … @@` marker (usually the enclosing function).
@@ -1657,6 +1722,11 @@ export type JournalState = { undo: EntrySummary | null; redo: EntrySummary | nul
  * Remote branch that already has the commit the next undo would remove, if any.
  */
 undoPublished: string | null }
+export type Label = { name: string; 
+/**
+ * Hex color without `#`.
+ */
+color: string }
 export type LfsPattern = { pattern: string; 
 /**
  * Attributes file declaring it, relative to the repository root.
@@ -1725,6 +1795,10 @@ conflicts: string[] }
  * conflict between the two sides.
  */
 export type MergeRegion = { kind: "same"; lines: string[] } | { kind: "conflict"; ours: string[]; base: string[]; theirs: string[] }
+/**
+ * What to open: `head` is a branch of the same repository, already pushed.
+ */
+export type NewPull = { head: string; base: string; title: string; body: string; draft: boolean }
 export type NodeKind = "commit" | "merge" | "stash"
 /**
  * Emitted as `op-event` for every long-running operation.
@@ -1836,6 +1910,11 @@ export type PullMode =
  * Fetch every remote without touching the current branch.
  */
 "fetchAll"
+export type PullRequest = { number: number; title: string; url: string; author: string | null; draft: boolean; headBranch: string; 
+/**
+ * `owner/name` of the head repository when it is a fork.
+ */
+headFork: string | null; headSha: string; baseBranch: string; labels: Label[]; reviewers: Reviewer[]; checks: ChecksState | null; updatedAt: string }
 export type PushRequest = { 
 /**
  * Local branch to push (current branch when `None`).
@@ -1961,6 +2040,12 @@ files: number;
  * Uncommitted tracked files a hard reset would discard.
  */
 dirty: number }
+export type ReviewState = "requested" | "approved" | "changesRequested" | "commented"
+export type Reviewer = { 
+/**
+ * User login, or team name.
+ */
+name: string; state: ReviewState }
 /**
  * Outcome of a folder scan.
  */
