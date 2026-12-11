@@ -274,7 +274,8 @@
     "savePatchTitle": "Enregistrer le patch",
     "patchSaved": "Patch enregistré dans {{path}}",
     "quickActions": "Actions sur le commit",
-    "compareWorktree": "Comparaison {{from}} → copie de travail"
+    "compareWorktree": "Comparaison {{from}} → copie de travail",
+    "copyFailed": "Impossible de copier dans le presse-papiers."
   },
   "fileStatus": {
     "added": "Ajouté",

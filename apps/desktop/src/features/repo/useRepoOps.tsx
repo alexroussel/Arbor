@@ -1,3 +1,4 @@
+import { copyText } from "../../lib/clipboard";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -1050,7 +1051,9 @@ export function useRepoOps(path: string) {
     },
 
     copy(text: string) {
-      void navigator.clipboard?.writeText(text).then(() => toast.success(t("commit.copied")));
+      void copyText(text).then((ok) =>
+        ok ? toast.success(t("commit.copied")) : toast.error(t("commit.copyFailed")),
+      );
     },
   };
   return ops;

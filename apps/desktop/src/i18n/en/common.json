@@ -274,7 +274,8 @@
     "savePatchTitle": "Save the patch",
     "patchSaved": "Patch saved to {{path}}",
     "quickActions": "Commit actions",
-    "compareWorktree": "Comparing {{from}} → working tree"
+    "compareWorktree": "Comparing {{from}} → working tree",
+    "copyFailed": "Could not copy to the clipboard."
   },
   "fileStatus": {
     "added": "Added",

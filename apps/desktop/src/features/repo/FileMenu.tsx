@@ -1,3 +1,4 @@
+import { copyText } from "../../lib/clipboard";
 import type { ReactNode } from "react";
 import * as Menu from "@radix-ui/react-context-menu";
 import { useTranslation } from "react-i18next";
@@ -64,7 +65,9 @@ export function FileMenu({
   const sep = repo.includes("\\") ? "\\" : "/";
   const absolute = `${repo}${sep}${path.split("/").join(sep)}`;
   const copy = (text: string) =>
-    void navigator.clipboard?.writeText(text).then(() => toast.success(t("commit.copied")));
+    void copyText(text).then((ok) =>
+      ok ? toast.success(t("commit.copied")) : toast.error(t("commit.copyFailed")),
+    );
   return (
     <Menu.Root>
       {/* A plain wrapper: the row component does not forward trigger props. */}

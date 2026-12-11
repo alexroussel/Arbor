@@ -1,3 +1,4 @@
+import { copyText } from "../../lib/clipboard";
 import { HookOutput } from "../hooks/HookOutput";
 import { hookText, useHookOutput } from "../hooks/store";
 import { SignatureBadge } from "../signing/SignatureBadge";
@@ -517,7 +518,9 @@ export function CommitInfoPanel({
     [i18n.language],
   );
   const copy = (text: string) => {
-    void navigator.clipboard?.writeText(text).then(() => toast.success(t("commit.copied")));
+    void copyText(text).then((ok) =>
+      ok ? toast.success(t("commit.copied")) : toast.error(t("commit.copyFailed")),
+    );
   };
   const additions = data?.files.reduce((n, f) => n + f.additions, 0) ?? 0;
   const deletions = data?.files.reduce((n, f) => n + f.deletions, 0) ?? 0;
