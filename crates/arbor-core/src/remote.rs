@@ -149,6 +149,48 @@ pub fn pull(
     Ok(())
 }
 
+/// Fast-forwards a branch that is not checked out to its upstream, without checking it
+/// out (`git fetch <remote> <merge>:refs/heads/<branch>`). Git refuses a branch checked
+/// out in any worktree, and anything but a fast-forward.
+pub fn pull_branch(
+    git: &Git,
+    repo: &Path,
+    branch: &str,
+    cancel: &CancelToken,
+    on_progress: impl FnMut(Progress),
+) -> Result<()> {
+    crate::repo::validate_branch_name(branch)?;
+    let config = |key: String| {
+        git.command(["config", "--get", &key])
+            .cwd(repo)
+            .run()
+            .map(|o| o.stdout.trim().to_string())
+            .map_err(|_| Error::NoUpstream(branch.to_string()))
+    };
+    let remote = config(format!("branch.{branch}.remote"))?;
+    let merge = config(format!("branch.{branch}.merge"))?;
+    if remote != "." {
+        validate_name(&remote)?;
+    }
+    let upstream = merge.strip_prefix("refs/heads/").unwrap_or(&merge);
+    crate::repo::validate_branch_name(upstream)?;
+    let spec = format!("refs/heads/{upstream}:refs/heads/{branch}");
+    match network(
+        git,
+        repo,
+        &["fetch", "--progress", &remote, &spec],
+        cancel,
+        on_progress,
+    ) {
+        // `network` reports git's "[rejected]" as a rejected push.
+        Err(Error::PushRejected(_)) => Err(Error::NotFastForward(branch.to_string())),
+        Err(Error::GitFailed { stderr, .. }) if stderr.contains("non-fast-forward") => {
+            Err(Error::NotFastForward(branch.to_string()))
+        }
+        other => other.map(|_| ()),
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Default)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]

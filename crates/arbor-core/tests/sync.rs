@@ -520,3 +520,33 @@ fn tracking_counts_ahead_and_behind() {
     assert_eq!(t[0].upstream, "origin/main");
     assert_eq!((t[0].ahead, t[0].behind, t[0].gone), (1, 2, false));
 }
+
+#[test]
+fn pull_a_branch_that_is_not_checked_out() {
+    let w = world();
+    let g = git();
+    // Another clone moves main forward on the remote.
+    w.other.commit("b.txt", "b\n", "B");
+    w.other.git(&["push", "-q", "origin", "main"]);
+    let remote_head = w.other.git(&["rev-parse", "HEAD"]);
+    // The local clone works on another branch: main is not checked out.
+    branch::create_branch(&g, w.local.path(), "side", None, true).unwrap();
+    remote::pull_branch(&g, w.local.path(), "main", &no_cancel(), |_| {}).unwrap();
+    assert_eq!(w.local.git(&["rev-parse", "main"]), remote_head);
+    assert_eq!(current_branch(&w.local), "side");
+
+    // Diverged: refused, the branch is untouched.
+    w.local.git(&["switch", "-q", "main"]);
+    w.local.commit("c.txt", "c\n", "C");
+    w.local.git(&["switch", "-q", "side"]);
+    w.other.commit("d.txt", "d\n", "D");
+    w.other.git(&["push", "-q", "origin", "main"]);
+    let before = w.local.git(&["rev-parse", "main"]);
+    let err = remote::pull_branch(&g, w.local.path(), "main", &no_cancel(), |_| {}).unwrap_err();
+    assert_eq!(err.code(), "not_fast_forward", "{err}");
+    assert_eq!(w.local.git(&["rev-parse", "main"]), before);
+
+    // No upstream.
+    let err = remote::pull_branch(&g, w.local.path(), "side", &no_cancel(), |_| {}).unwrap_err();
+    assert_eq!(err.code(), "no_upstream");
+}

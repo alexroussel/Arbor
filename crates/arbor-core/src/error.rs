@@ -28,6 +28,8 @@ pub enum Error {
     NoUpstream(String),
     #[error("push rejected: {0}")]
     PushRejected(String),
+    #[error("{0} cannot be fast-forwarded: it has diverged from its upstream")]
+    NotFastForward(String),
     #[error("storage error: {0}")]
     Storage(String),
     #[error(transparent)]
@@ -50,6 +52,7 @@ impl Error {
             Error::AuthFailed(_) => "auth_failed",
             Error::NoUpstream(_) => "no_upstream",
             Error::PushRejected(_) => "push_rejected",
+            Error::NotFastForward(_) => "not_fast_forward",
             Error::Storage(_) => "storage",
             Error::Io(_) => "io",
         }
