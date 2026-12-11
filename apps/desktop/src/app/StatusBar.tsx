@@ -18,6 +18,7 @@ import { getBackend } from "../ipc";
 import { useEffect, useState } from "react";
 import { Tip } from "../components/Tip";
 import { useShortcut } from "./useShortcut";
+import { InboxSummary } from "../features/inbox/InboxSummary";
 
 const themeIcon: Record<Theme, typeof Sun> = { dark: Moon, light: Sun, "high-contrast": Contrast };
 
@@ -58,6 +59,8 @@ export function StatusBar({ gitVersion }: { gitVersion: string | null }) {
           <FlaskConical size={12} /> {t("status.mock")}
         </span>
       )}
+
+      <InboxSummary />
 
       {repoPath && lastFetch.isSuccess && (
         <Tip

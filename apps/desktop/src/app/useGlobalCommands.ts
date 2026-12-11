@@ -50,6 +50,13 @@ export function useGlobalCommands() {
         run: () => ui().setRepoManagerOpen(!ui().repoManagerOpen),
       }),
       registerCommand({
+        id: "inbox.open",
+        titleKey: "commands.openInbox",
+        keys: ["$mod+Shift+KeyI"],
+        allowInInput: true,
+        run: () => ui().openInbox(),
+      }),
+      registerCommand({
         id: "prefs.shortcuts",
         titleKey: "commands.shortcuts",
         keys: ["$mod+Slash"],

@@ -145,7 +145,8 @@
     "searchCommits": "Search commits",
     "openPreferences": "Open preferences",
     "shortcuts": "Keyboard shortcuts",
-    "manageRepositories": "Manage repositories"
+    "manageRepositories": "Manage repositories",
+    "openInbox": "Open the inbox"
   },
   "graph": {
     "label": "Commit graph",
@@ -1337,5 +1338,59 @@
     "jiraClear": "Use the repository's issues",
     "jiraChosen": "Issues now come from {{project}}",
     "jiraCleared": "Issues now come from the repository"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "filter": "Filter by repository, title or author",
+    "kind": {
+      "all": "All",
+      "pull": "Pull requests",
+      "issue": "Issues"
+    },
+    "repository": "Repository",
+    "allRepositories": "All repositories",
+    "showSnoozed_one": "Show {{count}} snoozed",
+    "showSnoozed_other": "Show {{count}} snoozed",
+    "updated": "Updated {{when}}",
+    "refresh": "Refresh",
+    "failed": "Could not read the items of {{account}}: {{message}}",
+    "noAccount": "Connect an account to fill your inbox",
+    "noAccountHint": "Pull requests that wait for you and issues assigned to you, from every repository of your GitHub, GitLab and Jira Cloud accounts.",
+    "connect": "Connect an account",
+    "empty": "Nothing waits for you",
+    "emptyHint": "No open pull request or issue concerns you right now.",
+    "noMatch": "No item matches these filters",
+    "group": {
+      "pinned": "Pinned",
+      "needsReview": "Needs your review",
+      "changesRequested": "Changes requested",
+      "checksFailing": "Checks failing",
+      "readyToMerge": "Ready to merge",
+      "waitingForReview": "Waiting for review",
+      "draft": "Drafts",
+      "assigned": "Assigned to you",
+      "involved": "You took part",
+      "snoozed": "Snoozed"
+    },
+    "openLocal": "Open in the repository",
+    "openWeb": "Open in the browser",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "more": "More actions",
+    "snoozeDay": "Snooze for a day",
+    "snoozeWeek": "Snooze for a week",
+    "unsnooze": "Wake up now",
+    "snoozedUntil": "Snoozed until {{when}}",
+    "summary": {
+      "review_one": "{{count}} to review",
+      "review_other": "{{count}} to review",
+      "blocked_one": "{{count}} of yours blocked",
+      "blocked_other": "{{count}} of yours blocked",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items"
+    }
   }
 }

@@ -145,7 +145,8 @@
     "searchCommits": "Chercher des commits",
     "openPreferences": "Ouvrir les préférences",
     "shortcuts": "Raccourcis clavier",
-    "manageRepositories": "Gérer les dépôts"
+    "manageRepositories": "Gérer les dépôts",
+    "openInbox": "Ouvrir la boîte de réception"
   },
   "graph": {
     "label": "Graphe des commits",
@@ -1337,5 +1338,59 @@
     "jiraClear": "Utiliser les issues du dépôt",
     "jiraChosen": "Les issues viennent maintenant de {{project}}",
     "jiraCleared": "Les issues viennent maintenant du dépôt"
+  },
+  "inbox": {
+    "title": "Boîte de réception",
+    "filter": "Filtrer par dépôt, titre ou auteur",
+    "kind": {
+      "all": "Tout",
+      "pull": "Pull requests",
+      "issue": "Tickets"
+    },
+    "repository": "Dépôt",
+    "allRepositories": "Tous les dépôts",
+    "showSnoozed_one": "Afficher {{count}} reporté",
+    "showSnoozed_other": "Afficher {{count}} reportés",
+    "updated": "Mis à jour {{when}}",
+    "refresh": "Actualiser",
+    "failed": "Impossible de lire les éléments de {{account}} : {{message}}",
+    "noAccount": "Connectez un compte pour remplir votre boîte de réception",
+    "noAccountHint": "Les pull requests qui vous attendent et les tickets qui vous sont assignés, dans tous les dépôts de vos comptes GitHub, GitLab et Jira Cloud.",
+    "connect": "Connecter un compte",
+    "empty": "Rien ne vous attend",
+    "emptyHint": "Aucune pull request ni aucun ticket ouvert ne vous concerne pour l’instant.",
+    "noMatch": "Aucun élément ne correspond à ces filtres",
+    "group": {
+      "pinned": "Épinglés",
+      "needsReview": "À relire",
+      "changesRequested": "Modifications demandées",
+      "checksFailing": "Vérifications en échec",
+      "readyToMerge": "Prêtes à fusionner",
+      "waitingForReview": "En attente de relecture",
+      "draft": "Brouillons",
+      "assigned": "Assignés à vous",
+      "involved": "Vous avez participé",
+      "snoozed": "Reportés"
+    },
+    "openLocal": "Ouvrir dans le dépôt",
+    "openWeb": "Ouvrir dans le navigateur",
+    "copyLink": "Copier le lien",
+    "copied": "Lien copié",
+    "pin": "Épingler",
+    "unpin": "Désépingler",
+    "pinned": "Épinglé",
+    "more": "Plus d’actions",
+    "snoozeDay": "Reporter d’un jour",
+    "snoozeWeek": "Reporter d’une semaine",
+    "unsnooze": "Réveiller maintenant",
+    "snoozedUntil": "Reporté jusqu’à {{when}}",
+    "summary": {
+      "review_one": "{{count}} à relire",
+      "review_other": "{{count}} à relire",
+      "blocked_one": "{{count}} des vôtres bloquée",
+      "blocked_other": "{{count}} des vôtres bloquées",
+      "items_one": "{{count}} élément",
+      "items_other": "{{count}} éléments"
+    }
   }
 }

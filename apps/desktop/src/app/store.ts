@@ -79,7 +79,9 @@ export interface DiffPrefs {
 }
 
 export type Tab =
-  { id: string; kind: "welcome" } | { id: string; kind: "repo"; repo: RepoInfo; alias?: string };
+  | { id: string; kind: "welcome" }
+  | { id: string; kind: "inbox" }
+  | { id: string; kind: "repo"; repo: RepoInfo; alias?: string };
 
 /**
  * Tabs of a repository and of its linked worktrees share a group: the repository's path.
@@ -180,6 +182,8 @@ interface UiState extends DiffPrefs {
   /** Opens a repo in the active welcome tab, or focuses an existing tab for it. */
   openRepoInTab: (repo: RepoInfo) => void;
   showWelcomeInActiveTab: () => void;
+  /** Shows the inbox: its tab if one is open, else a new tab (or the active welcome tab). */
+  openInbox: () => void;
   setTheme: (theme: Theme) => void;
   cycleTheme: () => void;
   setZoom: (zoom: number) => void;
@@ -370,6 +374,21 @@ export const useUi = create<UiState>()(
           next.splice(last === -1 ? tabs.length : last + 1, 0, tab);
           set({ tabs: next, activeTabId: tab.id });
         }
+      },
+      openInbox: () => {
+        const { tabs, activeTabId } = get();
+        const existing = tabs.find((t) => t.kind === "inbox");
+        if (existing) {
+          set({ activeTabId: existing.id });
+          return;
+        }
+        const active = tabs.find((t) => t.id === activeTabId);
+        if (active?.kind === "welcome") {
+          set({ tabs: tabs.map((t) => (t.id === active.id ? { id: t.id, kind: "inbox" } : t)) });
+          return;
+        }
+        const tab: Tab = { id: newId(), kind: "inbox" };
+        set({ tabs: [...tabs, tab], activeTabId: tab.id });
       },
       showWelcomeInActiveTab: () => {
         const { activeTabId } = get();

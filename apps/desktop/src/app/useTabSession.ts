@@ -7,6 +7,7 @@ const KEY = "session.tabs";
 interface SavedTab {
   path: string | null;
   alias?: string;
+  inbox?: boolean;
 }
 interface SavedSession {
   tabs: SavedTab[];
@@ -37,6 +38,7 @@ export function useTabSession() {
             for (const t of session.tabs) {
               const repo = t.path ? byPath.get(t.path) : null;
               if (repo) tabs.push({ id: newId(), kind: "repo", repo, alias: t.alias });
+              else if (t.inbox) tabs.push({ id: newId(), kind: "inbox" });
               else if (!t.path) tabs.push({ id: newId(), kind: "welcome" });
             }
             useUi.getState().restoreTabs(tabs, session.active);
@@ -59,7 +61,11 @@ export function useTabSession() {
         timer = setTimeout(() => {
           const session: SavedSession = {
             tabs: state.tabs.map((t) =>
-              t.kind === "repo" ? { path: t.repo.path, alias: t.alias } : { path: null },
+              t.kind === "repo"
+                ? { path: t.repo.path, alias: t.alias }
+                : t.kind === "inbox"
+                  ? { path: null, inbox: true }
+                  : { path: null },
             ),
             active: Math.max(
               0,

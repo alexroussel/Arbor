@@ -43,7 +43,10 @@ export function usePaletteSources() {
       registerPaletteSource("tabs", () =>
         ui().tabs.map((tab, i) => ({
           id: `tab:${tab.id}`,
-          title: tab.kind === "repo" ? tab.repo.name : t("tabs.newTab"),
+          title:
+            tab.kind === "repo"
+              ? tab.repo.name
+              : t(tab.kind === "inbox" ? "inbox.title" : "tabs.newTab"),
           subtitle: tab.kind === "repo" ? tab.repo.path : undefined,
           group: "tabs",
           keys: i < 8 ? [`$mod+Digit${i + 1}`] : undefined,

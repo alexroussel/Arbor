@@ -23,6 +23,7 @@ import { RepoManager } from "../features/welcome/RepoManager";
 import { detectLanguage } from "../i18n";
 import { setKeyOverrides } from "../lib/commands";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
+import { InboxView } from "../features/inbox/InboxView";
 
 export function useGitInfo() {
   return useQuery({
@@ -114,6 +115,8 @@ export function App() {
             <GitMissingScreen info={git.data} onRetry={() => void git.refetch()} />
           ) : activeTab?.kind === "repo" ? (
             <RepoView key={activeTab.id} repo={activeTab.repo} />
+          ) : activeTab?.kind === "inbox" ? (
+            <InboxView />
           ) : (
             <WelcomeScreen key={activeTab?.id} gitVersion={git.data?.version ?? null} />
           )}

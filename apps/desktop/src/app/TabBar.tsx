@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Inbox,
   ChevronDown,
   Code,
   Copy,
@@ -27,7 +28,7 @@ import { ProfileMenu } from "../features/profiles/ProfileMenu";
 import { openInTool, useDefaultTool } from "../features/tools/useExternalTools";
 
 function tabLabel(tab: Tab, t: (k: string) => string) {
-  return tabTitle(tab) ?? t("tabs.newTab");
+  return tabTitle(tab) ?? t(tab.kind === "inbox" ? "inbox.title" : "tabs.newTab");
 }
 
 export function hashIndex(text: string): number {
@@ -178,7 +179,13 @@ export function TabBar() {
                 onSelect={() => activateTab(tab.id)}
                 className="flex cursor-default items-center gap-2 rounded-[4px] px-2 py-1.5 outline-none data-[highlighted]:bg-bg-4"
               >
-                {tab.kind === "repo" ? <FolderGit2 size={14} /> : <House size={14} />}
+                {tab.kind === "repo" ? (
+                  <FolderGit2 size={14} />
+                ) : tab.kind === "inbox" ? (
+                  <Inbox size={14} />
+                ) : (
+                  <House size={14} />
+                )}
                 <span className="truncate">{tabLabel(tab, t)}</span>
                 {tab.kind === "repo" && (
                   <span className="ml-auto truncate pl-3 font-mono text-[0.846rem] text-fg-3">
@@ -270,6 +277,8 @@ export function TabBar() {
                 <GitFork size={14} style={{ color }} className="shrink-0" />
               ) : tab.kind === "repo" ? (
                 <FolderGit2 size={14} style={{ color }} className="shrink-0" />
+              ) : tab.kind === "inbox" ? (
+                <Inbox size={14} className="shrink-0" />
               ) : (
                 <House size={14} className="shrink-0" />
               )}
