@@ -783,7 +783,7 @@ pub struct RemoteRepo {
 /// Most repositories fetched for one account (pages of 100).
 const MAX_REPOS: usize = 1000;
 
-fn get_json(agent: &ureq::Agent, a: &Account, token: &str, url: &str) -> Result<Value> {
+pub(crate) fn get_json(agent: &ureq::Agent, a: &Account, token: &str, url: &str) -> Result<Value> {
     let mut resp = agent
         .get(url)
         .header("Authorization", &auth_header(a.kind, &a.login, token))

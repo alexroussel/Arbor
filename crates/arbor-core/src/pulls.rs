@@ -66,7 +66,7 @@ pub fn parse_remote_url(url: &str) -> Option<(String, String, String)> {
     ))
 }
 
-fn host_name(host: &str) -> &str {
+pub(crate) fn host_name(host: &str) -> &str {
     let h = host.split_once("://").map_or(host, |(_, h)| h);
     h.split([':', '/']).next().unwrap_or(h)
 }
@@ -77,6 +77,16 @@ pub fn find_hosted_repo(
     accounts: &[Account],
     remotes: &[crate::remote::RemoteInfo],
 ) -> Option<HostedRepo> {
+    find_repo_for(accounts, remotes, &[ProviderKind::Github])
+}
+
+/// The first remote (`origin` first) that points to a repository of a connected account of
+/// one of `kinds`.
+pub fn find_repo_for(
+    accounts: &[Account],
+    remotes: &[crate::remote::RemoteInfo],
+    kinds: &[ProviderKind],
+) -> Option<HostedRepo> {
     let mut ordered: Vec<_> = remotes.iter().collect();
     ordered.sort_by_key(|r| r.name != "origin");
     for r in ordered {
@@ -85,8 +95,11 @@ pub fn find_hosted_repo(
         };
         let account = accounts.iter().find(|a| {
             let ah = host_name(&a.host).to_ascii_lowercase();
-            a.kind == ProviderKind::Github
-                && (ah == host || (ah == "github.com" && host == "ssh.github.com"))
+            kinds.contains(&a.kind)
+                && (ah == host
+                    || (a.kind == ProviderKind::Github
+                        && ah == "github.com"
+                        && host == "ssh.github.com"))
         });
         if let Some(a) = account {
             return Some(HostedRepo {
@@ -169,7 +182,7 @@ pub struct PullRequest {
     pub updated_at: String,
 }
 
-fn graphql_url(a: &Account) -> String {
+pub(crate) fn graphql_url(a: &Account) -> String {
     if a.host == "https://github.com" {
         "https://api.github.com/graphql".into()
     } else {
@@ -177,7 +190,7 @@ fn graphql_url(a: &Account) -> String {
     }
 }
 
-fn status_error(status: u16, url: &str) -> Error {
+pub(crate) fn status_error(status: u16, url: &str) -> Error {
     match status {
         401 | 403 => {
             Error::AuthFailed("the provider refused this account's token: sign in again".into())
@@ -187,7 +200,7 @@ fn status_error(status: u16, url: &str) -> Error {
     }
 }
 
-fn read_body(resp: &mut ureq::http::Response<ureq::Body>) -> Result<Value> {
+pub(crate) fn read_body(resp: &mut ureq::http::Response<ureq::Body>) -> Result<Value> {
     let text = resp
         .body_mut()
         .with_config()
@@ -200,7 +213,7 @@ fn read_body(resp: &mut ureq::http::Response<ureq::Body>) -> Result<Value> {
     serde_json::from_str(&text).map_err(|e| Error::Http(format!("unexpected answer: {e}")))
 }
 
-fn s(v: &Value, p: &str) -> Option<String> {
+pub(crate) fn s(v: &Value, p: &str) -> Option<String> {
     v.pointer(p).and_then(Value::as_str).map(str::to_string)
 }
 
