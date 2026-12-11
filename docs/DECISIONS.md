@@ -355,3 +355,21 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   and their pull request description starts as `Closes #N`.
 - **Consequences**: Jira Cloud needs its own account type (site, email, API token) and a
   per-repository project key; it comes next, behind the same `Issue` type.
+
+## ADR-029 — Jira Cloud: an issue-only account, the project chosen per repository
+
+- **Context**: Jira holds issues but no repositories, uses keys such as `ORC-12` instead of
+  numbers, and nothing in a remote URL says which project a repository belongs to.
+- **Decision**: Jira Cloud is one more account kind in Integrations (site, e-mail address,
+  API token; Basic authentication; the site keeps only its origin). It does not host code:
+  no repository picker, no SSH keys. A repository shows a Jira project's issues once one is
+  picked in the Issues section, kept as `arbor.jiraSite` and `arbor.jiraProject` in its
+  local Git config; it wins over the GitHub or GitLab repository and can be undone. Issues
+  are identified by a text key everywhere (`28`, `ORC-12`): branches become
+  `feature/ORC-12-short-title`, links keep the key, and a link made for the other kind of
+  tracker is ignored. Issues come from `POST /rest/api/3/search/jql` (open status
+  categories, 50 most recently updated); creation uses the project's "Task" type, else its
+  first non-sub-task type, with the description as an Atlassian document.
+- **Consequences**: Jira Data Center (personal tokens, Bearer) is not covered. A pull
+  request description is not prefilled for Jira issues. Linear and Trello would follow the
+  same pattern: an issue-only account and a per-repository choice.

@@ -206,11 +206,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       the PR view lists them), new PRs target the nearest PR branch, "Restack" after the PR below
       merged (rebase --onto, push with lease, base change), cleanup moves PRs stacked on a merged
       branch. Checked in the mock and against a fake GitHub; a real restack still to try.
-- [~] Issues: GitHub, GitLab, Jira Cloud (+ Linear, Trello bonus); create; branch from issue
-  (`feature/123-short-title`); branch ↔ issue link > Note: GitHub and GitLab done (ADR-028):
-  left-panel section, creation, branch from an issue, link in the branch config, `#N` pill,
-  `Closes #N` in the pull request. Listing checked with a real GitHub account; creation and
-  GitLab against fake providers and the mock. To do: Jira Cloud (Linear, Trello bonus).
+- [x] Issues: GitHub, GitLab, Jira Cloud (+ Linear, Trello bonus); create; branch from issue
+      (`feature/123-short-title`); branch ↔ issue link > Note: GitHub and GitLab (ADR-028), Jira
+      Cloud (ADR-029): left-panel section, creation, branch from an issue, link in the branch
+      config, `#N` / `ORC-12` pill, `Closes #N` in the pull request. GitHub listing checked with a
+      real account; creation, GitLab and Jira against fake providers and the mock (no Jira
+      account to try). Linear and Trello (bonus) not done.
 - [ ] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary
 - [ ] Local workspaces: group repos, status table, fetch/pull all, clone all
 - [ ] Teams: who works on what, overlapping-files warning
