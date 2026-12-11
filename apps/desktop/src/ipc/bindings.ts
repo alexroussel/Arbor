@@ -786,6 +786,52 @@ async deleteRemoteBranchAt(opId: string, path: string, name: string, expectedSha
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Changes the branch a pull request merges into.
+ */
+async retargetPullRequest(path: string, number: number, base: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("retarget_pull_request", { path, number, base }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Of `candidates` (full ref names, default branch first), the one `head` was built on most
+ * recently: the base of a new pull request, stacked when it is another pull request's branch.
+ */
+async nearestPullBase(path: string, head: string, candidates: string[]) : Promise<Result<string | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("nearest_pull_base", { path, head, candidates }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The merged pull request (number, merged head, ref merged into) `branch` must be
+ * restacked off, if any.
+ */
+async staleStackBase(path: string, branch: string, candidates: ([number, string, string])[]) : Promise<Result<number | null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stale_stack_base", { path, branch, candidates }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Replays the current branch's commits made after `upstream` onto `onto`.
+ */
+async restackOnto(path: string, onto: string, upstream: string) : Promise<Result<OpOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restack_onto", { path, onto, upstream }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };

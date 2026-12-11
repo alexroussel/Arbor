@@ -3073,3 +3073,81 @@ pub async fn delete_remote_branch_at(
     )
     .await
 }
+
+/// Changes the branch a pull request merges into.
+#[tauri::command]
+#[specta::specta]
+pub async fn retarget_pull_request(
+    state: State<'_, AppState>,
+    path: String,
+    number: u32,
+    base: String,
+) -> IpcResult<()> {
+    let repo = require_hosted(&state, &path)?;
+    let (account, token) = account_and_token(&state, repo.account_id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        arbor_core::pulls::retarget_pull_request(
+            &agent,
+            &account,
+            &token,
+            &repo.owner,
+            &repo.name,
+            number,
+            &base,
+        )
+    })
+    .await
+}
+
+/// Of `candidates` (full ref names, default branch first), the one `head` was built on most
+/// recently: the base of a new pull request, stacked when it is another pull request's branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn nearest_pull_base(
+    state: State<'_, AppState>,
+    path: String,
+    head: String,
+    candidates: Vec<String>,
+) -> IpcResult<Option<String>> {
+    let git = state.git.clone();
+    blocking(move || {
+        arbor_core::pulls::nearest_base(&git, &PathBuf::from(path), &head, &candidates)
+    })
+    .await
+}
+
+/// The merged pull request (number, merged head, ref merged into) `branch` must be
+/// restacked off, if any.
+#[tauri::command]
+#[specta::specta]
+pub async fn stale_stack_base(
+    state: State<'_, AppState>,
+    path: String,
+    branch: String,
+    candidates: Vec<(u32, String, String)>,
+) -> IpcResult<Option<u32>> {
+    let git = state.git.clone();
+    blocking(move || {
+        arbor_core::pulls::stale_stack_base(&git, &PathBuf::from(path), &branch, &candidates)
+    })
+    .await
+}
+
+/// Replays the current branch's commits made after `upstream` onto `onto`.
+#[tauri::command]
+#[specta::specta]
+pub async fn restack_onto(
+    state: State<'_, AppState>,
+    path: String,
+    onto: String,
+    upstream: String,
+) -> IpcResult<OpOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = merge::rebase_onto_from(git, repo, &onto, &upstream)?;
+        record_outcome(&journals, repo, &out);
+        Ok(out)
+    })
+    .await
+}

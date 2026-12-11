@@ -307,6 +307,40 @@ export function createMockBackend(
       updatedAt: hours(120),
     },
     {
+      number: 44,
+      state: "open",
+      title: "Due date reminders over sync",
+      url: "https://github.com/demo/orchard/pull/44",
+      author: "grace-h",
+      draft: false,
+      headBranch: "feature/due-dates",
+      headFork: null,
+      headSha: "44".repeat(20),
+      // Stacked on #42.
+      baseBranch: "feature/sync",
+      labels: [{ name: "feature", color: "1d76db" }],
+      reviewers: [{ name: "ada-lovegood", state: "requested" }],
+      checks: "success",
+      updatedAt: hours(6),
+    },
+    {
+      number: 46,
+      state: "open",
+      title: "Offline mode",
+      url: "https://github.com/demo/orchard/pull/46",
+      author: "ada-lovegood",
+      draft: false,
+      headBranch: "experiment/offline",
+      headFork: null,
+      headSha: "46".repeat(20),
+      // Stacked on #31, which has been squash-merged since.
+      baseBranch: "fix/empty-title",
+      labels: [],
+      reviewers: [],
+      checks: "pending",
+      updatedAt: hours(28),
+    },
+    {
       number: 31,
       state: "merged",
       title: "Allow an empty commit title",
@@ -323,6 +357,7 @@ export function createMockBackend(
       updatedAt: hours(30),
     },
   ];
+  const restacked = new Set<string>();
   const pullComments = new Map<number, PullComment[]>([
     [
       42,
@@ -883,6 +918,29 @@ export function createMockBackend(
         { author: "ada-lovegood", body: body.trim(), date: new Date().toISOString(), review: null },
       ]);
       return ok(null);
+    },
+    async retargetPullRequest(_path, number, base) {
+      await delay(latency);
+      pulls = pulls.map((x) => (x.number === number ? { ...x, baseBranch: base } : x));
+      return ok(null);
+    },
+    async nearestPullBase(_path, head, candidates) {
+      await delay(latency / 3);
+      // feature/due-dates was branched off feature/sync.
+      const stacked: Record<string, string> = { "feature/due-dates": "feature/sync" };
+      const on = stacked[head];
+      return ok(candidates.find((c) => on && c.endsWith(`/${on}`)) ?? candidates[0] ?? null);
+    },
+    async staleStackBase(_path, branch, candidates) {
+      await delay(latency / 3);
+      const stale = branch === "experiment/offline" && !restacked.has(branch);
+      return ok(stale ? (candidates.find(([n]) => n === 31)?.[0] ?? null) : null);
+    },
+    async restackOnto(_path, onto) {
+      await delay(latency);
+      restacked.add("experiment/offline");
+      journaled("branchMoved", `restack experiment/offline onto ${onto}`);
+      return ok(outcome("done", `restack {branch} onto ${onto}`));
     },
     async mergePullRequest(_path, number) {
       await delay(latency * 3);
