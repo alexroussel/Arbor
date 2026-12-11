@@ -106,7 +106,8 @@ import { CreatePullDialog } from "../pulls/CreatePullDialog";
 import { IssueSection } from "../issues/IssueSection";
 import { IssuePill } from "../issues/IssuePill";
 import { CreateIssueDialog } from "../issues/CreateIssueDialog";
-import { issueNumberOfBranch, useCreateIssue, useIssues } from "../issues/useIssues";
+import { JiraProjectDialog } from "../issues/JiraProjectDialog";
+import { issueKeyOfBranch, useCreateIssue, useIssues, useJiraProject } from "../issues/useIssues";
 import { useAccounts } from "../integrations/useAccounts";
 
 function ToolButton({
@@ -249,20 +250,24 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const iss = useIssues(repo.path);
   const tracker = iss.tracker;
   const { accounts } = useAccounts();
-  const me = tracker ? (accounts.find((a) => a.id === tracker.accountId)?.login ?? null) : null;
+  const trackerAccount = tracker ? accounts.find((a) => a.id === tracker.accountId) : undefined;
+  // Jira names assignees by their display name, the others by login.
+  const me = (tracker?.kind === "jira" ? trackerAccount?.name : trackerAccount?.login) ?? null;
+  const jiraAccounts = accounts.filter((a) => a.kind === "jira");
+  const jira = tracker?.kind === "jira";
   const hosted = prs.hosted;
   const localBranchNames = (meta.data?.refs ?? [])
     .filter((r) => r.kind === "local")
     .map((r) => r.short);
-  // Issue number → local branch started for it.
-  const issueBranches = new Map<number, string>();
+  // Issue key → local branch started for it.
+  const issueBranches = new Map<string, string>();
   if (tracker)
     for (const b of localBranchNames) {
-      const n = issueNumberOfBranch(b, iss.links);
-      if (n !== null && !issueBranches.has(n)) issueBranches.set(n, b);
+      const key = issueKeyOfBranch(b, iss.links, jira);
+      if (key !== null && !issueBranches.has(key)) issueBranches.set(key, b);
     }
   const branchFromIssue = (i: Issue) =>
-    void ops.branchFromIssue(i, issueBranches.get(i.number) ?? null);
+    void ops.branchFromIssue(i, issueBranches.get(i.key) ?? null);
   const createPull = hosted
     ? (head: string, base?: string) => useCreatePull.getState().show(head, base ?? null)
     : undefined;
@@ -606,7 +611,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     onSelectionChange={setPickedBranches}
                     onDeleteSelection={deleteBranches}
                     pullRequests={
-                      hosted || tracker
+                      hosted || tracker || jiraAccounts.length > 0
                         ? (filter) => (
                             <>
                               {hosted && (
@@ -625,7 +630,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                                   onCopy={(text) => ops.copy(text)}
                                 />
                               )}
-                              {tracker && (
+                              {(tracker || jiraAccounts.length > 0) && (
                                 <IssueSection
                                   tracker={tracker}
                                   issues={iss.issues}
@@ -636,6 +641,11 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                                   onCreate={() => useCreateIssue.getState().show()}
                                   onBranch={branchFromIssue}
                                   onCopy={(text) => ops.copy(text)}
+                                  onChooseTracker={
+                                    jiraAccounts.length > 0
+                                      ? () => useJiraProject.getState().show()
+                                      : undefined
+                                  }
                                 />
                               )}
                             </>
@@ -644,17 +654,17 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     }
                     branchBadge={(b) => {
                       const merged = hosted ? mergedPullOfBranch(prs.pulls, b, cleanable) : null;
-                      const n = tracker ? issueNumberOfBranch(b, iss.links) : null;
+                      const key = tracker ? issueKeyOfBranch(b, iss.links, jira) : null;
                       const issue =
-                        n !== null ? (iss.issues.find((i) => i.number === n) ?? null) : null;
-                      // A number from the name alone counts only for an open issue.
-                      const linked = iss.links.some(([l]) => l === b);
+                        key !== null ? (iss.issues.find((i) => i.key === key) ?? null) : null;
+                      // A key from the name alone counts only for an open issue.
+                      const linked = iss.links.some(([l, k]) => l === b && k === key);
                       const pill =
-                        n !== null && tracker && (issue || linked) ? (
+                        key !== null && tracker && (issue || linked) ? (
                           <IssuePill
-                            number={n}
+                            issueKey={key}
                             issue={issue}
-                            url={`${tracker.webUrl}/${tracker.kind === "gitlab" ? "-/" : ""}issues/${n}`}
+                            url={`${tracker.issueUrl}${key}`}
                           />
                         ) : null;
                       return merged || pill ? (
@@ -941,6 +951,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
         </div>
       </div>
       <CreateIssueDialog path={repo.path} tracker={tracker} onBranch={branchFromIssue} />
+      <JiraProjectDialog path={repo.path} tracker={tracker} accounts={jiraAccounts} />
       <CreatePullDialog
         path={repo.path}
         hosted={hosted}

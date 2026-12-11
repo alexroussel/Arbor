@@ -56,4 +56,5 @@ export const PROVIDER_NAMES: Record<ProviderKind, string> = {
   bitbucket: "Bitbucket Cloud",
   azureDevops: "Azure DevOps",
   gitea: "Gitea / Forgejo",
+  jira: "Jira Cloud",
 };

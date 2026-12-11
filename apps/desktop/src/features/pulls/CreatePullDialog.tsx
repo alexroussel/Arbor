@@ -10,7 +10,7 @@ import { openExternal } from "../../lib/openUrl";
 import { TrackingContext } from "../graph/TrackingBadge";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { pullsKey, titleFromBranch, useCreatePull, usePullState } from "./usePulls";
-import { issueNumberOfBranch, useIssues } from "../issues/useIssues";
+import { issueKeyOfBranch, issueRef, useIssues } from "../issues/useIssues";
 
 let seq = 0;
 const NO_PULLS: PullRequest[] = [];
@@ -90,12 +90,13 @@ function CreatePullForm({
   // Until edited, the description closes the issue the branch was started for.
   const [typed, setTyped] = useState<string | null>(null);
   const iss = useIssues(path);
-  const issueN = iss.tracker ? issueNumberOfBranch(head, iss.links) : null;
+  // Only the repository's own issues close with the pull request (not a Jira project).
+  const own = iss.tracker?.kind === "github" && iss.tracker.accountId === hosted.accountId;
+  const issueKey = own ? issueKeyOfBranch(head, iss.links) : null;
   const closes =
-    issueN !== null &&
-    iss.tracker?.accountId === hosted.accountId &&
-    (iss.links.some(([b]) => b === head) || iss.issues.some((i) => i.number === issueN));
-  const body = typed ?? (closes ? `Closes #${issueN}` : "");
+    issueKey !== null &&
+    (iss.links.some(([b]) => b === head) || iss.issues.some((i) => i.key === issueKey));
+  const body = typed ?? (closes && issueKey ? `Closes ${issueRef(issueKey)}` : "");
   const setBody = (v: string) => setTyped(v);
   const [draft, setDraft] = useState(false);
   const [step, setStep] = useState<"idle" | "pushing" | "creating">("idle");

@@ -1,14 +1,15 @@
 import { useTranslation } from "react-i18next";
 import type { Issue } from "../../ipc";
 import { openExternal } from "../../lib/openUrl";
+import { issueRef } from "./useIssues";
 
-/** Small "#N" pill after a local branch started for an issue; opens the issue. */
+/** Small "#N" (or Jira key) pill after a local branch started for an issue; opens the issue. */
 export function IssuePill({
-  number,
+  issueKey,
   issue,
   url,
 }: {
-  number: number;
+  issueKey: string;
   issue: Issue | null;
   url: string;
 }) {
@@ -24,12 +25,12 @@ export function IssuePill({
       onDoubleClick={(e) => e.stopPropagation()}
       title={
         issue
-          ? t("issues.pill", { number, title: issue.title })
-          : t("issues.pillUnknown", { number })
+          ? t("issues.pill", { ref: issueRef(issueKey), title: issue.title })
+          : t("issues.pillUnknown", { ref: issueRef(issueKey) })
       }
       className="shrink-0 rounded-full bg-success/15 px-1.5 text-[0.769rem] leading-4 font-medium text-success ring-1 ring-success/40 ring-inset"
     >
-      #{number}
+      {issueRef(issueKey)}
     </span>
   );
 }

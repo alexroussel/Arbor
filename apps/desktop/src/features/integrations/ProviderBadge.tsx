@@ -7,6 +7,7 @@ const BADGES: Record<ProviderKind, { letter: string; hue: number }> = {
   bitbucket: { letter: "BB", hue: 245 },
   azureDevops: { letter: "AZ", hue: 220 },
   gitea: { letter: "GT", hue: 150 },
+  jira: { letter: "JR", hue: 195 },
 };
 
 export function ProviderBadge({ kind, size = 20 }: { kind: ProviderKind; size?: number }) {

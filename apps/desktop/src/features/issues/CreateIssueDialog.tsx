@@ -5,14 +5,14 @@ import { CircleDot } from "lucide-react";
 import { Button } from "@arbor/ui";
 import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
-import { getBackend, unwrap, type HostedRepo, type Issue } from "../../ipc";
+import { getBackend, unwrap, type Issue, type IssueTracker } from "../../ipc";
 import { useErrorMessage } from "../welcome/useRepoActions";
-import { issuesKey, useCreateIssue } from "./useIssues";
+import { issueRef, issuesKey, useCreateIssue } from "./useIssues";
 
 /** Opens an issue on the repository's GitHub or GitLab project. */
 export function CreateIssueDialog(props: {
   path: string;
-  tracker: HostedRepo | null;
+  tracker: IssueTracker | null;
   onBranch: (issue: Issue) => void;
 }) {
   const open = useCreateIssue((s) => s.open);
@@ -25,7 +25,7 @@ function CreateIssueForm({
   onBranch,
 }: {
   path: string;
-  tracker: HostedRepo;
+  tracker: IssueTracker;
   onBranch: (issue: Issue) => void;
 }) {
   const { t } = useTranslation();
@@ -46,7 +46,7 @@ function CreateIssueForm({
       );
       await qc.invalidateQueries({ queryKey: issuesKey(path) });
       hide();
-      toast.success(t("issues.created", { number: issue.number }), {
+      toast.success(t("issues.created", { ref: issueRef(issue.key) }), {
         label: t("issues.branchShort"),
         run: () => onBranch(issue),
       });
@@ -61,7 +61,7 @@ function CreateIssueForm({
       open
       onOpenChange={(o) => !o && hide()}
       locked={busy}
-      title={t("issues.createTitle", { repo: `${tracker.owner}/${tracker.name}` })}
+      title={t("issues.createTitle", { repo: tracker.name })}
       icon={<CircleDot size={18} className="text-success" />}
       footer={
         <>

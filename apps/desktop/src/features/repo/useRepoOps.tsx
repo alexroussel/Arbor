@@ -31,7 +31,7 @@ import {
 } from "../pulls/usePulls";
 import { stackChildren } from "../pulls/stack";
 import type { Issue, PullRequest } from "../../ipc";
-import { branchNameForIssue, issueLinksKey } from "../issues/useIssues";
+import { branchNameForIssue, issueLinksKey, issueRef } from "../issues/useIssues";
 import { FLOW_KINDS, flowKey } from "../flow/flow";
 import { lfsKey } from "../lfs/lfs";
 
@@ -974,24 +974,24 @@ export function useRepoOps(path: string) {
     },
 
     /**
-     * Starts work on an issue: a new branch `feature/<n>-<title>` from HEAD, checked out and
+     * Starts work on an issue: a new branch `feature/<key>-<title>` from HEAD, checked out and
      * linked to the issue; or the branch already started for it, checked out.
      */
     async branchFromIssue(issue: Issue, existing: string | null) {
       if (existing) {
         const ok = await confirmDialog({
-          title: t("issues.existingTitle", { number: issue.number }),
-          body: t("issues.existingBody", { number: issue.number, name: existing }),
+          title: t("issues.existingTitle", { ref: issueRef(issue.key) }),
+          body: t("issues.existingBody", { ref: issueRef(issue.key), name: existing }),
           confirm: t("refs.checkout"),
         });
         if (ok) await ops.checkout(existing, "local");
         return;
       }
       const r = await promptDialog({
-        title: t("issues.branchTitle", { number: issue.number }),
+        title: t("issues.branchTitle", { ref: issueRef(issue.key) }),
         body: issue.title,
         label: t("refs.branchName"),
-        initial: branchNameForIssue(issue.number, issue.title),
+        initial: branchNameForIssue(issue.key, issue.title),
         confirm: t("refs.createAndCheckout"),
         validate: validateRef,
       });
@@ -1000,9 +1000,9 @@ export function useRepoOps(path: string) {
       await act(
         async () => {
           unwrap(await c.createBranch(path, r.value, null, true));
-          unwrap(await c.linkIssue(path, r.value, issue.number));
+          unwrap(await c.linkIssue(path, r.value, issue.key));
         },
-        t("issues.branchCreated", { name: r.value, number: issue.number }),
+        t("issues.branchCreated", { name: r.value, ref: issueRef(issue.key) }),
       );
       await qc.invalidateQueries({ queryKey: issueLinksKey(path) });
     },

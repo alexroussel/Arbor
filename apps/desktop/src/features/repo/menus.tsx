@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { openExternal } from "../../lib/openUrl";
 import type { Issue, PullRequest } from "../../ipc";
+import { issueRef } from "../issues/useIssues";
 import type { FlowConfig, GraphRef, GraphRow, RemoteInfo, Submodule, Worktree } from "../../ipc";
 import { flowBranch } from "../flow/flow";
 import { TrackingContext } from "../graph/TrackingBadge";
@@ -434,8 +435,8 @@ export function IssueMenu({
           <Item icon={<Copy size={13} />} onSelect={() => onCopy(issue.url)}>
             {t("issues.copyLink")}
           </Item>
-          <Item icon={<Copy size={13} />} onSelect={() => onCopy(`#${issue.number}`)}>
-            {t("issues.copyNumber", { number: issue.number })}
+          <Item icon={<Copy size={13} />} onSelect={() => onCopy(issueRef(issue.key))}>
+            {t("issues.copyNumber", { ref: issueRef(issue.key) })}
           </Item>
         </Menu.Content>
       </Menu.Portal>

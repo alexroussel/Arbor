@@ -7,13 +7,13 @@ export const issuesKey = (path: string) => ["issues", path] as const;
 export const issueLinksKey = (path: string) => ["issue-links", path] as const;
 
 const NONE: Issue[] = [];
-const NO_LINKS: [string, number][] = [];
+const NO_LINKS: [string, string][] = [];
 
-/** The GitHub or GitLab project behind the remotes and its open issues. */
+/** Where the repository's issues live (Jira project, GitHub or GitLab repo) and the open ones. */
 export function useIssues(path: string) {
   const repo = useQuery({
     queryKey: issueRepoKey(path),
-    queryFn: async () => unwrap(await (await getBackend()).commands.issueRepo(path)),
+    queryFn: async () => unwrap(await (await getBackend()).commands.issueTracker(path)),
     staleTime: 60_000,
   });
   const issues = useQuery({
@@ -37,14 +37,17 @@ export function useIssues(path: string) {
   };
 }
 
+/** How an issue is referred to: `#28` on GitHub and GitLab, its key (`ORC-12`) on Jira. */
+export const issueRef = (key: string) => (/^\d+$/.test(key) ? `#${key}` : key);
+
 /**
- * `feature/<number>-<short-title>`: the title lowercased, ASCII letters and digits only,
+ * `feature/<key>-<short-title>`: the title lowercased, ASCII letters and digits only,
  * at most five words and 40 characters.
  */
-export function branchNameForIssue(number: number, title: string, prefix = "feature/") {
+export function branchNameForIssue(key: string, title: string, prefix = "feature/") {
   const words = title
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
@@ -55,19 +58,34 @@ export function branchNameForIssue(number: number, title: string, prefix = "feat
     if (next.length > 40) break;
     slug = next;
   }
-  return `${prefix}${number}${slug ? `-${slug}` : ""}`;
+  return `${prefix}${key}${slug ? `-${slug}` : ""}`;
 }
 
 /**
- * The issue number a branch was started for: its recorded link, else a number right after a
- * `/` or at the start followed by `-` (`feature/123-title`, `123-title`).
+ * The issue a branch was started for: its recorded link, else a key in its last segment —
+ * a number followed by `-` (`feature/123-title`), or with Jira a project key and number
+ * (`feature/ORC-12-title`, `ORC-12`).
  */
-export function issueNumberOfBranch(branch: string, links: [string, number][]) {
-  const linked = links.find(([b]) => b === branch);
+export function issueKeyOfBranch(branch: string, links: [string, string][], jira = false) {
+  // A link made for the other kind of tracker (before switching to Jira or back) is ignored.
+  const linked = links.find(([b, key]) => b === branch && /^\d+$/.test(key) !== jira);
   if (linked) return linked[1];
-  const m = /(?:^|\/)(\d{1,7})-[^/]*$/.exec(branch);
-  return m ? Number(m[1]) : null;
+  const m = jira
+    ? /(?:^|\/)([A-Z][A-Z0-9_]*-\d{1,9})(?:-[^/]*)?$/.exec(branch)
+    : /(?:^|\/)(\d{1,7})-[^/]*$/.exec(branch);
+  return m?.[1] ?? null;
 }
+
+/** The dialog that picks the Jira project of a repository. */
+export const useJiraProject = create<{
+  open: boolean;
+  show: () => void;
+  hide: () => void;
+}>((set) => ({
+  open: false,
+  show: () => set({ open: true }),
+  hide: () => set({ open: false }),
+}));
 
 /** The "new issue" dialog. */
 export const useCreateIssue = create<{

@@ -167,7 +167,7 @@ function SendToAccounts({ keyPath }: { keyPath: string }) {
   const add = useAddSshKey();
   const [sent, setSent] = useState<number[]>([]);
   const [busy, setBusy] = useState<number | null>(null);
-  const usable = accounts.filter((a) => a.kind !== "azureDevops");
+  const usable = accounts.filter((a) => a.kind !== "azureDevops" && a.kind !== "jira");
   if (usable.length === 0) return null;
   return (
     <div className="mt-3 flex flex-wrap gap-2">

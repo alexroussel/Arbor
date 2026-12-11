@@ -23,7 +23,9 @@ export function RemoteRepoPicker({
   const { t, i18n } = useTranslation();
   const errorMessage = useErrorMessage();
   const now = useNow();
-  const { accounts } = useAccounts();
+  const { accounts: all } = useAccounts();
+  // Jira accounts track issues and host no repositories.
+  const accounts = all.filter((a) => a.kind !== "jira");
   const [accountId, setAccountId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [protocol, setProtocol] = useState<Protocol>("https");

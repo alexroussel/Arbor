@@ -49,7 +49,9 @@ export function IntegrationsEditor() {
               key={a.id}
               account={a}
               defaultHost={providers.find((p) => p.kind === a.kind)?.defaultHost ?? null}
-              onAddKey={a.kind === "azureDevops" ? undefined : () => setAddingKey(a)}
+              onAddKey={
+                a.kind === "azureDevops" || a.kind === "jira" ? undefined : () => setAddingKey(a)
+              }
               onSignOut={async () => {
                 const ok = await confirmDialog({
                   title: t("integrations.disconnectTitle", { login: a.login }),
@@ -73,7 +75,7 @@ export function IntegrationsEditor() {
           >
             <ProviderBadge kind={p.kind} />
             <span className="min-w-0 flex-1 truncate text-fg-0">{PROVIDER_NAMES[p.kind]}</span>
-            {p.selfHosted && (
+            {p.selfHosted && p.hostsCode && (
               <span className="text-[0.769rem] text-fg-3">{t("integrations.selfHosted")}</span>
             )}
           </button>
@@ -232,14 +234,17 @@ function ConnectPanel({
         <>
           {p.selfHosted && (
             <Field
-              label={t("integrations.server")}
+              label={t(p.hostsCode ? "integrations.server" : "integrations.jiraSite")}
               hint={p.defaultHost ? t("integrations.serverHint") : undefined}
             >
               <input
                 className={inputClass}
                 value={host}
                 onChange={(e) => setHost(e.target.value)}
-                placeholder={p.defaultHost ?? "https://git.example.com"}
+                placeholder={
+                  p.defaultHost ??
+                  (p.hostsCode ? "https://git.example.com" : "https://your-team.atlassian.net")
+                }
                 spellCheck={false}
               />
             </Field>
@@ -291,7 +296,10 @@ function ConnectPanel({
               }}
             >
               {p.tokenNeedsLogin && (
-                <Field label={t("integrations.login")} hint={t("integrations.loginHint")}>
+                <Field
+                  label={t(p.hostsCode ? "integrations.login" : "integrations.email")}
+                  hint={p.hostsCode ? t("integrations.loginHint") : undefined}
+                >
                   <input
                     className={inputClass}
                     value={login}
@@ -302,7 +310,7 @@ function ConnectPanel({
                 </Field>
               )}
               <Field
-                label={t("integrations.token")}
+                label={t(p.hostsCode ? "integrations.token" : "integrations.apiToken")}
                 hint={
                   <button
                     type="button"
