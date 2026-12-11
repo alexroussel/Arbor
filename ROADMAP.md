@@ -156,9 +156,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [ ] 2.1 Drag & drop: branch→branch menu (merge, rebase, interactive rebase, fast-forward,
       create PR, reset), local→remote (push, force with lease, ff), commits→branch
       (cherry-pick), stash→WIP (apply), file→terminal (insert path)
-      _Done: branch→branch (merge, fast-forward, rebase, interactive rebase, reset, or
-      checkout then merge), local→remote (push, force with lease), commits→branch,
-      stash→WIP. Waiting on later items: create PR (phase 3), file→terminal (2.7)._
+      _Done: everything but "create PR", which waits on the integrations of phase 3._
 - [x] 2.2 Merge (commit / ff / squash) with dry-run conflict prediction badge; rebase with
       pause banner (step n/m — continue, skip, abort); multi cherry-pick; single-file
       cherry-pick; revert incl. merge commits (parent choice explained)
@@ -171,8 +169,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] 2.5 File history (rename-aware) and blame (age color bar, jump to commit); folder history
 - [x] 2.6 Submodules, Git LFS, worktrees (grouped tabs), Git Flow, GPG/SSH signing with
       verified badge, hooks output panel, `.gitignore` actions, patches, profiles, SSH key generation > Note: Git Flow is native (git-flow settings compatible), LFS goes through `git lfs`, > profiles override the identity with `-c` (ADR-021 to ADR-023). Checked in the mock and, > through IPC and screenshots, in the desktop app on a generated repository.
-- [ ] 2.7 Integrated terminal (`Alt/Option + T`): multiple tabs per repo/worktree, OS shell,
-      dimmed when unfocused, graph refresh after git commands, simple git completion (bonus)
+- [x] 2.7 Integrated terminal (`Alt/Option + T`): multiple tabs per repo/worktree, OS shell,
+      dimmed when unfocused, graph refresh after git commands, simple git completion (bonus) > Note: checked in the mock and in the Windows desktop app (PowerShell): a branch created > in the terminal appears in the graph, Tab completes branch names (ADR-024).
 
 **AC Phase 2**
 

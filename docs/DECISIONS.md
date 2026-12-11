@@ -253,3 +253,20 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   Its repository stays in `.git/modules`: that is the restore point.
 - **Worktree tabs** carry the repository they belong to (`worktreeOf`, from gix's common dir).
   They open next to that repository's tabs, take its colour and share an underline.
+
+## ADR-024 — Integrated terminal: a detected shell in a pseudo-terminal
+
+- **Engine**: `portable-pty` (ConPTY on Windows) in `arbor-core`, xterm.js in the UI. Output is
+  sent as UTF-8 text events; a sequence split across reads is held until it completes.
+- **Which shell**: the system default (PowerShell 7, else Windows PowerShell; `$SHELL`
+  elsewhere) or one picked in Preferences among the shells detected on the backend. The
+  webview cannot name any other program, and a terminal only opens in a repository or
+  worktree, so the IPC command cannot be turned into "run this executable".
+- **Graph refresh**: the panel follows the typed line; after a line that runs `git` (or a
+  line it could not follow, such as one recalled from history) and once output settles, the
+  repository is refreshed. The file watcher covers the rest.
+- **Completion** is deliberately small: on Tab after `git `, a unique subcommand or branch
+  name is inserted by Arbor; otherwise Tab goes to the shell, so its own completion still
+  works.
+- Sessions live outside React: switching tabs or hiding the panel keeps shells and their
+  scrollback. Closing the last terminal hides the panel.
