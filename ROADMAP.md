@@ -138,7 +138,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ### 1.9 Status bar and preferences
 
-- [~] Status bar: Launchpad summary slot, running op with progress + cancel, zoom selector > Note: running op with cancel, zoom and theme done; the summary slot comes with phase 3 integrations.
+- [x] Status bar: Launchpad summary slot, running op with progress + cancel, zoom selector > Note: the summary slot shows the inbox (phase 3).
 - [~] Preferences: General, Profiles, Appearance, Editor, Git, Terminal, External tools,
   Integrations, AI, Shortcuts, Language, Advanced; search > Note: screen, search and the
   General, Appearance, Editor, Git, Language, Shortcuts and Advanced sections
@@ -212,7 +212,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       config, `#N` / `ORC-12` pill, `Closes #N` in the pull request. GitHub listing checked with a
       real account; creation, GitLab and Jira against fake providers and the mock (no Jira
       account to try). Linear and Trello (bonus) not done.
-- [ ] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary
+- [x] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary > Note: called "Inbox" in the app (ADR-030). GitHub, GitLab and Jira Cloud; GitHub query > checked with a real account (no item to show), groups against fake providers and the mock.
 - [ ] Local workspaces: group repos, status table, fetch/pull all, clone all
 - [ ] Teams: who works on what, overlapping-files warning
 
@@ -221,7 +221,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] GitHub device-flow sign-in with no secret written to disk > Note: real github.com account; the token is only in the Windows
       Credential Manager, `arbor.db` holds none.
 - [ ] PR created by drag & drop in < 15 s
-- [ ] Launchpad shows PRs from 3 different repos
+- [x] Launchpad shows PRs from 3 different repos > Note: the mock inbox shows pull requests
+      from 4 GitHub repositories and 1 GitLab project.
 
 ---
 

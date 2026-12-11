@@ -373,3 +373,24 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: Jira Data Center (personal tokens, Bearer) is not covered. A pull
   request description is not prefilled for Jira issues. Linear and Trello would follow the
   same pattern: an issue-only account and a per-repository choice.
+
+## ADR-030 — The inbox: one search per account, marks kept locally
+
+- **Context**: the roadmap's cross-repository view of pull requests and issues needs data
+  from every repository the user works in, not only the ones open in Arbor, without polling
+  each repository. Its name in the roadmap belongs to another product, so it is called
+  "Inbox" in Arbor.
+- **Decision**: one request per connected account, on demand and then every 10 minutes while
+  a GitHub, GitLab or Jira Cloud account is connected (a user-connected integration):
+  GitHub runs four GraphQL searches in one query (review requested, authored, assigned
+  issues, involved); GitLab lists merge requests to review, created merge requests and
+  assigned issues; Jira runs `assignee = currentUser()` over open statuses. Items are sorted
+  into groups by what they wait for: needs your review, changes requested, checks failing,
+  ready to merge, waiting for review, drafts, assigned to you, you took part. The backend
+  points each item to a known local clone by matching the remotes (or the Jira project
+  chosen) of recent repositories, so a row opens the repository tab, and a GitHub pull
+  request's view there. Pins and snoozes (a day, a week) are a small settings document in
+  SQLite keyed by a stable item id; expired snoozes are dropped. The status bar shows the
+  reviews waiting and a dot when one of the user's pull requests is blocked.
+- **Consequences**: an account that fails shows a banner and the others still load. Only
+  50 items per search; Bitbucket, Azure DevOps and Gitea have no inbox yet.
