@@ -652,6 +652,29 @@ async hostingSignOut(id: number) : Promise<Result<null, IpcError>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Repositories an account can reach, most recently active first.
+ */
+async hostingRepos(id: number) : Promise<Result<RemoteRepo[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_repos", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Adds one of the user's SSH public keys (a `.pub` file listed by `signing_keys`) to an
+ * account.
+ */
+async hostingAddSshKey(id: number, keyPath: string, title: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hosting_add_ssh_key", { id, keyPath, title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteRemoteBranch(opId: string, path: string, name: string) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_remote_branch", { opId, path, name }) };
@@ -1865,6 +1888,18 @@ lastOpened: number; pinned: boolean; exists: boolean;
 folder: string | null }
 export type RefKind = "local" | "remote" | "tag" | "stash"
 export type RemoteInfo = { name: string; fetchUrl: string; pushUrl: string }
+/**
+ * A repository the account can reach on its provider.
+ */
+export type RemoteRepo = { 
+/**
+ * `owner/name` (`workspace/slug` on Bitbucket, `group/…/project` on GitLab).
+ */
+fullName: string; description: string | null; private: boolean; fork: boolean; cloneHttps: string; cloneSsh: string | null; 
+/**
+ * RFC 3339 time of the last activity, when the provider gives it.
+ */
+updatedAt: string | null }
 /**
  * What changed in a repository since the last notification.
  */

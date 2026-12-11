@@ -618,6 +618,48 @@ export function createMockBackend(
     async hostingDeviceCancel(flowId) {
       deviceFlows.delete(flowId);
     },
+    async hostingRepos(id) {
+      await delay(latency * 2);
+      const a = accounts.find((x) => x.id === id);
+      if (!a) return err("invalid_input", "invalid input: unknown account");
+      if (a.kind === "azureDevops")
+        return err("invalid_input", "listing Azure DevOps repositories is not supported yet");
+      const web = a.host.replace(/^https?:\/\//, "");
+      const names: [string, string | null, boolean, boolean, number][] = [
+        ["arbor-docs", "User guide and screenshots", false, false, 1],
+        ["dotfiles", null, true, false, 3],
+        ["design-tokens", "Colors, spacing and type scale", false, false, 6],
+        ["payments-api", "Internal billing service", true, false, 9],
+        ["libgit2-playground", "Experiments", false, true, 20],
+        ["website", "Landing page", false, false, 41],
+      ];
+      return ok(
+        names.map(([name, description, priv, fork, days]) => {
+          const full = `${a.login}/${name}`;
+          return {
+            fullName: full,
+            description,
+            private: priv,
+            fork,
+            cloneHttps: `${a.host}/${full}.git`,
+            cloneSsh: `git@${web}:${full}.git`,
+            updatedAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+          };
+        }),
+      );
+    },
+    async hostingAddSshKey(id, keyPath, title) {
+      await delay(latency * 2);
+      if (!accounts.some((x) => x.id === id))
+        return err("invalid_input", "invalid input: unknown account");
+      if (!title.trim()) return err("invalid_input", "invalid input: the key needs a short name");
+      if (keyPath.includes("used"))
+        return err(
+          "invalid_input",
+          "invalid input: this key is already on an account of this provider",
+        );
+      return ok(null);
+    },
     async hostingSignOut(id) {
       await delay(latency / 3);
       accounts = accounts.filter((a) => a.id !== id);

@@ -2783,3 +2783,49 @@ pub fn hosting_sign_out(state: State<'_, AppState>, id: u32) -> IpcResult<()> {
     let store = state.store.lock().expect("store poisoned");
     Ok(hosting::sign_out(&store, state.secrets.as_ref(), id)?)
 }
+
+/// The account and a valid token for it (a GitLab token is refreshed when it expired).
+fn account_and_token(state: &AppState, id: u32) -> IpcResult<(hosting::Account, String)> {
+    let store = state.store.lock().expect("store poisoned");
+    let account = hosting::account(&store, id)?
+        .ok_or_else(|| arbor_core::Error::InvalidInput("unknown account".into()))?;
+    let token = hosting::token(&store, state.secrets.as_ref(), &state.http, id)?;
+    Ok((account, token))
+}
+
+/// Repositories an account can reach, most recently active first.
+#[tauri::command]
+#[specta::specta]
+pub async fn hosting_repos(
+    state: State<'_, AppState>,
+    id: u32,
+) -> IpcResult<Vec<hosting::RemoteRepo>> {
+    let (account, token) = account_and_token(&state, id)?;
+    let agent = state.http.clone();
+    blocking(move || hosting::list_repos(&agent, &account, &token)).await
+}
+
+/// Adds one of the user's SSH public keys (a `.pub` file listed by `signing_keys`) to an
+/// account.
+#[tauri::command]
+#[specta::specta]
+pub async fn hosting_add_ssh_key(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: u32,
+    key_path: String,
+    title: String,
+) -> IpcResult<()> {
+    let dir = ssh_dir(&app)?;
+    // Only a public key found in ~/.ssh can be sent: the webview cannot name another file.
+    if !signing::ssh_keys(&dir).iter().any(|k| k.id == key_path) {
+        return Err(arbor_core::Error::InvalidInput("unknown SSH key".into()).into());
+    }
+    let (account, token) = account_and_token(&state, id)?;
+    let agent = state.http.clone();
+    blocking(move || {
+        let text = std::fs::read_to_string(&key_path)?;
+        hosting::add_ssh_key(&agent, &account, &token, &title, &text)
+    })
+    .await
+}

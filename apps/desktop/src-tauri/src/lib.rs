@@ -83,6 +83,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::hosting_device_poll,
             commands::hosting_device_cancel,
             commands::hosting_sign_out,
+            commands::hosting_repos,
+            commands::hosting_add_ssh_key,
             commands::delete_remote_branch,
             commands::create_branch,
             commands::checkout,
