@@ -290,3 +290,20 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   the loopback interface, for tests). Requests happen only on a user action.
 - **Look**: providers are shown with in-house two-letter monograms, never their logos.
   Avatars load from `https:` (the image CSP allows it), without a referrer.
+
+## ADR-026 — Pull requests: GitHub first, GraphQL list, push before create
+
+- **Scope**: the repository is matched to a connected GitHub account through its remotes
+  (`origin` first, then the others; `ssh.github.com` counts as `github.com`). Other providers
+  come later behind the same `PullRequest` type.
+- **List**: one GraphQL request returns the 50 most recently updated open pull requests with
+  labels, requested reviewers, latest reviews and the combined CI state of the head commit.
+  It runs when the repository opens, then every 5 minutes and on demand (refresh button): a
+  user-connected integration, no request without an account.
+- **Create**: from the left panel "+", a local branch's menu, dropping a branch on another one,
+  or the toast after a push. The dialog pushes the branch first when the remote lacks it or is
+  behind (setting the upstream when there is none), then calls the REST API. A branch that
+  already has an open pull request offers to open it instead.
+- **Checkout**: a pull request from the same repository checks out its branch (tracking the
+  remote one); a fork's is fetched from `refs/pull/N/head` into a local `pr/N` branch, never
+  forced, so an existing `pr/N` that diverged is reported instead of overwritten.
