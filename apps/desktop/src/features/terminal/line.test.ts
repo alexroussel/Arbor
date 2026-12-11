@@ -43,6 +43,7 @@ describe("completeGit", () => {
     expect(completeGit("git switch fe", branches)).toBe("ature/log");
     expect(completeGit("git switch m", branches)).toBe("ain ");
     expect(completeGit("git switch -", branches)).toBe(null);
+    expect(completeGit("git switch x", ["x$(rm -rf ~)"])).toBe(null);
   });
   it("ignores other commands", () => {
     expect(completeGit("ls ma", branches)).toBe(null);

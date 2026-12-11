@@ -153,7 +153,9 @@ export function completeGit(line: string, branches: readonly string[]): string |
   const word = words[words.length - 1] ?? "";
   let candidates: string[];
   if (words.length === 1) candidates = GIT_SUBCOMMANDS;
-  else if (TAKES_BRANCH.has(words[0] ?? "") && !word.startsWith("-")) candidates = [...branches];
+  else if (TAKES_BRANCH.has(words[0] ?? "") && !word.startsWith("-"))
+    // Git allows "$", "`" or ";" in branch names: only plain names are inserted.
+    candidates = branches.filter((b) => /^[\w./@+-]+$/.test(b));
   else return null;
   const matches = candidates.filter((c) => c.startsWith(word));
   if (!matches.length) return null;
