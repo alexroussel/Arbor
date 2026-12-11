@@ -204,7 +204,7 @@ export function useRepoOps(path: string) {
       try {
         unwrap(
           await c.push(newOpId("push"), path, {
-            branch: null,
+            branch: options.branch,
             remote: null,
             setUpstream,
             force: false,
@@ -450,16 +450,16 @@ export function useRepoOps(path: string) {
     },
 
     /** Replays the current branch on top of `onto`, after a confirmation. */
-    async rebase(branch: string, onto: string) {
+    async rebase(branch: string, onto: string, label = onto) {
       const ok = await confirmDialog({
-        title: t("rebase.title", { branch, onto }),
-        body: t("rebase.body", { branch, onto }),
+        title: t("rebase.title", { branch, onto: label }),
+        body: t("rebase.body", { branch, onto: label }),
         confirm: t("rebase.confirm"),
       });
       if (!ok) return;
       await act(
         async () => unwrap(await (await commands()).rebaseOnto(path, onto)),
-        (o) => outcomeMessage(o, t("rebase.done", { branch, onto })),
+        (o) => outcomeMessage(o, t("rebase.done", { branch, onto: label })),
       );
     },
 
@@ -881,6 +881,35 @@ export function useRepoOps(path: string) {
         t("refs.deletedMany", { count: names.length }),
       );
       return result !== undefined;
+    },
+
+    /** Fast-forwards a branch that is not checked out to its upstream. */
+    async pullBranch(name: string) {
+      await act(
+        async () => unwrap(await (await commands()).pullBranch(newOpId("pull"), path, name)),
+        t("refs.pulled", { name }),
+      );
+    },
+
+    /** Deletes a local branch and its upstream on the remote, after one confirmation. */
+    async deleteBranchAndRemote(name: string, upstream: string) {
+      const ok = await confirmDialog({
+        title: t("refs.deleteBothTitle", { name, upstream }),
+        body: t("refs.deleteBothBody"),
+        confirm: t("refs.delete"),
+        danger: true,
+        typeToConfirm: upstream,
+      });
+      if (!ok) return;
+      await act(
+        async () => {
+          const c = await commands();
+          // The local branch first: it gets a restore point, the remote one cannot.
+          unwrap(await c.deleteBranch(path, name, true));
+          unwrap(await c.deleteRemoteBranch(newOpId("delete"), path, upstream));
+        },
+        t("refs.deletedBoth", { name, upstream }),
+      );
     },
 
     async deleteRemoteBranch(name: string) {

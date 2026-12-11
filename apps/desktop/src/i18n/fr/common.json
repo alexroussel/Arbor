@@ -118,7 +118,8 @@
     "unknown": "Une erreur est survenue.",
     "auth_failed": "Échec de l'authentification.",
     "no_upstream": "Cette branche n'a pas de branche distante.",
-    "push_rejected": "Le remote a refusé le push."
+    "push_rejected": "Le remote a refusé le push.",
+    "not_fast_forward": "Cette branche et sa branche distante ont divergé : basculez dessus pour fusionner ou rebaser."
   },
   "commands": {
     "newTab": "Nouvel onglet",
@@ -400,7 +401,11 @@
     "remoteBranch": "Branche distante",
     "setUpstream": "Définir l'upstream",
     "unknownRemoteBranch": "Pas une branche distante de ce dépôt",
-    "upstreamSet": "{{branch}} suit maintenant {{upstream}}"
+    "upstreamSet": "{{branch}} suit maintenant {{upstream}}",
+    "pulled": "{{name}} est à jour avec sa branche distante",
+    "deleteBothTitle": "Supprimer {{name}} et {{upstream}} ?",
+    "deleteBothBody": "La branche locale garde un point de restauration. La branche distante est supprimée pour tous ceux qui utilisent ce dépôt distant.",
+    "deletedBoth": "{{name}} et {{upstream}} supprimées"
   },
   "stash": {
     "title": "Remiser les modifications",
@@ -454,7 +459,11 @@
     "cherryPick_other": "Cherry-pick de {{count}} commits sur {{branch}}",
     "revert": "Annuler le commit (revert)",
     "interactiveRebaseOnto": "Rebase interactif de {{branch}} sur {{name}}…",
-    "interactiveRebaseHere": "Rebase interactif de {{branch}} sur ce commit…"
+    "interactiveRebaseHere": "Rebase interactif de {{branch}} sur ce commit…",
+    "pullBranch": "Tirer {{name}} (avance rapide)",
+    "pushBranch": "Pousser {{name}}",
+    "deleteBoth": "Supprimer {{name}} et {{upstream}}",
+    "rebaseHere": "Rebaser {{branch}} sur ce commit"
   },
   "auth": {
     "title": "Échec de l'authentification",

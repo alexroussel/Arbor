@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { Tip } from "../../components/Tip";
 import { commitUrl } from "../../lib/remoteUrl";
 import * as Menu from "@radix-ui/react-context-menu";
@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import type { FlowConfig, GraphRef, GraphRow, RemoteInfo, Submodule, Worktree } from "../../ipc";
 import { flowBranch } from "../flow/flow";
+import { TrackingContext } from "../graph/TrackingBadge";
 import type { RepoOps } from "./useRepoOps";
 import type { GraphLayout } from "../../app/store";
 
@@ -158,8 +159,10 @@ function ViewItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
 function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
   const { t } = useTranslation();
   const { ops } = ctx;
+  const tracked = useContext(TrackingContext).get(r.short);
   if (r.kind === "local") {
     const current = r.short === ctx.currentBranch;
+    const upstream = tracked && !tracked.gone ? tracked.upstream : null;
     const flow = flowBranch(ctx.flow, r.short);
     const many = ctx.selectedBranches ?? [];
     if (many.length > 1 && many.includes(r.short) && ctx.deleteBranches) {
@@ -188,6 +191,19 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
               {t("toolbar.push")}
             </Item>
           </>
+        )}
+        {!current && upstream && (
+          <Item icon={<ArrowDown size={13} />} onSelect={() => void ops.pullBranch(r.short)}>
+            {t("menu.pullBranch", { name: r.short })}
+          </Item>
+        )}
+        {!current && (upstream || ctx.remoteBranches.length > 0) && (
+          <Item
+            icon={<ArrowUp size={13} />}
+            onSelect={() => void ops.push({ hasUpstream: !!upstream, branch: r.short })}
+          >
+            {t("menu.pushBranch", { name: r.short })}
+          </Item>
         )}
         {!current && <IntegrateItems name={r.short} ctx={ctx} />}
         {!current && (
@@ -225,6 +241,16 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
         >
           {t("menu.delete", { name: r.short })}
         </Item>
+        {upstream && (
+          <Item
+            icon={<Trash2 size={13} />}
+            danger
+            disabled={current}
+            onSelect={() => void ops.deleteBranchAndRemote(r.short, upstream)}
+          >
+            {t("menu.deleteBoth", { name: r.short, upstream })}
+          </Item>
+        )}
         <Item icon={<Copy size={13} />} onSelect={() => ops.copy(r.short)}>
           {t("menu.copyName")}
         </Item>
@@ -432,6 +458,17 @@ export function CommitMenu({
                 )}
                 {ctx.currentBranch && row.kind === "commit" && row.sha !== ctx.headSha && (
                   <CherryPickItem sha={row.sha} ctx={ctx} />
+                )}
+                {ctx.currentBranch && row.sha !== ctx.headSha && (
+                  <Item
+                    icon={<GitPullRequestArrow size={13} />}
+                    onSelect={() =>
+                      ctx.currentBranch &&
+                      void ops.rebase(ctx.currentBranch, row.sha, row.sha.slice(0, 7))
+                    }
+                  >
+                    {t("menu.rebaseHere", { branch: ctx.currentBranch })}
+                  </Item>
                 )}
                 {ctx.currentBranch && ctx.interactiveRebase && row.sha !== ctx.headSha && (
                   <Item
