@@ -189,10 +189,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
   flow for GitHub and GitLab, tokens everywhere, credentials in the OS keyring only. Checked in the Windows app
   against a local fake provider and api.github.com. Arbor's own GitHub OAuth application is built in; browser sign-in to
   github.com checked with a real account.
-- [~] Connected account: real avatars, remote repo list to clone, add SSH key, provider icons > Note: avatars and in-house
-  provider monograms; the clone dialog lists the account's repositories (search, HTTPS or SSH), checked with a real
-  GitHub account; Preferences > Integrations and the SSH key dialog send a `~/.ssh` public key to GitHub, GitLab,
-  Gitea or Bitbucket (tested against a fake provider). Missing: Azure DevOps repositories and keys.
+- [x] Connected account: real avatars, remote repo list to clone, add SSH key, provider icons > Note: avatars and in-house
+      provider monograms; the clone dialog lists the account's repositories (search, HTTPS or SSH) on all five providers,
+      checked with a real GitHub account; Preferences > Integrations and the SSH key dialog send a `~/.ssh` public key to
+      GitHub, GitLab, Gitea or Bitbucket (tested against a fake provider). Azure DevOps has no public API for SSH keys:
+      they are added on its website.
 - [ ] Pull requests: filtered list, CI status, reviewers, labels, drafts; create from drag & drop
       / menu / after push; PR view (description, commits, files, comments, approve, request
       changes, merge/squash/rebase); one-click checkout; "merged" pill + cleanup
