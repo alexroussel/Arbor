@@ -58,12 +58,15 @@ describe("quotePath", () => {
     expect(quotePath("$(rm x)`y`.txt", "powershell")).toBe("'$(rm x)`y`.txt'");
     expect(quotePath("it's.txt", "posix")).toBe("'it'\\''s.txt'");
     expect(quotePath("my file.txt", "cmd")).toBe('"my file.txt"');
+    expect(quotePath("it's\\.txt", "fish")).toBe("'it\\'s\\\\.txt'");
+    expect(quotePath("src/app.ts", "other")).toBe("src/app.ts");
   });
   it("refuses what cannot be inserted safely", () => {
     expect(quotePath("a\nrm -rf x", "posix")).toBe(null);
     expect(quotePath("a\rb", "powershell")).toBe(null);
     expect(quotePath("100%.txt", "cmd")).toBe(null);
     expect(quotePath('a".txt', "cmd")).toBe(null);
+    expect(quotePath("my file.txt", "other")).toBe(null);
   });
 });
 
@@ -74,5 +77,8 @@ describe("shellFamily", () => {
     expect(shellFamily("pwsh.exe", true)).toBe("powershell");
     expect(shellFamily("cmd.exe", true)).toBe("cmd");
     expect(shellFamily("/bin/zsh", false)).toBe("posix");
+    expect(shellFamily("wsl.exe", true)).toBe("posix");
+    expect(shellFamily("/usr/bin/fish", false)).toBe("fish");
+    expect(shellFamily("/usr/bin/nu", false)).toBe("other");
   });
 });

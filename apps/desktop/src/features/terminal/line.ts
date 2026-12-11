@@ -50,7 +50,7 @@ export function runsGit(line: string): boolean {
   return /^git(\.exe)?$/i.test(name);
 }
 
-export type ShellFamily = "powershell" | "cmd" | "posix";
+export type ShellFamily = "powershell" | "cmd" | "posix" | "fish" | "other";
 
 /** Quoting rules of a shell program ("" is the system default). */
 export function shellFamily(shell: string, windows: boolean): ShellFamily {
@@ -58,7 +58,11 @@ export function shellFamily(shell: string, windows: boolean): ShellFamily {
   if (!name) return windows ? "powershell" : "posix";
   if (name.startsWith("pwsh") || name.startsWith("powershell")) return "powershell";
   if (name.startsWith("cmd")) return "cmd";
-  return "posix";
+  const base = name.replace(/\.exe$/, "");
+  // wsl.exe starts the distribution's shell, bash by default.
+  if (["sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "wsl"].includes(base)) return "posix";
+  if (base === "fish") return "fish";
+  return "other";
 }
 
 /**
@@ -70,6 +74,10 @@ export function quotePath(path: string, family: ShellFamily): string | null {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return null;
   if (family === "powershell") return `'${path.replace(/['\u2018\u2019\u201a\u201b]/g, "$&$&")}'`;
   if (family === "posix") return `'${path.replace(/'/g, "'\\''")}'`;
+  // In fish, backslash escapes ' and \ even inside single quotes.
+  if (family === "fish") return `'${path.replace(/[\\']/g, "\\$&")}'`;
+  // Unknown quoting rules: only plain paths, inserted as they are.
+  if (family === "other") return /^[\w./-]+$/.test(path) ? path : null;
   // cmd.exe has no escape inside double quotes, and expands %VAR% even there.
   if (/["%^!]/.test(path)) return null;
   return `"${path}"`;
