@@ -448,6 +448,29 @@ pub fn rebase(git: &Git, repo: &Path, onto: &str) -> Result<OpOutcome> {
     finish(git, repo, pending, result)
 }
 
+/// Replays the commits of the current branch made after `upstream` on top of `onto`
+/// (`rebase --onto`): restacks a branch whose base was squash-merged, leaving the base's
+/// old commits behind. Restore point and pause on conflicts as for [`rebase`].
+pub fn rebase_onto_from(git: &Git, repo: &Path, onto: &str, upstream: &str) -> Result<OpOutcome> {
+    validate_rev(onto)?;
+    validate_rev(upstream)?;
+    let pending = start_op(
+        git,
+        repo,
+        &format!(
+            "restack {{branch}} onto {}",
+            onto.trim_start_matches("refs/remotes/")
+        ),
+        "rebase",
+    )?;
+    let result = run(
+        git,
+        repo,
+        &["rebase", "--autostash", "--onto", onto, upstream],
+    );
+    finish(git, repo, pending, result)
+}
+
 /// Commits in the order they should be applied: oldest first.
 fn oldest_first(git: &Git, repo: &Path, shas: &[String]) -> Result<Vec<String>> {
     for s in shas {

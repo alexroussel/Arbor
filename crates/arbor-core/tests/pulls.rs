@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use arbor_core::git_exec::CancelToken;
 use arbor_core::hosting::{self, Account, ProviderKind};
+use arbor_core::merge;
 use arbor_core::pulls::{
     self, ChecksState, MergeMethod, NewPull, PullState, ReviewEvent, ReviewState,
 };
@@ -17,6 +18,9 @@ type Handler = dyn Fn(&str, &str) -> (u16, String) + Send + Sync;
 
 /// A fake GitHub on 127.0.0.1; the handler gets (url, body). Returns its address and the
 /// bodies it received.
+/// Every request as `METHOD url`, across the tests of this file.
+static REQUESTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 fn server(handler: Arc<Handler>) -> (String, Arc<Mutex<Vec<String>>>) {
     let srv = tiny_http::Server::http("127.0.0.1:0").unwrap();
     let addr = format!("http://{}", srv.server_addr().to_ip().unwrap());
@@ -30,6 +34,10 @@ fn server(handler: Arc<Handler>) -> (String, Arc<Mutex<Vec<String>>>) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&body) {
                 body = v.to_string();
             }
+            REQUESTS
+                .lock()
+                .unwrap()
+                .push(format!("{} {}", rq.method(), rq.url()));
             let (status, text) = handler(rq.url(), &body);
             seen.lock().unwrap().push(body);
             let header = tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap();
@@ -506,4 +514,98 @@ fn only_branches_still_at_the_merged_head_are_cleaned_up() {
         "{left}"
     );
     assert!(pulls::delete_remote_branch_at(&g, w.path(), "origin/main", &done, &cancel).is_err());
+}
+
+#[test]
+fn a_stacked_pull_request_is_retargeted() {
+    let (host, log) = server(Arc::new(|url: &str, body: &str| {
+        match url {
+        "/api/v3/repos/me/app/pulls/14" if body.contains("main") => (200, "{}".into()),
+        "/api/v3/repos/me/app/pulls/14" => (
+            422,
+            r#"{"message":"Validation Failed","errors":[{"message":"Proposed base gone does not exist"}]}"#
+                .into(),
+        ),
+        _ => (404, "{}".into()),
+    }
+    }));
+    let agent = hosting::http_agent();
+    let a = account(&host);
+    pulls::retarget_pull_request(&agent, &a, "t", "me", "app", 14, "main").unwrap();
+    assert_eq!(log.lock().unwrap().last().unwrap(), r#"{"base":"main"}"#);
+    assert!(REQUESTS
+        .lock()
+        .unwrap()
+        .contains(&"PATCH /api/v3/repos/me/app/pulls/14".to_string()));
+    let err = pulls::retarget_pull_request(&agent, &a, "t", "me", "app", 14, "gone").unwrap_err();
+    assert!(err.to_string().contains("does not exist"), "{err}");
+    let before = log.lock().unwrap().len();
+    assert!(pulls::retarget_pull_request(&agent, &a, "t", "me", "app", 14, "-x").is_err());
+    assert_eq!(log.lock().unwrap().len(), before);
+}
+
+#[test]
+fn a_stack_is_found_and_restacked_after_a_squash_merge() {
+    let w = Fixture::new();
+    w.commit("a.txt", "a\n", "A");
+    // feature/one (PR below) <- feature/two (stacked on it).
+    w.git(&["switch", "-q", "-c", "feature/one"]);
+    w.commit("one.txt", "1\n", "One");
+    let one = w.git(&["rev-parse", "HEAD"]).trim().to_string();
+    w.git(&["switch", "-q", "-c", "feature/two"]);
+    w.commit("two.txt", "2\n", "Two");
+    let g = git();
+    let refs = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let base = pulls::nearest_base(
+        &g,
+        w.path(),
+        "feature/two",
+        &refs(&[
+            "refs/heads/main",
+            "refs/heads/feature/one",
+            "refs/heads/nope",
+            "--all",
+        ]),
+    )
+    .unwrap();
+    assert_eq!(base.as_deref(), Some("refs/heads/feature/one"));
+    // A branch at the same commit as the candidate is not built on it.
+    let base = pulls::nearest_base(
+        &g,
+        w.path(),
+        "feature/one",
+        &refs(&["refs/heads/main", "refs/heads/feature/one"]),
+    )
+    .unwrap();
+    assert_eq!(base.as_deref(), Some("refs/heads/main"));
+
+    let candidates = vec![(5, one.clone(), "refs/heads/main".to_string())];
+    // feature/one is squash-merged into main: feature/two still carries its old commit.
+    w.git(&["switch", "-q", "main"]);
+    w.git(&["merge", "-q", "--squash", "feature/one"]);
+    w.git(&["commit", "-q", "-m", "One (#5)"]);
+    assert_eq!(
+        pulls::stale_stack_base(&g, w.path(), "feature/two", &candidates).unwrap(),
+        Some(5)
+    );
+
+    w.git(&["switch", "-q", "feature/two"]);
+    let out = merge::rebase_onto_from(&g, w.path(), "main", &one).unwrap();
+    assert_eq!(out.status, merge::OpStatus::Done);
+    let log = w.git(&["log", "--format=%s", "main..feature/two"]);
+    assert_eq!(log.trim(), "Two");
+    assert_eq!(
+        pulls::stale_stack_base(&g, w.path(), "feature/two", &candidates).unwrap(),
+        None
+    );
+    assert!(w
+        .git(&["for-each-ref", "refs/arbor/backup/"])
+        .contains("rebase-"));
+
+    // A merge commit keeps the head in main: nothing to restack then either.
+    let merged = vec![(6, one, "refs/heads/feature/one".to_string())];
+    assert_eq!(
+        pulls::stale_stack_base(&g, w.path(), "feature/two", &merged).unwrap(),
+        None
+    );
 }

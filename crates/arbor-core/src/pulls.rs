@@ -692,16 +692,27 @@ pub enum ReviewEvent {
 }
 
 /// Sends a REST request with a JSON body and maps the usual refusals.
+#[derive(Clone, Copy)]
+enum Method {
+    Post,
+    Put,
+    Patch,
+}
+
 fn rest(
     agent: &ureq::Agent,
     a: &Account,
     token: &str,
-    put: bool,
+    method: Method,
     url: &str,
     body: Value,
 ) -> Result<Value> {
     let auth = auth_header(a.kind, &a.login, token);
-    let rq = if put { agent.put(url) } else { agent.post(url) };
+    let rq = match method {
+        Method::Post => agent.post(url),
+        Method::Put => agent.put(url),
+        Method::Patch => agent.patch(url),
+    };
     let mut resp = rq
         .header("Authorization", &auth)
         .header("Accept", "application/vnd.github+json")
@@ -753,7 +764,7 @@ pub fn review_pull_request(
     if !body.is_empty() {
         payload["body"] = json!(body);
     }
-    rest(agent, a, token, false, &url, payload).map(|_| ())
+    rest(agent, a, token, Method::Post, &url, payload).map(|_| ())
 }
 
 /// Adds a comment to a pull request's conversation.
@@ -775,7 +786,7 @@ pub fn comment_pull_request(
         "{}/repos/{owner}/{name}/issues/{number}/comments",
         a.kind.api_base(&a.host)
     );
-    rest(agent, a, token, false, &url, json!({ "body": body })).map(|_| ())
+    rest(agent, a, token, Method::Post, &url, json!({ "body": body })).map(|_| ())
 }
 
 /// Merges a pull request, only if its head is still `head_sha` (what the user saw).
@@ -807,7 +818,7 @@ pub fn merge_pull_request(
         agent,
         a,
         token,
-        true,
+        Method::Put,
         &url,
         json!({ "merge_method": method, "sha": head_sha }),
     )
@@ -901,4 +912,123 @@ pub fn delete_remote_branch_at(
         ))),
         other => other.map(|_| ()),
     }
+}
+
+/// Changes the branch a pull request merges into (restacking after the one below merged).
+#[allow(clippy::too_many_arguments)]
+pub fn retarget_pull_request(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    owner: &str,
+    name: &str,
+    number: u32,
+    base: &str,
+) -> Result<()> {
+    require_github(a)?;
+    crate::repo::validate_branch_name(base)?;
+    let url = format!(
+        "{}/repos/{owner}/{name}/pulls/{number}",
+        a.kind.api_base(&a.host)
+    );
+    rest(
+        agent,
+        a,
+        token,
+        Method::Patch,
+        &url,
+        json!({ "base": base }),
+    )
+    .map(|_| ())
+}
+
+fn is_ancestor(git: &Git, repo: &Path, a: &str, b: &str) -> bool {
+    matches!(
+        git.command(["merge-base", "--is-ancestor", a, b])
+            .cwd(repo)
+            .run_unchecked(),
+        Ok((Some(0), _))
+    )
+}
+
+fn resolve(git: &Git, repo: &Path, rev: &str) -> Option<String> {
+    git.command([
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        &format!("{rev}^{{commit}}"),
+    ])
+    .cwd(repo)
+    .run()
+    .ok()
+    .map(|o| o.stdout.trim().to_string())
+    .filter(|s| !s.is_empty())
+}
+
+/// The base a new pull request for `head` should target: of `candidates` (full ref names,
+/// the default branch first, then the branches of open pull requests), the one `head` was
+/// built on most recently, i.e. the ancestor with the fewest commits in between. A branch
+/// built on another pull request's branch gets that branch: the new one is stacked on it.
+pub fn nearest_base(
+    git: &Git,
+    repo: &Path,
+    head: &str,
+    candidates: &[String],
+) -> Result<Option<String>> {
+    let Some(tip) = resolve(git, repo, &format!("refs/heads/{head}")) else {
+        return Ok(None);
+    };
+    let mut best: Option<(u64, &String)> = None;
+    for c in candidates {
+        if !c.starts_with("refs/") || c.contains("..") {
+            continue;
+        }
+        let Some(at) = resolve(git, repo, c) else {
+            continue;
+        };
+        if at == tip || !is_ancestor(git, repo, &at, &tip) {
+            continue;
+        }
+        let count = git
+            .command(["rev-list", "--count", &format!("{at}..{tip}")])
+            .cwd(repo)
+            .run()?
+            .stdout
+            .trim()
+            .parse::<u64>()
+            .unwrap_or(u64::MAX);
+        if best.is_none_or(|(n, _)| count < n) {
+            best = Some((count, c));
+        }
+    }
+    Ok(best.map(|(_, c)| c.clone()))
+}
+
+/// A merged pull request a local branch is still built on, after a squash or rebase merge
+/// rewrote its commits: of `candidates` (number, merged head, ref the merge went into, e.g.
+/// `refs/remotes/origin/main`), the first whose head is in `branch` but not in that ref.
+/// Restacking replays the branch's own commits on that ref.
+pub fn stale_stack_base(
+    git: &Git,
+    repo: &Path,
+    branch: &str,
+    candidates: &[(u32, String, String)],
+) -> Result<Option<u32>> {
+    crate::repo::validate_branch_name(branch)?;
+    let Some(tip) = resolve(git, repo, &format!("refs/heads/{branch}")) else {
+        return Ok(None);
+    };
+    for (number, head, into) in candidates {
+        if !is_full_sha(head) || !into.starts_with("refs/") || into.contains("..") {
+            continue;
+        }
+        if resolve(git, repo, head).is_none() || resolve(git, repo, into).is_none() {
+            continue;
+        }
+        if head != &tip && is_ancestor(git, repo, head, &tip) && !is_ancestor(git, repo, head, into)
+        {
+            return Ok(Some(*number));
+        }
+    }
+    Ok(None)
 }
