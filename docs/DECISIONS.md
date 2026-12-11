@@ -394,3 +394,23 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   reviews waiting and a dot when one of the user's pull requests is blocked.
 - **Consequences**: an account that fails shows a banner and the others still load. Only
   50 items per search; Bitbucket, Azure DevOps and Gitea have no inbox yet.
+
+## ADR-031 — Local workspaces are the repository manager's project folders
+
+- **Context**: the roadmap asks for groups of repositories with a status table and batch
+  fetch, pull and clone. The repository manager already groups recent repositories into
+  named project folders (ADR-015).
+- **Decision**: a workspace is a project folder, opened as its own tab (from the repository
+  manager or the command palette). One backend command reads a summary of every repository
+  in parallel (six at a time): branch or detached commit, upstream with ahead/behind,
+  changed files, conflicts, last fetch; it never fails, a missing or unreadable folder is a
+  row. Fetch all and pull all reuse the existing fetch and pull operations, three
+  repositories at a time, so each one keeps its single-writer lock, its progress events and
+  its error messages. Pull all is fast-forward only: repositories without an upstream, with
+  conflicts or missing are skipped with the reason, and a diverged branch fails on its row
+  without touching it. Clone repositories picks several repositories of a connected
+  account, clones them into one chosen folder (two at a time) and files them under the
+  workspace.
+- **Consequences**: no new storage. A workspace never runs merges or rebases on its own;
+  the user opens the repository to resolve a diverged branch. Renaming or deleting a folder
+  renames or closes its workspace tabs.

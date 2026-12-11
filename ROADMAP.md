@@ -213,7 +213,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       real account; creation, GitLab and Jira against fake providers and the mock (no Jira
       account to try). Linear and Trello (bonus) not done.
 - [x] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary > Note: called "Inbox" in the app (ADR-030). GitHub, GitLab and Jira Cloud; GitHub query > checked with a real account (no item to show), groups against fake providers and the mock.
-- [ ] Local workspaces: group repos, status table, fetch/pull all, clone all
+- [x] Local workspaces: group repos, status table, fetch/pull all, clone all
+  (ADR-031: a workspace is a repository-manager project folder)
 - [ ] Teams: who works on what, overlapping-files warning
 
 **AC Phase 3**
