@@ -760,3 +760,229 @@ pub fn token(store: &Store, secrets: &dyn Secrets, agent: &ureq::Agent, id: u32)
     secrets.set(&key, &value)?;
     Ok(fresh.token)
 }
+
+/// A repository the account can reach on its provider.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteRepo {
+    /// `owner/name` (`workspace/slug` on Bitbucket, `group/…/project` on GitLab).
+    pub full_name: String,
+    pub description: Option<String>,
+    pub private: bool,
+    pub fork: bool,
+    pub clone_https: String,
+    pub clone_ssh: Option<String>,
+    /// RFC 3339 time of the last activity, when the provider gives it.
+    pub updated_at: Option<String>,
+}
+
+/// Most repositories fetched for one account (pages of 100).
+const MAX_REPOS: usize = 1000;
+
+fn get_json(agent: &ureq::Agent, a: &Account, token: &str, url: &str) -> Result<Value> {
+    let mut resp = agent
+        .get(url)
+        .header("Authorization", &auth_header(a.kind, &a.login, token))
+        .header("Accept", "application/json")
+        .call()
+        .map_err(http_error)?;
+    check_status(resp.status().as_u16(), url)?;
+    read_json(&mut resp)
+}
+
+fn check_status(status: u16, url: &str) -> Result<()> {
+    match status {
+        200..=299 => Ok(()),
+        401 | 403 => Err(Error::AuthFailed(
+            "the provider refused this account's token: sign in again".into(),
+        )),
+        _ => Err(Error::Http(format!("{url} answered {status}"))),
+    }
+}
+
+fn repo_from(kind: ProviderKind, v: &Value) -> Option<RemoteRepo> {
+    let bool_at = |p: &str| v.pointer(p).and_then(Value::as_bool).unwrap_or(false);
+    let repo = match kind {
+        ProviderKind::Github | ProviderKind::Gitea => RemoteRepo {
+            full_name: str_at(v, "/full_name")?,
+            description: str_at(v, "/description"),
+            private: bool_at("/private"),
+            fork: bool_at("/fork"),
+            clone_https: str_at(v, "/clone_url")?,
+            clone_ssh: str_at(v, "/ssh_url"),
+            updated_at: str_at(v, "/pushed_at").or_else(|| str_at(v, "/updated_at")),
+        },
+        ProviderKind::Gitlab => RemoteRepo {
+            full_name: str_at(v, "/path_with_namespace")?,
+            description: str_at(v, "/description"),
+            private: str_at(v, "/visibility").is_some_and(|s| s != "public"),
+            fork: v
+                .pointer("/forked_from_project")
+                .is_some_and(|f| !f.is_null()),
+            clone_https: str_at(v, "/http_url_to_repo")?,
+            clone_ssh: str_at(v, "/ssh_url_to_repo"),
+            updated_at: str_at(v, "/last_activity_at"),
+        },
+        ProviderKind::Bitbucket => {
+            let clone = v.pointer("/links/clone").and_then(Value::as_array);
+            let link = |name: &str| {
+                clone?
+                    .iter()
+                    .find(|l| l.get("name").and_then(Value::as_str) == Some(name))
+                    .and_then(|l| str_at(l, "/href"))
+            };
+            RemoteRepo {
+                full_name: str_at(v, "/full_name")?,
+                description: str_at(v, "/description"),
+                private: bool_at("/is_private"),
+                fork: v.pointer("/parent").is_some_and(|p| !p.is_null()),
+                // Drop the `user@` Bitbucket puts in front of the host.
+                clone_https: link("https").map(|u| match (u.find("://"), u.find('@')) {
+                    (Some(s), Some(at)) if at > s => format!("{}{}", &u[..s + 3], &u[at + 1..]),
+                    _ => u,
+                })?,
+                clone_ssh: link("ssh"),
+                updated_at: str_at(v, "/updated_on"),
+            }
+        }
+        ProviderKind::AzureDevops => return None,
+    };
+    // Only clone over the protocols Arbor expects from a provider.
+    let https_ok =
+        repo.clone_https.starts_with("https://") || repo.clone_https.starts_with("http://");
+    https_ok.then_some(repo)
+}
+
+/// Repositories the account owns or belongs to, most recently active first.
+pub fn list_repos(agent: &ureq::Agent, a: &Account, token: &str) -> Result<Vec<RemoteRepo>> {
+    let base = a.kind.api_base(&a.host);
+    let mut repos = Vec::new();
+    match a.kind {
+        ProviderKind::AzureDevops => {
+            return Err(Error::InvalidInput(
+                "listing Azure DevOps repositories is not supported yet".into(),
+            ))
+        }
+        ProviderKind::Bitbucket => {
+            let mut next = Some(format!(
+                "{base}/repositories?role=member&pagelen=100&sort=-updated_on"
+            ));
+            while let Some(url) = next.take() {
+                if !url.starts_with(&base) {
+                    break; // never send the token to another host
+                }
+                let v = get_json(agent, a, token, &url)?;
+                let page = v
+                    .get("values")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                repos.extend(page.iter().filter_map(|r| repo_from(a.kind, r)));
+                next = str_at(&v, "/next").filter(|_| repos.len() < MAX_REPOS);
+            }
+        }
+        _ => {
+            for page in 1.. {
+                let url = match a.kind {
+                    ProviderKind::Github => format!(
+                        "{base}/user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member&page={page}"
+                    ),
+                    ProviderKind::Gitlab => format!(
+                        "{base}/projects?membership=true&simple=true&per_page=100&order_by=last_activity_at&page={page}"
+                    ),
+                    _ => format!("{base}/user/repos?limit=50&page={page}"),
+                };
+                let v = get_json(agent, a, token, &url)?;
+                let items = v.as_array().cloned().unwrap_or_default();
+                let size = if a.kind == ProviderKind::Gitea {
+                    50
+                } else {
+                    100
+                };
+                let full = items.len() >= size;
+                repos.extend(items.iter().filter_map(|r| repo_from(a.kind, r)));
+                if !full || repos.len() >= MAX_REPOS {
+                    break;
+                }
+            }
+        }
+    }
+    repos.truncate(MAX_REPOS);
+    if a.kind == ProviderKind::Gitea {
+        repos.sort_by(|x, y| y.updated_at.cmp(&x.updated_at));
+    }
+    Ok(repos)
+}
+
+/// Checks an OpenSSH public key line (`type base64 [comment]`).
+pub fn check_public_key(text: &str) -> Result<String> {
+    let key = text.trim();
+    let bad = || Error::InvalidInput("this is not an SSH public key".into());
+    if key.len() > 16 * 1024 || key.lines().count() != 1 || key.contains("PRIVATE KEY") {
+        return Err(bad());
+    }
+    let mut parts = key.split_whitespace();
+    let kind = parts.next().ok_or_else(bad)?;
+    let body = parts.next().ok_or_else(bad)?;
+    let known = kind.starts_with("ssh-") || kind.starts_with("ecdsa-") || kind.starts_with("sk-");
+    if !known
+        || base64::engine::general_purpose::STANDARD
+            .decode(body)
+            .is_err()
+    {
+        return Err(bad());
+    }
+    Ok(key.to_string())
+}
+
+/// Adds an SSH public key to the account, so it can clone and push over SSH.
+pub fn add_ssh_key(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    title: &str,
+    public_key: &str,
+) -> Result<()> {
+    let key = check_public_key(public_key)?;
+    let title = title.trim();
+    if title.is_empty() || title.len() > 200 || title.chars().any(char::is_control) {
+        return Err(Error::InvalidInput("the key needs a short name".into()));
+    }
+    let base = a.kind.api_base(&a.host);
+    let (url, body) = match a.kind {
+        ProviderKind::Github | ProviderKind::Gitlab | ProviderKind::Gitea => (
+            format!("{base}/user/keys"),
+            serde_json::json!({ "title": title, "key": key }),
+        ),
+        ProviderKind::Bitbucket => (
+            format!("{base}/user/ssh-keys"),
+            serde_json::json!({ "label": title, "key": key }),
+        ),
+        ProviderKind::AzureDevops => {
+            return Err(Error::InvalidInput(
+                "Azure DevOps keys are added on its website".into(),
+            ))
+        }
+    };
+    let mut resp = agent
+        .post(&url)
+        .header("Authorization", &auth_header(a.kind, &a.login, token))
+        .header("Accept", "application/json")
+        .send_json(&body)
+        .map_err(http_error)?;
+    let status = resp.status().as_u16();
+    if status == 422 || status == 400 || status == 409 {
+        let v = read_json(&mut resp).unwrap_or(Value::Null);
+        let text = v.to_string().to_ascii_lowercase();
+        if text.contains("already") || text.contains("taken") || text.contains("in use") {
+            return Err(Error::InvalidInput(
+                "this key is already on an account of this provider".into(),
+            ));
+        }
+        return Err(Error::InvalidInput(format!(
+            "the provider refused the key ({status})"
+        )));
+    }
+    check_status(status, &url)
+}

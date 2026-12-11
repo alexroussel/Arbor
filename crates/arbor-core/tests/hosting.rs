@@ -386,3 +386,112 @@ fn expired_oauth_tokens_are_refreshed() {
         .iter()
         .any(|r| r.body.contains("client_id=client-9")));
 }
+
+fn account_on(host: &str, kind: ProviderKind, login: &str) -> hosting::Account {
+    hosting::Account {
+        id: 1,
+        kind,
+        host: host.to_string(),
+        login: login.to_string(),
+        name: None,
+        avatar_url: None,
+    }
+}
+
+#[test]
+fn remote_repositories_are_listed_page_by_page() {
+    let (host, log) = server(Arc::new(|r: &Request| {
+        if r.auth.as_deref() != Some("Bearer t") && r.auth.as_deref() != Some("token t") {
+            return (401, "{}".into());
+        }
+        let gh = |i: usize| {
+            format!(
+                r#"{{"full_name":"me/r{i}","description":null,"private":{},"fork":false,"clone_url":"https://x/me/r{i}.git","ssh_url":"git@x:me/r{i}.git","pushed_at":"2026-01-01T00:00:00Z"}}"#,
+                i % 2 == 0
+            )
+        };
+        let page = |from: usize, n: usize| {
+            format!(
+                "[{}]",
+                (from..from + n).map(gh).collect::<Vec<_>>().join(",")
+            )
+        };
+        match r.url.as_str() {
+            u if u.starts_with("/api/v3/user/repos") && u.ends_with("page=1") => (200, page(0, 100)),
+            u if u.starts_with("/api/v3/user/repos") && u.ends_with("page=2") => (200, page(100, 3)),
+            u if u.starts_with("/api/v4/projects") => (
+                200,
+                r#"[{"path_with_namespace":"grp/sub/proj","visibility":"internal","forked_from_project":{"id":1},
+                    "http_url_to_repo":"https://gl/grp/sub/proj.git","ssh_url_to_repo":"git@gl:grp/sub/proj.git",
+                    "last_activity_at":"2026-02-01T00:00:00Z"},
+                   {"path_with_namespace":"bad/proto","http_url_to_repo":"file:///etc"}]"#
+                    .into(),
+            ),
+            _ => (404, "{}".into()),
+        }
+    }));
+    let agent = hosting::http_agent();
+    let gh =
+        hosting::list_repos(&agent, &account_on(&host, ProviderKind::Github, "me"), "t").unwrap();
+    assert_eq!(gh.len(), 103);
+    assert_eq!(gh[0].full_name, "me/r0");
+    assert!(gh[0].private && !gh[1].private);
+    assert_eq!(gh[0].clone_ssh.as_deref(), Some("git@x:me/r0.git"));
+    assert_eq!(log.lock().unwrap().len(), 2, "stops after a short page");
+
+    let gl =
+        hosting::list_repos(&agent, &account_on(&host, ProviderKind::Gitlab, "me"), "t").unwrap();
+    assert_eq!(gl.len(), 1, "non-http clone URLs are dropped");
+    assert_eq!(gl[0].full_name, "grp/sub/proj");
+    assert!(gl[0].private && gl[0].fork);
+
+    let err = hosting::list_repos(
+        &agent,
+        &account_on(&host, ProviderKind::Github, "me"),
+        "nope",
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "auth_failed");
+}
+
+#[test]
+fn ssh_keys_are_added_to_the_account() {
+    const KEY: &str =
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK0wmN/Cr3JXqmLW7u+g9pTh+wyqDHpSQEIQczXkVx9q me@pc";
+    let (host, log) = server(Arc::new(|r: &Request| {
+        match (r.method.as_str(), r.url.as_str()) {
+            ("POST", "/api/v3/user/keys") if r.body.contains("\"Laptop\"") => (201, "{}".into()),
+            ("POST", "/api/v3/user/keys") if r.body.contains("Other") => (
+                422,
+                r#"{"message":"Validation Failed","errors":[{"message":"key is already in use"}]}"#
+                    .into(),
+            ),
+            _ => (404, "{}".into()),
+        }
+    }));
+    let agent = hosting::http_agent();
+    let a = account_on(&host, ProviderKind::Github, "me");
+    hosting::add_ssh_key(&agent, &a, "t", " Laptop ", &format!("{KEY}\n")).unwrap();
+    let sent = log.lock().unwrap()[0].body.clone();
+    assert!(sent.contains(KEY), "{sent}");
+    let err = hosting::add_ssh_key(&agent, &a, "t", "Other", KEY).unwrap_err();
+    assert_eq!(err.code(), "invalid_input");
+    assert!(err.to_string().contains("already"), "{err}");
+
+    // Anything that is not one public key line never leaves the machine.
+    let before = log.lock().unwrap().len();
+    for bad in [
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----",
+        "ssh-ed25519 not*base64",
+        "rsa AAAA",
+        "",
+        &format!("{KEY}\n{KEY}"),
+    ] {
+        assert!(
+            hosting::add_ssh_key(&agent, &a, "t", "x", bad).is_err(),
+            "{bad}"
+        );
+    }
+    assert!(hosting::add_ssh_key(&agent, &a, "t", " ", KEY).is_err());
+    assert_eq!(log.lock().unwrap().len(), before);
+}
