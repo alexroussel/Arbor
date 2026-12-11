@@ -66,6 +66,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::open_diff_in_tool,
             commands::watch_repository,
             commands::unwatch_repository,
+            commands::terminal_shells,
             commands::terminal_open,
             commands::terminal_write,
             commands::terminal_resize,

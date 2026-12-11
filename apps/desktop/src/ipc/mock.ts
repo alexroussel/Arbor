@@ -3,6 +3,7 @@
  * for visual regression tests and README media. It implements the exact `Commands`
  * type generated from Rust, so any drift is a compile error.
  */
+import { createMockTerminals } from "./mockTerminal";
 import type { Backend, Commands, OpEventListener, RecentRepo, RepoInfo, Result } from "./types";
 import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
@@ -119,6 +120,7 @@ export function createMockBackend(
 ) {
   const latency = options.latencyMs ?? 180;
   const listeners = new Set<OpEventListener>();
+  const terminals = createMockTerminals();
   const cancelled = new Set<string>();
   const now = Date.now();
   let remotes: RemoteInfo[] = [
@@ -985,17 +987,22 @@ This change keeps the **task list** responsive and adds tests.
       return ok(null);
     },
     async unwatchRepository() {},
-    // The integrated terminal panel (and its mock shell) comes with the frontend of 2.7.
-    async terminalOpen() {
-      return ok(1);
+    async terminalShells() {
+      return ["bash", "zsh"];
     },
-    async terminalWrite() {
+    async terminalOpen(cwd: string) {
+      return ok(terminals.open(cwd));
+    },
+    async terminalWrite(id: number, data: string) {
+      terminals.write(id, data);
       return ok(null);
     },
     async terminalResize() {
       return ok(null);
     },
-    async terminalClose() {},
+    async terminalClose(id: number) {
+      terminals.close(id);
+    },
     async externalTools() {
       return ok([
         {
@@ -1562,6 +1569,12 @@ This change keeps the **task list** responsive and adds tests.
     // The mock has no files to watch.
     async onRepoChanged() {
       return () => {};
+    },
+    async onTerminalOutput(listener) {
+      return terminals.onOutput(listener);
+    },
+    async onTerminalExit(listener) {
+      return terminals.onExit(listener);
     },
   };
   return backend;

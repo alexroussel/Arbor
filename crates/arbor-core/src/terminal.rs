@@ -16,9 +16,8 @@ fn pty_err(e: impl std::fmt::Display) -> Error {
 #[derive(Debug, Clone)]
 pub struct TerminalOptions {
     pub cwd: PathBuf,
-    /// Program to run; the user's shell when `None` (see [`default_shell`]).
-    pub program: Option<String>,
-    pub args: Vec<String>,
+    /// Shell to run, one of [`available_shells`]; the default one when `None`.
+    pub shell: Option<String>,
     pub cols: u16,
     pub rows: u16,
 }
@@ -26,6 +25,43 @@ pub struct TerminalOptions {
 fn on_path(program: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(program).is_file()))
+}
+
+/// Shells found on this machine, by program name (the choices offered to the user).
+pub fn available_shells() -> Vec<String> {
+    if cfg!(windows) {
+        [
+            "pwsh.exe",
+            "powershell.exe",
+            "cmd.exe",
+            "bash.exe",
+            "wsl.exe",
+        ]
+        .into_iter()
+        .filter(|p| on_path(p))
+        .map(String::from)
+        .collect()
+    } else {
+        let mut shells: Vec<String> = std::fs::read_to_string("/etc/shells")
+            .unwrap_or_default()
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.starts_with('/') && std::path::Path::new(l).is_file())
+            .map(String::from)
+            .collect();
+        shells.dedup();
+        shells
+    }
+}
+
+/// The program to run: the default shell, or `choice` if it is one of [`available_shells`].
+/// Anything else is refused, so a terminal can only ever start a known shell.
+pub fn resolve_shell(choice: Option<&str>) -> Result<String> {
+    match choice.map(str::trim).filter(|c| !c.is_empty()) {
+        None => Ok(default_shell()),
+        Some(c) if available_shells().iter().any(|s| s == c) => Ok(c.to_string()),
+        Some(c) => Err(Error::InvalidInput(format!("unknown shell: {c}"))),
+    }
 }
 
 /// PowerShell 7 if installed, else Windows PowerShell; `$SHELL` (or `/bin/sh`) elsewhere.
@@ -110,9 +146,8 @@ impl Terminal {
                 pixel_height: 0,
             })
             .map_err(pty_err)?;
-        let program = options.program.clone().unwrap_or_else(default_shell);
+        let program = resolve_shell(options.shell.as_deref())?;
         let mut cmd = CommandBuilder::new(&program);
-        cmd.args(&options.args);
         cmd.cwd(&options.cwd);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
@@ -194,5 +229,16 @@ mod tests {
         assert_eq!(s.push(&bytes[1..3]), "\u{e9}");
         assert_eq!(s.push(&bytes[3..]), "\u{2713}");
         assert_eq!(s.push(b"a\xffb"), "a\u{FFFD}b");
+    }
+
+    #[test]
+    fn only_detected_shells_are_accepted() {
+        assert!(resolve_shell(None).is_ok());
+        assert!(resolve_shell(Some("  ")).is_ok());
+        assert!(resolve_shell(Some("git")).is_err());
+        assert!(resolve_shell(Some("C:/evil.exe")).is_err());
+        for shell in available_shells() {
+            assert_eq!(resolve_shell(Some(&shell)).unwrap(), shell);
+        }
     }
 }

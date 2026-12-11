@@ -507,8 +507,15 @@ async unwatchRepository(path: string) : Promise<void> {
     await TAURI_INVOKE("unwatch_repository", { path });
 },
 /**
- * Starts a shell in `cwd` (the user's shell unless `shell` names a program) and
- * returns the terminal id. Output and exit arrive as events.
+ * Shells the integrated terminal can run (the choices of the preference).
+ */
+async terminalShells() : Promise<string[]> {
+    return await TAURI_INVOKE("terminal_shells");
+},
+/**
+ * Starts a shell in the repository `cwd` and returns the terminal id. `shell` must be
+ * one of [`terminal_shells`] (the default shell when `None`). Output and exit arrive
+ * as events.
  */
 async terminalOpen(cwd: string, shell: string | null, cols: number, rows: number) : Promise<Result<number, IpcError>> {
     try {

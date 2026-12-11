@@ -18,6 +18,12 @@ async function createTauriBackend(): Promise<Backend> {
     async onRepoChanged(listener) {
       return events.repoChanged.listen((e) => listener(e.payload));
     },
+    async onTerminalOutput(listener) {
+      return events.terminalOutput.listen((e) => listener(e.payload));
+    },
+    async onTerminalExit(listener) {
+      return events.terminalExit.listen((e) => listener(e.payload));
+    },
   };
 }
 

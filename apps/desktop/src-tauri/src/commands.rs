@@ -211,8 +211,16 @@ pub struct TerminalExit {
     pub code: Option<u32>,
 }
 
-/// Starts a shell in `cwd` (the user's shell unless `shell` names a program) and
-/// returns the terminal id. Output and exit arrive as events.
+/// Shells the integrated terminal can run (the choices of the preference).
+#[tauri::command]
+#[specta::specta]
+pub fn terminal_shells() -> Vec<String> {
+    arbor_core::terminal::available_shells()
+}
+
+/// Starts a shell in the repository `cwd` and returns the terminal id. `shell` must be
+/// one of [`terminal_shells`] (the default shell when `None`). Output and exit arrive
+/// as events.
 #[tauri::command]
 #[specta::specta]
 pub fn terminal_open(
@@ -224,14 +232,18 @@ pub fn terminal_open(
     rows: u16,
 ) -> IpcResult<u32> {
     use std::sync::atomic::Ordering;
+    let cwd = PathBuf::from(cwd);
+    // Terminals open in a repository or worktree (".git" is a file in worktrees).
+    if !cwd.join(".git").exists() {
+        return Err(arbor_core::Error::NotARepository(cwd).into());
+    }
     let id = state.next_terminal.fetch_add(1, Ordering::Relaxed);
     let out = app.clone();
     let exit = app.clone();
     let terminal = arbor_core::terminal::Terminal::spawn(
         &arbor_core::terminal::TerminalOptions {
-            cwd: PathBuf::from(cwd),
-            program: shell.filter(|s| !s.trim().is_empty()),
-            args: Vec::new(),
+            cwd,
+            shell,
             cols,
             rows,
         },
