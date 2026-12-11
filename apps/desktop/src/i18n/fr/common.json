@@ -1092,5 +1092,16 @@
     "finishedTagged": "{{name}} terminée et étiquetée {{tag}}",
     "stopped_one": "Arrêt sur un conflit dans {{count}} fichier : résolvez-le, commitez, puis terminez à nouveau",
     "stopped_other": "Arrêt sur des conflits dans {{count}} fichiers : résolvez-les, commitez, puis terminez à nouveau"
+  },
+  "terminal": {
+    "toggle": "Afficher ou masquer le terminal",
+    "tab": "Terminal {{n}}",
+    "new": "Nouveau terminal",
+    "closeTab": "Fermer ce terminal",
+    "hide": "Masquer le terminal",
+    "shell": "Shell",
+    "shellHint": "Utilisé pour les nouveaux terminaux.",
+    "shellDefault": "Celui du système",
+    "dropHint": "Déposer pour insérer le chemin"
   }
 }

@@ -159,6 +159,13 @@ interface UiState extends DiffPrefs {
   setDimMerges: (v: boolean) => void;
   toggleLeftPanel: () => void;
   toggleRightPanel: () => void;
+  /** Integrated terminal panel, under the graph. */
+  terminal: { open: boolean; height: number };
+  toggleTerminal: (open?: boolean) => void;
+  setTerminalHeight: (height: number) => void;
+  /** Shell program of the integrated terminal; empty for the system default. */
+  terminalShell: string;
+  setTerminalShell: (shell: string) => void;
   setPanelWidth: (side: "left" | "right", width: number) => void;
   newTab: () => void;
   closeTab: (id: string) => void;
@@ -285,6 +292,12 @@ export const useUi = create<UiState>()(
         set((s) => ({ leftPanel: { ...s.leftPanel, open: !s.leftPanel.open } })),
       toggleRightPanel: () =>
         set((s) => ({ rightPanel: { ...s.rightPanel, open: !s.rightPanel.open } })),
+      terminal: { open: false, height: 240 },
+      toggleTerminal: (open) =>
+        set((s) => ({ terminal: { ...s.terminal, open: open ?? !s.terminal.open } })),
+      setTerminalHeight: (height) => set((s) => ({ terminal: { ...s.terminal, height } })),
+      terminalShell: "",
+      setTerminalShell: (terminalShell) => set({ terminalShell }),
       setPanelWidth: (side, width) =>
         set((s) =>
           side === "left"
@@ -407,6 +420,8 @@ export const useUi = create<UiState>()(
         dimMerges: s.dimMerges,
         leftPanel: s.leftPanel,
         rightPanel: s.rightPanel,
+        terminal: s.terminal,
+        terminalShell: s.terminalShell,
       }),
     },
   ),

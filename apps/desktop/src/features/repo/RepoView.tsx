@@ -37,6 +37,7 @@ import type { DiffFile } from "../diff/DiffView";
 const DiffView = lazy(() => import("../diff/DiffView"));
 const MergeTool = lazy(() => import("../merge/MergeTool"));
 const HistoryView = lazy(() => import("../history/HistoryView"));
+const TerminalPanel = lazy(() => import("../terminal/TerminalPanel"));
 
 function diffKey(f: DiffFile) {
   const t = f.target;
@@ -203,6 +204,11 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   }, [worktrees.data]);
   const search = useGraphSearch(repo.path, meta.data);
   const branch = status.data?.branch ?? null;
+  const terminalOpen = useUi((s) => s.terminal.open);
+  const localBranches = useMemo(
+    () => (meta.data?.refs ?? []).filter((r) => r.kind === "local").map((r) => r.short),
+    [meta.data],
+  );
   const hasUpstream = Boolean(status.data?.upstream);
   const [pickedBranches, setPickedBranches] = useState<string[]>([]);
   // Branches deleted or renamed meanwhile drop out of the selection.
@@ -726,6 +732,15 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                 </div>
               )}
             </div>
+            {terminalOpen && (
+              <Suspense fallback={<div className="h-60 shrink-0 bg-bg-1" />}>
+                <TerminalPanel
+                  repo={repo.path}
+                  onGitCommand={() => void ops.refresh()}
+                  branches={() => localBranches}
+                />
+              </Suspense>
+            )}
           </div>
           {right.open && (
             <>

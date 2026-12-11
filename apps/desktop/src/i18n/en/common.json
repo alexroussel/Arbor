@@ -1092,5 +1092,16 @@
     "finishedTagged": "{{name}} finished and tagged {{tag}}",
     "stopped_one": "Stopped on a conflict in {{count}} file: resolve it, commit, then finish again",
     "stopped_other": "Stopped on conflicts in {{count}} files: resolve them, commit, then finish again"
+  },
+  "terminal": {
+    "toggle": "Show or hide the terminal",
+    "tab": "Terminal {{n}}",
+    "new": "New terminal",
+    "closeTab": "Close this terminal",
+    "hide": "Hide the terminal",
+    "shell": "Shell",
+    "shellHint": "Used for new terminals.",
+    "shellDefault": "System default",
+    "dropHint": "Drop to insert the path"
   }
 }

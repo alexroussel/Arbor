@@ -33,6 +33,7 @@ import { formatKeys } from "../../lib/keys";
 import type { PullMode } from "../../ipc";
 import { LANGUAGE_NAMES } from "../../i18n";
 import { pickTool, useExternalTools } from "../tools/useExternalTools";
+import { useTerminalShells } from "../terminal/useTerminalShells";
 import { useSigning } from "../signing/useSigning";
 import { ProfilesEditor } from "../profiles/ProfilesEditor";
 import { useSshKeyDialog } from "../signing/SshKeyDialog";
@@ -48,7 +49,7 @@ const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "shortcuts", icon: Keyboard },
   { id: "advanced", icon: Wrench },
   { id: "profiles", icon: UserRound },
-  { id: "terminal", icon: SquareTerminal, later: true },
+  { id: "terminal", icon: SquareTerminal },
   { id: "externalTools", icon: Wrench },
   { id: "integrations", icon: Plug, later: true },
   { id: "ai", icon: Bot, later: true },
@@ -128,6 +129,7 @@ function useRows(): Row[] {
   const ui = useUi();
   const git = useGitInfo();
   const tools = useExternalTools();
+  const shells = useTerminalShells();
   const signing = useSigning();
   const showSshKey = useSshKeyDialog((s) => s.show);
   const format = signing.config?.format ?? "openpgp";
@@ -388,6 +390,27 @@ function useRows(): Row[] {
         ),
       };
     }),
+    {
+      id: "terminalShell",
+      section: "terminal",
+      label: t("terminal.shell"),
+      hint: t("terminal.shellHint"),
+      control: (
+        <Select<string>
+          label={t("terminal.shell")}
+          value={ui.terminalShell}
+          onChange={ui.setTerminalShell}
+          options={[
+            { value: "", label: t("terminal.shellDefault") },
+            ...(shells.data ?? []).map((s) => ({ value: s, label: s })),
+            // Keep a saved choice visible even if it is no longer detected.
+            ...(ui.terminalShell && !(shells.data ?? []).includes(ui.terminalShell)
+              ? [{ value: ui.terminalShell, label: ui.terminalShell }]
+              : []),
+          ]}
+        />
+      ),
+    },
     {
       id: "restorePoints",
       section: "advanced",

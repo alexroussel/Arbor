@@ -46,6 +46,13 @@ export function useRepoCommands(inputs: Inputs) {
         run: () => ui().toggleRightPanel(),
       }),
       registerCommand({
+        id: "repo.toggleTerminal",
+        titleKey: "terminal.toggle",
+        keys: ["Alt+KeyT"],
+        allowInInput: true,
+        run: () => ui().toggleTerminal(),
+      }),
+      registerCommand({
         id: "repo.stageAll",
         titleKey: "staging.stageAll",
         keys: ["$mod+Shift+KeyS"],

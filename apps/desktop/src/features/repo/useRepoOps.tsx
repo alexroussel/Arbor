@@ -95,6 +95,8 @@ export function useRepoOps(path: string) {
   const validateRef = (v: string) => (isValidRefName(v) ? null : t("refs.invalidName"));
 
   const ops = {
+    /** Refetches everything shown for the repository (after a command run elsewhere). */
+    refresh,
     async stageAll() {
       await act(async () => unwrap(await (await commands()).stageAll(path)));
     },

@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Folder } from "lucide-react";
 import type { FileStatus } from "../../ipc";
 import { buildFileTree, itemsOf, type FileTreeNode } from "../../lib/fileTree";
 import { FolderMenu } from "./FileMenu";
+import { startFileDrag } from "../terminal/fileDrag";
 
 const STATUS_STYLE: Record<FileStatus, { letter: string; color: string }> = {
   added: { letter: "A", color: "var(--file-added)" },
@@ -53,6 +54,7 @@ export function FileRow({
   trailing,
   depth,
 }: FileRowProps) {
+  const { t } = useTranslation();
   const slash = path.lastIndexOf("/");
   const dir = slash >= 0 ? path.slice(0, slash) : "";
   const name = slash >= 0 ? path.slice(slash + 1) : path;
@@ -66,6 +68,7 @@ export function FileRow({
       }`}
       style={{ paddingLeft: 8 + (depth ?? 0) * 14 + (depth !== undefined ? 15 : 0) }}
       onClick={onClick}
+      onPointerDown={(e) => startFileDrag(e, path, t("terminal.dropHint"))}
       title={oldPath ? `${oldPath} → ${path}` : path}
     >
       <StatusBadge status={status} />
