@@ -194,13 +194,14 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       checked with a real GitHub account; Preferences > Integrations and the SSH key dialog send a `~/.ssh` public key to
       GitHub, GitLab, Gitea or Bitbucket (tested against a fake provider). Azure DevOps has no public API for SSH keys:
       they are added on its website.
-- [~] Pull requests: filtered list, CI status, reviewers, labels, drafts; create from drag & drop
-  / menu / after push; PR view (description, commits, files, comments, approve, request
-  changes, merge/squash/rebase); one-click checkout; "merged" pill + cleanup > Note: GitHub
-  only so far: left-panel section (filter, CI, reviews, drafts, labels in the tooltip),
-  creation from drag & drop, branch menu, "+" and the post-push toast (pushes first),
-  double-click checkout (forks into `pr/N`). Listing checked with a real account; to do:
-  PR view, merge, "merged" pill + cleanup, other providers.
+- [x] Pull requests: filtered list, CI status, reviewers, labels, drafts; create from drag & drop
+      / menu / after push; PR view (description, commits, files, comments, approve, request
+      changes, merge/squash/rebase); one-click checkout; "merged" pill + cleanup > Note: GitHub
+      and GitHub Enterprise (ADR-026): left-panel section, creation from drag & drop, branch
+      menu, "+" and the post-push toast (pushes first), checkout (forks into `pr/N`), PR view in
+      place of the graph, review, comment, merge with the head guard, "merged" pill and branch
+      cleanup. Listing and the PR view checked with a real account; writes (create, review,
+      merge) tested against a fake GitHub and the mock only. Other providers come later.
 - [ ] Stacked PRs on GitHub
 - [ ] Issues: GitHub, GitLab, Jira Cloud (+ Linear, Trello bonus); create; branch from issue
       (`feature/123-short-title`); branch ↔ issue link

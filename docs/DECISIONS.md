@@ -307,3 +307,13 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Checkout**: a pull request from the same repository checks out its branch (tracking the
   remote one); a fork's is fetched from `refs/pull/N/head` into a local `pr/N` branch, never
   forced, so an existing `pr/N` that diverged is reported instead of overwritten.
+- **View**: clicking a pull request shows it in place of the graph (conversation, commits,
+  files), read with one GraphQL request. Reviews and comments use the REST API; Markdown is
+  shown as plain text (no HTML rendering of remote content in the webview). Line comments
+  stay on the website.
+- **Merge**: on the provider, with a method the repository allows, after a confirmation, and
+  only if the head is still the commit the user saw (`sha` guard). Nothing is merged locally.
+- **Cleanup**: the list also brings the 30 most recently merged pull requests; a local branch
+  whose pull request is merged gets a "merged" pill and a "Delete branch" action, offered
+  again after a merge. It deletes the local branch (restore point first, leaving it for the
+  base branch when checked out) and its branch on the remote, after one confirmation.
