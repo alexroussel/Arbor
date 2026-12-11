@@ -1460,6 +1460,21 @@ pub async fn fetch_remote(
     .await
 }
 
+/// The state of several repositories (branch, sync, changes), for a workspace's table.
+#[tauri::command]
+#[specta::specta]
+pub async fn repo_summaries(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> IpcResult<Vec<arbor_core::workspace::RepoSummary>> {
+    let git = state.git.clone();
+    blocking(move || {
+        let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+        Ok(arbor_core::workspace::summaries(&git, &paths))
+    })
+    .await
+}
+
 /// Editors, terminals and diff tools installed on this machine.
 #[tauri::command]
 #[specta::specta]

@@ -10,6 +10,7 @@ import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
   InboxItem,
+  RepoSummary,
   Issue,
   PullComment,
   PullCommit,
@@ -144,6 +145,7 @@ export function createMockBackend(
   const demoFolders: Record<string, string> = {
     "aurora-web": "Aurora",
     "fern-ui": "Aurora",
+    tidepool: "Aurora",
     "lumen-api": "Client work",
     "orbit-mobile": "Client work",
   };
@@ -152,6 +154,39 @@ export function createMockBackend(
     lastOpened: now - lastOpenedAgoMin * 60_000,
     folder: demoFolders[r.name] ?? null,
   }));
+
+  // Workspace table: the state of each known repository, changed by fetch and pull.
+  const nowSec = Math.floor(now / 1000);
+  const summaries = new Map<string, RepoSummary>(
+    (
+      [
+        ["aurora-web", "main", 2, 0, 3, 0, 17],
+        ["fern-ui", "feature/popover", 0, 4, 0, 0, 3 * 24 * 60],
+        ["lumen-api", "main", 0, 0, 0, 0, 55],
+        ["orbit-mobile", null, 0, 0, 1, 1, null],
+        ["tidepool", "release/2.1", 1, 2, 0, 0, 190],
+        ["quartz-cli", "main", 0, 12, 0, 0, 9 * 24 * 60],
+      ] as const
+    ).map(([name, branch, ahead, behind, changes, conflicts, fetchedAgoMin]) => {
+      const path = recent.find((r) => r.name === name)?.path ?? `/home/demo/code/${name}`;
+      return [
+        path,
+        {
+          path,
+          exists: true,
+          branch,
+          detachedAt: branch ? null : "4f1c2ab",
+          upstream: branch ? `origin/${branch}` : null,
+          ahead,
+          behind,
+          changes,
+          conflicts,
+          lastFetch: fetchedAgoMin === null ? null : nowSec - fetchedAgoMin * 60,
+          error: null,
+        },
+      ];
+    }),
+  );
 
   const emit = (opId: string, event: Parameters<OpEventListener>[0]["event"]) =>
     listeners.forEach((l) => l({ opId, event }));
@@ -635,6 +670,27 @@ export function createMockBackend(
         added++;
       }
       return ok({ found: names.length, added });
+    },
+    async repoSummaries(paths) {
+      await delay(latency);
+      return ok(
+        paths.map(
+          (path) =>
+            summaries.get(path) ?? {
+              path,
+              exists: recent.find((r) => r.path === path)?.exists ?? true,
+              branch: "main",
+              detachedAt: null,
+              upstream: "origin/main",
+              ahead: 0,
+              behind: 0,
+              changes: 0,
+              conflicts: 0,
+              lastFetch: nowSec,
+              error: null,
+            },
+        ),
+      );
     },
     async setRecentRepoFolder(path, folder) {
       recent = recent.map((r) => (r.path === path ? { ...r, folder } : r));
@@ -2146,16 +2202,31 @@ This change keeps the **task list** responsive and adds tests.
     async lastFetch() {
       return ok(lastFetchSec);
     },
-    async fetchRemote(opId, _path, remote) {
+    async fetchRemote(opId, path, remote) {
       const r = await simulateOp(opId, `fetch ${remote ?? "--all"}`, [
         "Receiving objects",
         "Resolving deltas",
       ]);
       if (r.status === "ok") lastFetchSec = Math.floor(Date.now() / 1000);
+      const row = summaries.get(path);
+      if (r.status === "ok" && row) row.lastFetch = Math.floor(Date.now() / 1000);
       return r;
     },
-    async pull(opId) {
-      return simulateOp(opId, "pull", ["Receiving objects", "Updating files"]);
+    async pull(opId, path, mode) {
+      const row = summaries.get(path);
+      // A fast-forward-only pull fails when the branch has diverged.
+      if (row && mode === "fastForwardOnly" && row.ahead > 0 && row.behind > 0) {
+        emit(opId, { kind: "start", label: "pull" });
+        const e = err("git_failed", "fatal: Not possible to fast-forward, aborting.");
+        emit(opId, { kind: "error", code: e.error.code, message: e.error.message });
+        return e;
+      }
+      const r = await simulateOp(opId, "pull", ["Receiving objects", "Updating files"]);
+      if (r.status === "ok" && row) {
+        row.behind = 0;
+        row.lastFetch = Math.floor(Date.now() / 1000);
+      }
+      return r;
     },
     async push(opId, _path, request) {
       published = journal.undo.length;

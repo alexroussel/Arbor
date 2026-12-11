@@ -914,6 +914,17 @@ async inbox() : Promise<Result<Inbox, IpcError>> {
 }
 },
 /**
+ * The state of several repositories (branch, sync, changes), for a workspace's table.
+ */
+async repoSummaries(paths: string[]) : Promise<Result<RepoSummary[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("repo_summaries", { paths }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Branch ↔ issue links of the repository.
  */
 async issueLinks(path: string) : Promise<Result<([string, string])[], IpcError>> {
@@ -2364,6 +2375,35 @@ export type RepoInfo = { path: string; name: string; headBranch: string | null; 
  * For a linked worktree: the repository it belongs to (tabs are grouped by it).
  */
 worktreeOf: string | null }
+/**
+ * One repository's row in a workspace's status table.
+ */
+export type RepoSummary = { path: string; 
+/**
+ * `false` when the folder is gone or is no longer a repository; the other fields are
+ * then empty.
+ */
+exists: boolean; 
+/**
+ * Current branch, or `None` on a detached HEAD.
+ */
+branch: string | null; 
+/**
+ * Short commit id of a detached HEAD.
+ */
+detachedAt: string | null; upstream: string | null; ahead: number; behind: number; 
+/**
+ * Staged and unstaged files (a file changed in both counts once).
+ */
+changes: number; conflicts: number; 
+/**
+ * Unix seconds.
+ */
+lastFetch: number | null; 
+/**
+ * Why the state could not be read, for a folder that exists.
+ */
+error: string | null }
 /**
  * What a reset keeps of the work between the old and the new commit.
  */
