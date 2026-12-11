@@ -495,3 +495,52 @@ fn ssh_keys_are_added_to_the_account() {
     assert!(hosting::add_ssh_key(&agent, &a, "t", " ", KEY).is_err());
     assert_eq!(log.lock().unwrap().len(), before);
 }
+
+#[test]
+fn azure_devops_repositories_come_from_every_organization() {
+    let (host, _log) = server(Arc::new(|r: &Request| {
+        if r.auth.as_deref() != Some("Basic OnQ=") {
+            return (401, "{}".into());
+        }
+        let url = r.url.as_str();
+        if url.starts_with("/_apis/profile/profiles/me") {
+            (200, r#"{"id":"p-1","emailAddress":"me@corp"}"#.into())
+        } else if url.starts_with("/_apis/accounts?memberId=p-1") {
+            (
+                200,
+                r#"{"value":[{"accountName":"contoso"},{"accountName":"bad/../name"}]}"#.into(),
+            )
+        } else if url.starts_with("/contoso/_apis/git/repositories") {
+            (
+                200,
+                r#"{"value":[
+                  {"name":"api","remoteUrl":"https://contoso@dev.azure.com/contoso/Web/_git/api",
+                   "sshUrl":"git@ssh.dev.azure.com:v3/contoso/Web/api",
+                   "project":{"name":"Web","visibility":"private","lastUpdateTime":"2026-03-01T00:00:00Z"}},
+                  {"name":"old","isDisabled":true,"remoteUrl":"https://dev.azure.com/contoso/Web/_git/old",
+                   "project":{"name":"Web"}}]}"#
+                    .into(),
+            )
+        } else {
+            (404, "{}".into())
+        }
+    }));
+    let agent = hosting::http_agent();
+    let repos = hosting::list_repos(
+        &agent,
+        &account_on(&host, ProviderKind::AzureDevops, "me@corp"),
+        "t",
+    )
+    .unwrap();
+    assert_eq!(
+        repos.len(),
+        1,
+        "disabled repositories and odd organization names are skipped"
+    );
+    assert_eq!(repos[0].full_name, "contoso/Web/api");
+    assert_eq!(
+        repos[0].clone_https,
+        "https://dev.azure.com/contoso/Web/_git/api"
+    );
+    assert!(repos[0].private);
+}

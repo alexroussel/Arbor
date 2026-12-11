@@ -85,7 +85,10 @@ impl ProviderKind {
             ProviderKind::Github => format!("{host}/api/v3"),
             ProviderKind::Gitlab => format!("{host}/api/v4"),
             ProviderKind::Bitbucket => "https://api.bitbucket.org/2.0".into(),
-            ProviderKind::AzureDevops => "https://app.vssps.visualstudio.com/_apis".into(),
+            ProviderKind::AzureDevops if host == "https://dev.azure.com" => {
+                "https://app.vssps.visualstudio.com/_apis".into()
+            }
+            ProviderKind::AzureDevops => format!("{host}/_apis"),
             ProviderKind::Gitea => format!("{host}/api/v1"),
         }
     }
@@ -859,11 +862,7 @@ pub fn list_repos(agent: &ureq::Agent, a: &Account, token: &str) -> Result<Vec<R
     let base = a.kind.api_base(&a.host);
     let mut repos = Vec::new();
     match a.kind {
-        ProviderKind::AzureDevops => {
-            return Err(Error::InvalidInput(
-                "listing Azure DevOps repositories is not supported yet".into(),
-            ))
-        }
+        ProviderKind::AzureDevops => repos = azure_repos(agent, a, token, &base)?,
         ProviderKind::Bitbucket => {
             let mut next = Some(format!(
                 "{base}/repositories?role=member&pagelen=100&sort=-updated_on"
@@ -915,6 +914,86 @@ pub fn list_repos(agent: &ureq::Agent, a: &Account, token: &str) -> Result<Vec<R
     Ok(repos)
 }
 
+fn azure_repo(org: &str, v: &Value) -> Option<RemoteRepo> {
+    if v.get("isDisabled").and_then(Value::as_bool) == Some(true) {
+        return None;
+    }
+    let project = str_at(v, "/project/name")?;
+    let name = str_at(v, "/name")?;
+    let https = str_at(v, "/remoteUrl")?;
+    // `https://org@dev.azure.com/…`: drop the user name.
+    let https = match (https.find("://"), https.find('@')) {
+        (Some(s), Some(at)) if at > s => format!("{}{}", &https[..s + 3], &https[at + 1..]),
+        _ => https,
+    };
+    if !https.starts_with("https://") && !https.starts_with("http://") {
+        return None;
+    }
+    Some(RemoteRepo {
+        full_name: format!("{org}/{project}/{name}"),
+        description: None,
+        private: str_at(v, "/project/visibility").is_none_or(|s| s != "public"),
+        fork: v.get("isFork").and_then(Value::as_bool).unwrap_or(false),
+        clone_https: https,
+        clone_ssh: str_at(v, "/sshUrl"),
+        updated_at: str_at(v, "/project/lastUpdateTime"),
+    })
+}
+
+/// Azure DevOps: the organizations the user belongs to, then each one's repositories.
+fn azure_repos(
+    agent: &ureq::Agent,
+    a: &Account,
+    token: &str,
+    base: &str,
+) -> Result<Vec<RemoteRepo>> {
+    let me = get_json(
+        agent,
+        a,
+        token,
+        &format!("{base}/profile/profiles/me?api-version=7.1"),
+    )?;
+    let id = str_at(&me, "/id")
+        .ok_or_else(|| Error::Http("the provider did not say who you are".into()))?;
+    let orgs = get_json(
+        agent,
+        a,
+        token,
+        &format!("{base}/accounts?memberId={id}&api-version=7.1"),
+    )?;
+    let names: Vec<String> = orgs
+        .get("value")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|o| str_at(o, "/accountName"))
+        .filter(|n| {
+            n.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        })
+        .collect();
+    let mut repos = Vec::new();
+    for org in names {
+        let url = format!("{}/{org}/_apis/git/repositories?api-version=7.1", a.host);
+        let v = get_json(agent, a, token, &url)?;
+        let items = v
+            .get("value")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        repos.extend(items.iter().filter_map(|r| azure_repo(&org, r)));
+        if repos.len() >= MAX_REPOS {
+            break;
+        }
+    }
+    repos.sort_by(|x, y| {
+        y.updated_at
+            .cmp(&x.updated_at)
+            .then(x.full_name.cmp(&y.full_name))
+    });
+    Ok(repos)
+}
+
 /// Checks an OpenSSH public key line (`type base64 [comment]`).
 pub fn check_public_key(text: &str) -> Result<String> {
     let key = text.trim();
@@ -960,9 +1039,10 @@ pub fn add_ssh_key(
             serde_json::json!({ "label": title, "key": key }),
         ),
         ProviderKind::AzureDevops => {
+            // Azure DevOps has no public API for SSH keys.
             return Err(Error::InvalidInput(
                 "Azure DevOps keys are added on its website".into(),
-            ))
+            ));
         }
     };
     let mut resp = agent
