@@ -15,6 +15,7 @@ pub mod history;
 pub mod hooks;
 pub mod hosting;
 pub mod ignore;
+pub mod inbox;
 pub mod issues;
 pub mod journal;
 pub mod lfs;
