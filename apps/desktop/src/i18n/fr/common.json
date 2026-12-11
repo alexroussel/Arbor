@@ -119,7 +119,8 @@
     "auth_failed": "Échec de l'authentification.",
     "no_upstream": "Cette branche n'a pas de branche distante.",
     "push_rejected": "Le remote a refusé le push.",
-    "not_fast_forward": "Cette branche et sa branche distante ont divergé : basculez dessus pour fusionner ou rebaser."
+    "not_fast_forward": "Cette branche et sa branche distante ont divergé : basculez dessus pour fusionner ou rebaser.",
+    "http_failed": "Le service est injoignable ou a donné une réponse inattendue."
   },
   "commands": {
     "newTab": "Nouvel onglet",
@@ -1114,5 +1115,42 @@
     "shellDefault": "Celui du système",
     "dropHint": "Déposer pour insérer le chemin",
     "unsafePath": "Ce nom de fichier contient des caractères qu'on ne peut pas insérer sans risque"
+  },
+  "integrations": {
+    "accounts": "Comptes connectés",
+    "none": "Aucun compte connecté pour l'instant.",
+    "connect": "Connecter un compte",
+    "selfHosted": "Auto-hébergé aussi",
+    "privacy": "Les jetons sont gardés dans le trousseau du système, jamais dans les fichiers d'Arbor. Arbor ne contacte un service que lorsque vous utilisez l'une de ses fonctions.",
+    "connected": "Connecté en tant que {{login}}",
+    "disconnected": "{{login}} déconnecté",
+    "disconnect": "Déconnecter",
+    "disconnectTitle": "Déconnecter {{login}} ?",
+    "disconnectBody": "Arbor oublie ce compte et supprime son jeton du trousseau. Le jeton reste valide sur {{provider}} tant que vous ne l'y révoquez pas.",
+    "back": "Tous les comptes",
+    "connectTo": "Se connecter à {{provider}}",
+    "server": "Adresse du serveur",
+    "serverHint": "Laissez vide pour le service public ; sinon, saisissez l'adresse de votre serveur Enterprise ou auto-hébergé.",
+    "method": {
+      "browser": "Navigateur",
+      "token": "Jeton d'accès"
+    },
+    "browserHint": "Arbor affiche un code court ; vous autorisez l'accès dans votre navigateur. Aucun mot de passe n'est saisi ici.",
+    "clientId": "Client ID de l'application OAuth",
+    "clientIdHint": "La connexion par navigateur à ce serveur demande une application OAuth avec le « device flow » activé. Son client ID est public ; aucun secret n'est nécessaire.",
+    "signInBrowser": "Se connecter avec le navigateur",
+    "login": "Nom d'utilisateur",
+    "loginHint": "L'e-mail ou le nom d'utilisateur auquel appartient le jeton.",
+    "token": "Jeton d'accès personnel",
+    "createToken": "Créer un jeton",
+    "signInToken": "Connecter",
+    "enterCode": "Saisissez ce code sur la page ouverte dans votre navigateur :",
+    "enterCopiedCode": "Saisissez ce code sur la page ouverte dans votre navigateur (il est déjà copié) :",
+    "copyCode": "Copier",
+    "openPage": "Rouvrir la page",
+    "waiting": "En attente de votre autorisation…",
+    "expired": "Le code a expiré avant que l'accès soit autorisé.",
+    "denied": "L'accès a été refusé dans le navigateur.",
+    "tryAgain": "Réessayer"
   }
 }

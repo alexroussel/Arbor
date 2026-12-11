@@ -36,6 +36,7 @@ import { pickTool, useExternalTools } from "../tools/useExternalTools";
 import { useTerminalShells } from "../terminal/useTerminalShells";
 import { useSigning } from "../signing/useSigning";
 import { ProfilesEditor } from "../profiles/ProfilesEditor";
+import { IntegrationsEditor } from "../integrations/IntegrationsEditor";
 import { useSshKeyDialog } from "../signing/SshKeyDialog";
 import { Button } from "@arbor/ui";
 import type { SignatureFormat } from "../../ipc";
@@ -51,7 +52,7 @@ const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "profiles", icon: UserRound },
   { id: "terminal", icon: SquareTerminal },
   { id: "externalTools", icon: Wrench },
-  { id: "integrations", icon: Plug, later: true },
+  { id: "integrations", icon: Plug },
   { id: "ai", icon: Bot, later: true },
 ];
 
@@ -543,6 +544,8 @@ export function PreferencesDialog() {
                 <ShortcutEditor query="" />
               ) : current?.id === "profiles" ? (
                 <ProfilesEditor />
+              ) : current?.id === "integrations" ? (
+                <IntegrationsEditor />
               ) : current?.later ? (
                 <p className="pt-2 text-fg-2">{t("prefs.later")}</p>
               ) : (

@@ -119,7 +119,8 @@
     "auth_failed": "Authentication failed.",
     "no_upstream": "This branch has no upstream on the remote.",
     "push_rejected": "The remote rejected the push.",
-    "not_fast_forward": "This branch and its upstream have diverged: check it out to merge or rebase."
+    "not_fast_forward": "This branch and its upstream have diverged: check it out to merge or rebase.",
+    "http_failed": "The service could not be reached or gave an unexpected answer."
   },
   "commands": {
     "newTab": "New tab",
@@ -1114,5 +1115,42 @@
     "shellDefault": "System default",
     "dropHint": "Drop to insert the path",
     "unsafePath": "This file name contains characters that cannot be inserted safely"
+  },
+  "integrations": {
+    "accounts": "Connected accounts",
+    "none": "No account connected yet.",
+    "connect": "Connect an account",
+    "selfHosted": "Self-hosted too",
+    "privacy": "Tokens are kept in your system keychain, never in Arbor's files. Arbor only talks to a provider when you use one of its features.",
+    "connected": "Connected as {{login}}",
+    "disconnected": "{{login}} disconnected",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect {{login}}?",
+    "disconnectBody": "Arbor forgets this account and deletes its token from your keychain. The token stays valid on {{provider}} until you revoke it there.",
+    "back": "All accounts",
+    "connectTo": "Connect to {{provider}}",
+    "server": "Server address",
+    "serverHint": "Leave empty for the public service; enter your Enterprise or self-managed address otherwise.",
+    "method": {
+      "browser": "Browser",
+      "token": "Access token"
+    },
+    "browserHint": "Arbor shows a short code; you approve the access in your browser. No password is typed here.",
+    "clientId": "OAuth application client ID",
+    "clientIdHint": "Browser sign-in to this server needs an OAuth application with the device flow enabled. Its client ID is public; no secret is needed.",
+    "signInBrowser": "Sign in with the browser",
+    "login": "User name",
+    "loginHint": "The email or user name the token belongs to.",
+    "token": "Personal access token",
+    "createToken": "Create a token",
+    "signInToken": "Connect",
+    "enterCode": "Enter this code on the page that opened in your browser:",
+    "enterCopiedCode": "Enter this code on the page that opened in your browser (it is already copied):",
+    "copyCode": "Copy",
+    "openPage": "Open the page again",
+    "waiting": "Waiting for your approval…",
+    "expired": "The code expired before the access was approved.",
+    "denied": "The access was refused in the browser.",
+    "tryAgain": "Try again"
   }
 }
