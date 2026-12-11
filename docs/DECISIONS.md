@@ -321,3 +321,21 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   its pill off and stays. The remote branch is deleted with
   `--force-with-lease=<branch>:<merged head>`, before the local one, and `main`, `master`,
   `develop` and `trunk` are never offered.
+
+## ADR-027 — Stacked pull requests: inferred from branches, restacked with `rebase --onto`
+
+- **Context**: GitHub has no "stack" object: a pull request is stacked when its base is the
+  branch of another open pull request. After the one below is squash- or rebase-merged, the
+  one above still carries the old commits and still targets a branch that is about to go.
+- **Decision**: no extra metadata. A stack is read from the open pull requests of the same
+  repository (fork branches never take part); the left panel keeps a stack together and
+  indents it, the pull request view lists it. A new pull request targets the nearest
+  ancestor among the default branch and open pull request branches, so a branch built on
+  another one is stacked by default. When a merged pull request's head is still in a local
+  branch but not in the branch it merged into, the view offers "Restack": fetch, replay the
+  branch's own commits on that base with `rebase --onto <base> <merged head>` (restore point,
+  usual conflict pause), push with `--force-with-lease`, then change the pull request's base
+  on GitHub, after one confirmation listing those steps. Deleting a merged branch first moves
+  the pull requests stacked on it to its base.
+- **Consequences**: works with any branch naming and with stacks made outside Arbor. Only
+  GitHub for now; a merge-commit merge needs no restack, only the base change.

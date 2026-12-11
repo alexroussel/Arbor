@@ -202,7 +202,10 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       place of the graph, review, comment, merge with the head guard, "merged" pill and branch
       cleanup. Listing and the PR view checked with a real account; writes (create, review,
       merge) tested against a fake GitHub and the mock only. Other providers come later.
-- [ ] Stacked PRs on GitHub
+- [x] Stacked PRs on GitHub > Note: ADR-027: stacks read from open PRs (left panel indents them,
+      the PR view lists them), new PRs target the nearest PR branch, "Restack" after the PR below
+      merged (rebase --onto, push with lease, base change), cleanup moves PRs stacked on a merged
+      branch. Checked in the mock and against a fake GitHub; a real restack still to try.
 - [ ] Issues: GitHub, GitLab, Jira Cloud (+ Linear, Trello bonus); create; branch from issue
       (`feature/123-short-title`); branch ↔ issue link
 - [ ] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary
