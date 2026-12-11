@@ -816,7 +816,8 @@
     "forcePushTitle": "Pousser {{branch}} vers {{dest}} en force ?",
     "forcePushBody": "{{dest}} est remplacée par {{branch}}, sauf si quelqu'un l'a poussée depuis le dernier fetch (--force-with-lease).",
     "pushed": "{{branch}} poussée vers {{dest}}",
-    "interactiveRebase": "Rebase interactif de {{branch}} sur {{onto}}…"
+    "interactiveRebase": "Rebase interactif de {{branch}} sur {{onto}}…",
+    "createPull": "Créer une pull request : {{source}} vers {{target}}"
   },
   "rebaseEditor": {
     "title": "Rebase interactif de {{branch}} sur {{onto}}",
@@ -1169,5 +1170,41 @@
     "keyTitle": "Nom chez le fournisseur",
     "addKey": "Ajouter la clé",
     "keyAdded": "{{key}} ajoutée à {{provider}}"
+  },
+  "pulls": {
+    "section": "Pull requests",
+    "reload": "Recharger les pull requests",
+    "create": "Créer une pull request",
+    "createDraft": "Créer une pull request brouillon",
+    "createFrom": "Créer une pull request depuis {{name}}",
+    "createTitle": "Nouvelle pull request sur {{repo}}",
+    "openNumber": "Ouvrir la pull request #{{number}}",
+    "openOnSite": "Ouvrir sur le site",
+    "copyLink": "Copier le lien",
+    "checkout": "Récupérer #{{number}}",
+    "none": "Aucune pull request ouverte.",
+    "loadFailed": "Impossible de charger les pull requests.",
+    "isDraft": "Brouillon",
+    "title": "Titre",
+    "from": "Depuis",
+    "into": "Vers ({{remote}})",
+    "description": "Description",
+    "descriptionHint": "Ce qui change, et pourquoi (Markdown)",
+    "draft": "Ouvrir en brouillon",
+    "sameBranch": "Choisissez deux branches différentes.",
+    "pushing": "Push…",
+    "creating": "Création…",
+    "created": "Pull request #{{number}} ouverte",
+    "checks": {
+      "success": "Vérifications réussies",
+      "failure": "Vérifications en échec",
+      "pending": "Vérifications en cours"
+    },
+    "review": {
+      "requested": "relecture demandée",
+      "approved": "approuvée",
+      "changesRequested": "modifications demandées",
+      "commented": "a commenté"
+    }
   }
 }

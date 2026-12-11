@@ -816,7 +816,8 @@
     "forcePushTitle": "Force push {{branch}} to {{dest}}?",
     "forcePushBody": "{{dest}} is replaced by {{branch}}, unless someone pushed to it since the last fetch (--force-with-lease).",
     "pushed": "{{branch}} pushed to {{dest}}",
-    "interactiveRebase": "Interactive rebase {{branch}} onto {{onto}}…"
+    "interactiveRebase": "Interactive rebase {{branch}} onto {{onto}}…",
+    "createPull": "Create pull request: {{source}} into {{target}}"
   },
   "rebaseEditor": {
     "title": "Interactive rebase of {{branch}} onto {{onto}}",
@@ -1169,5 +1170,41 @@
     "keyTitle": "Name on the provider",
     "addKey": "Add the key",
     "keyAdded": "{{key}} added to {{provider}}"
+  },
+  "pulls": {
+    "section": "Pull requests",
+    "reload": "Reload pull requests",
+    "create": "Create pull request",
+    "createDraft": "Create draft pull request",
+    "createFrom": "Create pull request from {{name}}",
+    "createTitle": "New pull request on {{repo}}",
+    "openNumber": "Open pull request #{{number}}",
+    "openOnSite": "Open on the website",
+    "copyLink": "Copy link",
+    "checkout": "Check out #{{number}}",
+    "none": "No open pull request.",
+    "loadFailed": "Could not load the pull requests.",
+    "isDraft": "Draft",
+    "title": "Title",
+    "from": "From",
+    "into": "Into ({{remote}})",
+    "description": "Description",
+    "descriptionHint": "What changes, and why (Markdown)",
+    "draft": "Open as a draft",
+    "sameBranch": "Pick two different branches.",
+    "pushing": "Pushing…",
+    "creating": "Creating…",
+    "created": "Pull request #{{number}} opened",
+    "checks": {
+      "success": "Checks passed",
+      "failure": "Checks failed",
+      "pending": "Checks running"
+    },
+    "review": {
+      "requested": "review requested",
+      "approved": "approved",
+      "changesRequested": "changes requested",
+      "commented": "commented"
+    }
   }
 }

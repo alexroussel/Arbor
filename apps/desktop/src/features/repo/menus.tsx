@@ -35,7 +35,12 @@ import {
   Trash2,
   UserRound,
   Flag,
+  ExternalLink,
+  GitPullRequestCreateArrow,
+  GitPullRequest as GitPullRequestIcon,
 } from "lucide-react";
+import { openExternal } from "../../lib/openUrl";
+import type { PullRequest } from "../../ipc";
 import type { FlowConfig, GraphRef, GraphRow, RemoteInfo, Submodule, Worktree } from "../../ipc";
 import { flowBranch } from "../flow/flow";
 import { TrackingContext } from "../graph/TrackingBadge";
@@ -104,6 +109,10 @@ export interface MenuContext {
   interactiveRebase?: (onto: string, label: string) => void;
   /** The commits selected in the graph (newest first), for multi-commit actions. */
   selectedShas?: () => string[];
+  /** Opens the "create pull request" dialog, when a connected account reaches the repository. */
+  createPull?: (head: string, base?: string) => void;
+  /** The open pull request of a local branch. */
+  pullOf?: (branch: string) => PullRequest | null;
 }
 
 /** Hide / solo / pin items of a branch (the checked-out one cannot be hidden). */
@@ -205,6 +214,7 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
             {t("menu.pushBranch", { name: r.short })}
           </Item>
         )}
+        {ctx.createPull && <PullItem branch={r.short} ctx={ctx} />}
         {!current && <IntegrateItems name={r.short} ctx={ctx} />}
         {!current && (
           <Item
@@ -312,6 +322,60 @@ function RefItems({ r, ctx }: { r: GraphRef; ctx: MenuContext }) {
         {t("stash.drop")}
       </Item>
     </>
+  );
+}
+
+/** "Create pull request", or "Open pull request #N" when the branch already has one. */
+function PullItem({ branch, ctx }: { branch: string; ctx: MenuContext }) {
+  const { t } = useTranslation();
+  const open = ctx.pullOf?.(branch) ?? null;
+  if (open)
+    return (
+      <Item icon={<GitPullRequestIcon size={13} />} onSelect={() => void openExternal(open.url)}>
+        {t("pulls.openNumber", { number: open.number })}
+      </Item>
+    );
+  return (
+    <Item icon={<GitPullRequestCreateArrow size={13} />} onSelect={() => ctx.createPull?.(branch)}>
+      {t("pulls.createFrom", { name: branch })}
+    </Item>
+  );
+}
+
+/** Context menu of a pull request in the left panel. */
+export function PullMenu({
+  pull,
+  onCheckout,
+  onCopy,
+  children,
+}: {
+  pull: PullRequest;
+  onCheckout: () => void;
+  onCopy: (text: string) => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>{children}</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content className={contentClass}>
+          <Item icon={<Check size={13} />} onSelect={onCheckout}>
+            {t("pulls.checkout", { number: pull.number })}
+          </Item>
+          <Item icon={<ExternalLink size={13} />} onSelect={() => void openExternal(pull.url)}>
+            {t("pulls.openOnSite")}
+          </Item>
+          <Separator />
+          <Item icon={<Copy size={13} />} onSelect={() => onCopy(pull.url)}>
+            {t("pulls.copyLink")}
+          </Item>
+          <Item icon={<Copy size={13} />} onSelect={() => onCopy(pull.headBranch)}>
+            {t("menu.copyName")}
+          </Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 

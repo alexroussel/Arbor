@@ -84,6 +84,9 @@ import { GraphSearch, useGraphSearch } from "../graph/GraphSearch";
 import { useShortcut } from "../../app/useShortcut";
 import { useOpenInPalette } from "../tools/useExternalTools";
 import { TrackingContext, useBranchTracking } from "../graph/TrackingBadge";
+import { pullOfBranch, useCreatePull, usePulls } from "../pulls/usePulls";
+import { PullRequestSection } from "../pulls/PullRequestSection";
+import { CreatePullDialog } from "../pulls/CreatePullDialog";
 
 function ToolButton({
   icon,
@@ -221,7 +224,17 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   );
   const deleteBranches = (names: string[]) =>
     void ops.deleteBranches(names).then((done) => done && setPickedBranches([]));
+  const prs = usePulls(repo.path);
+  const hosted = prs.hosted;
+  const localBranchNames = (meta.data?.refs ?? [])
+    .filter((r) => r.kind === "local")
+    .map((r) => r.short);
+  const createPull = hosted
+    ? (head: string, base?: string) => useCreatePull.getState().show(head, base ?? null)
+    : undefined;
   const menuCtx: MenuContext = {
+    createPull,
+    pullOf: (b) => pullOfBranch(prs.pulls, b),
     ops,
     flow: flow.data ?? null,
     interactiveRebase: (onto, label) => {
@@ -540,6 +553,24 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     selection={branchSelection}
                     onSelectionChange={setPickedBranches}
                     onDeleteSelection={deleteBranches}
+                    pullRequests={
+                      hosted
+                        ? (filter) => (
+                            <PullRequestSection
+                              hosted={hosted}
+                              pulls={prs.pulls}
+                              query={prs.query}
+                              filter={filter}
+                              currentBranch={branch}
+                              onCreate={() => useCreatePull.getState().show(branch ?? "")}
+                              onCheckout={(p) =>
+                                void ops.checkoutPull(p, hosted.remote, localBranchNames)
+                              }
+                              onCopy={(text) => ops.copy(text)}
+                            />
+                          )
+                        : undefined
+                    }
                     onActivate={(r) =>
                       r.kind === "local"
                         ? void ops.checkout(r.short, "local")
@@ -701,6 +732,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                           dropActions(source, target, {
                             ops,
                             interactiveRebase: menuCtx.interactiveRebase,
+                            createPull,
+                            pullOf: menuCtx.pullOf,
                             current: branch,
                             getRow: rows.getRow,
                             t,
@@ -792,6 +825,14 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           )}
         </div>
       </div>
+      <CreatePullDialog
+        path={repo.path}
+        hosted={hosted}
+        localBranches={localBranchNames}
+        remoteBranches={(meta.data?.refs ?? [])
+          .filter((r) => r.kind === "remote" && hosted && r.remote === hosted.remote)
+          .map((r) => r.short.slice((hosted?.remote.length ?? 0) + 1))}
+      />
     </TrackingContext.Provider>
   );
 }

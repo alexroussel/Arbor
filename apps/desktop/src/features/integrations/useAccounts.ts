@@ -30,6 +30,7 @@ export function useAccounts() {
         ...old.filter((a) => a.id !== account.id),
         account,
       ]);
+      void qc.invalidateQueries({ queryKey: ["hosted-repo"] });
       toast.success(t("integrations.connected", { login: account.login }));
     },
     async signOut(account: Account) {
@@ -38,6 +39,7 @@ export function useAccounts() {
         qc.setQueryData<Account[]>(ACCOUNTS_KEY, (old = []) =>
           old.filter((a) => a.id !== account.id),
         );
+        void qc.invalidateQueries({ queryKey: ["hosted-repo"] });
         toast.success(t("integrations.disconnected", { login: account.login }));
       } catch (e) {
         toast.error(errorMessage(e));

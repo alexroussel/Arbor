@@ -22,6 +22,8 @@ import { useErrorMessage } from "../welcome/useRepoActions";
 import { remotesKey, statusKey, submodulesKey, worktreesKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
 import { isValidRefName } from "../../lib/refName";
+import { pullOfBranch, useCreatePull, usePullState, pullsKey } from "../pulls/usePulls";
+import type { PullRequest } from "../../ipc";
 import { FLOW_KINDS, flowKey } from "../flow/flow";
 import { lfsKey } from "../lfs/lfs";
 
@@ -95,7 +97,41 @@ export function useRepoOps(path: string) {
 
   const validateRef = (v: string) => (isValidRefName(v) ? null : t("refs.invalidName"));
 
+  /** After pushing a branch with no open pull request: offer to open one. */
+  const pullFollowUp = (branch: string | null) => {
+    const state = usePullState.getState().byPath[path];
+    if (!branch || !state?.hosted || pullOfBranch(state.pulls, branch)) return undefined;
+    if (["main", "master", "develop", "trunk"].includes(branch)) return undefined;
+    return {
+      label: t("pulls.create"),
+      run: () => useCreatePull.getState().show(branch),
+    };
+  };
+
   const ops = {
+    /**
+     * Checks a pull request out: its branch for one of this repository, else its head
+     * fetched into `pr/<number>`.
+     */
+    async checkoutPull(pull: PullRequest, remote: string, localBranches: string[]) {
+      if (!pull.headFork) {
+        return localBranches.includes(pull.headBranch)
+          ? ops.checkout(pull.headBranch, "local")
+          : ops.checkout(`${remote}/${pull.headBranch}`, "remote");
+      }
+      const branch = `pr/${pull.number}`;
+      const fetched = await act(async () =>
+        unwrap(
+          await (
+            await commands()
+          ).fetchPullRequest(newOpId("fetch"), path, remote, pull.number, branch),
+        ),
+      );
+      if (fetched === undefined) return false;
+      void qc.invalidateQueries({ queryKey: pullsKey(path) });
+      return ops.checkout(branch, "local");
+    },
+
     /** Refetches everything shown for the repository (after a command run elsewhere). */
     refresh,
     async stageAll() {
@@ -212,7 +248,7 @@ export function useRepoOps(path: string) {
           }),
         );
         await refresh();
-        toast.success(t("sync.pushed"));
+        toast.success(t("sync.pushed"), pullFollowUp(options.branch));
       } catch (e) {
         await refresh();
         if (e instanceof IpcFailure && e.code === "push_rejected") {

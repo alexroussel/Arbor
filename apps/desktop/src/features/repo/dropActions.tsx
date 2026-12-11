@@ -6,11 +6,13 @@ import {
   FastForward,
   GitMerge,
   GitPullRequestArrow,
+  GitPullRequestCreateArrow,
   ListRestart,
   RotateCcw,
   TriangleAlert,
 } from "lucide-react";
-import type { GraphRow } from "../../ipc";
+import type { GraphRow, PullRequest } from "../../ipc";
+import { openExternal } from "../../lib/openUrl";
 import type { DragSource, DropAction, DropTarget } from "../graph/GraphView";
 import type { RefGroup } from "../graph/RefPills";
 import type { RepoOps } from "./useRepoOps";
@@ -37,6 +39,10 @@ export function dropActions(
     t: TFunction;
     /** Opens the interactive rebase editor for the current branch onto `onto`. */
     interactiveRebase?: (onto: string, label: string) => void;
+    /** Opens the "create pull request" dialog (when a connected account reaches the repo). */
+    createPull?: (head: string, base: string) => void;
+    /** The open pull request of a local branch, offered instead of a new one. */
+    pullOf?: (branch: string) => PullRequest | null;
   },
 ): DropAction[] {
   const { ops, current, getRow, t } = ctx;
@@ -162,6 +168,25 @@ export function dropActions(
           if (await ops.checkout(T.label, "local")) await ops.merge(sName, T.label);
         })(),
     });
+  }
+
+  // A local branch dropped on another branch: open a pull request into it.
+  if (S.local && ctx.createPull && S.label !== T.label) {
+    const create = ctx.createPull;
+    const existing = ctx.pullOf?.(S.label);
+    actions.unshift(
+      existing
+        ? {
+            label: t("pulls.openNumber", { number: existing.number }),
+            icon: icon(GitPullRequestCreateArrow),
+            run: () => void openExternal(existing.url),
+          }
+        : {
+            label: t("drag.createPull", { source: S.label, target: T.label }),
+            icon: icon(GitPullRequestCreateArrow),
+            run: () => create(S.label, T.label),
+          },
+    );
   }
 
   // A local branch dropped on a remote branch: push it there.

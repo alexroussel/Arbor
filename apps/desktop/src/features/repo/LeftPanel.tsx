@@ -94,6 +94,8 @@ interface Props {
   selection?: string[];
   onSelectionChange?: (names: string[]) => void;
   onDeleteSelection?: (names: string[]) => void;
+  /** The pull requests section, shown after the remote branches; gets the filter text. */
+  pullRequests?: (filter: string) => React.ReactNode;
 }
 
 export function LeftPanel({
@@ -118,6 +120,7 @@ export function LeftPanel({
   selection = NO_KEYS,
   onSelectionChange,
   onDeleteSelection,
+  pullRequests,
 }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -411,7 +414,7 @@ export function LeftPanel({
                   ]),
                 ].sort((a, b) => a.localeCompare(b))
               : [];
-          return (
+          const section = (
             <section key={s.id} className="mb-1">
               <div className="group/header flex items-center">
                 <button
@@ -507,6 +510,14 @@ export function LeftPanel({
                 </p>
               )}
             </section>
+          );
+          return s.id === "remote" && pullRequests ? (
+            <Fragment key={s.id}>
+              {section}
+              {pullRequests(parseRefFilter(query).text)}
+            </Fragment>
+          ) : (
+            section
           );
         })}
       </div>
