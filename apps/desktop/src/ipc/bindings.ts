@@ -901,6 +901,19 @@ async setJiraProject(path: string, accountId: number | null, project: string | n
 }
 },
 /**
+ * Open pull requests and issues that concern the user, across the repositories of every
+ * connected GitHub, GitLab and Jira account; each points to a local clone when Arbor knows
+ * one.
+ */
+async inbox() : Promise<Result<Inbox, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("inbox") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Branch ↔ issue links of the repository.
  */
 async issueLinks(path: string) : Promise<Result<([string, string])[], IpcError>> {
@@ -1904,6 +1917,73 @@ export type IgnoreScope =
  * Both versions of an image, as `data:` URLs (`None` for a missing side).
  */
 export type ImageSides = { old: string | null; new: string | null }
+/**
+ * Items of every connected account, and the accounts that failed.
+ */
+export type Inbox = { items: InboxItem[]; failures: InboxFailure[] }
+/**
+ * An account whose items could not be read.
+ */
+export type InboxFailure = { accountId: number; message: string }
+/**
+ * What an item waits for, in the order the inbox shows the groups.
+ */
+export type InboxGroup = 
+/**
+ * Someone asked for the user's review.
+ */
+"needsReview" | 
+/**
+ * The user's pull request: a reviewer asked for changes.
+ */
+"changesRequested" | 
+/**
+ * The user's pull request: its checks fail.
+ */
+"checksFailing" | 
+/**
+ * The user's pull request: approved.
+ */
+"readyToMerge" | 
+/**
+ * The user's pull request: waiting for reviews.
+ */
+"waitingForReview" | 
+/**
+ * The user's draft pull request.
+ */
+"draft" | 
+/**
+ * An issue assigned to the user.
+ */
+"assigned" | 
+/**
+ * Another pull request the user took part in.
+ */
+"involved"
+export type InboxItem = { 
+/**
+ * Stable across refreshes, for pins and snoozes: `github:github.com/owner/name#12`,
+ * `jira:team.atlassian.net/ORC-12`.
+ */
+id: string; kind: InboxKind; group: InboxGroup; accountId: number; provider: ProviderKind; 
+/**
+ * `owner/name` (GitLab: the full project path), or the Jira project key.
+ */
+repo: string; 
+/**
+ * `12`, or `ORC-12` on Jira.
+ */
+key: string; title: string; url: string; author: string | null; draft: boolean; checks: ChecksState | null; comments: number; updatedAt: string; 
+/**
+ * A local clone known to Arbor, if any.
+ */
+localPath: string | null; 
+/**
+ * Its remote that points to the item's repository.
+ */
+localRemote: string | null }
+export type InboxKind = "pull" | "issue"
 export type InitRequest = { path: string; initialBranch: string | null; gitignore: string | null; license: string | null }
 /**
  * Error returned to the frontend. `code` is stable and maps to a translated message.

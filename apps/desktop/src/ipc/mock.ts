@@ -9,6 +9,7 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
+  InboxItem,
   Issue,
   PullComment,
   PullCommit,
@@ -235,6 +236,12 @@ export function createMockBackend(
       avatarUrl: null,
     },
   ];
+  // Local clones the inbox points to, by repository.
+  const inboxClones: Record<string, string> = {
+    "demo/orchard": "/home/demo/code/aurora-web",
+    "lumen/api": "/home/demo/code/lumen-api",
+    "tidepool/tidepool": "/home/demo/code/tidepool",
+  };
   const hours = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
   let pulls: PullRequest[] = [
     {
@@ -899,6 +906,146 @@ export function createMockBackend(
           "invalid input: this key is already on an account of this provider",
         );
       return ok(null);
+    },
+    async inbox() {
+      await delay(latency * 3);
+      const item = (
+        a: Account,
+        kind: InboxItem["kind"],
+        group: InboxItem["group"],
+        repo: string,
+        key: string,
+        title: string,
+        extra: Partial<InboxItem> = {},
+      ): InboxItem => {
+        const host = a.host.replace(/^https?:\/\//, "");
+        const jira = a.kind === "jira";
+        const local = jira ? null : (inboxClones[repo] ?? null);
+        return {
+          id: jira ? `jira:${host}/${key}` : `${a.kind}:${host}/${repo}#${key}`,
+          kind,
+          group,
+          accountId: a.id,
+          provider: a.kind,
+          repo,
+          key,
+          title,
+          url: jira
+            ? `${a.host}/browse/${key}`
+            : `${a.host}/${repo}/${a.kind === "gitlab" ? "-/" : ""}${kind === "pull" ? (a.kind === "gitlab" ? "merge_requests" : "pull") : "issues"}/${key}`,
+          author: "grace-h",
+          draft: false,
+          checks: null,
+          comments: 0,
+          updatedAt: hours(Number(key.replace(/\D/g, "")) % 50),
+          localPath: local,
+          localRemote: local ? "origin" : null,
+          ...extra,
+        };
+      };
+      const items: InboxItem[] = [];
+      for (const a of accounts) {
+        if (a.kind === "github") {
+          items.push(
+            item(a, "pull", "needsReview", "demo/orchard", "44", "Due date reminders over sync", {
+              checks: "success",
+              comments: 3,
+            }),
+            item(
+              a,
+              "pull",
+              "needsReview",
+              "lumen/api",
+              "318",
+              "Rate-limit the token refresh endpoint",
+              { checks: "pending", author: "linus-p" },
+            ),
+            item(
+              a,
+              "pull",
+              "changesRequested",
+              "tidepool/tidepool",
+              "87",
+              "Retry flaky uploads with backoff",
+              { author: a.login, checks: "success", comments: 6 },
+            ),
+            item(a, "pull", "checksFailing", "demo/orchard", "42", "Sync tasks across devices", {
+              author: a.login,
+              checks: "failure",
+              comments: 1,
+            }),
+            item(a, "pull", "readyToMerge", "lumen/api", "321", "Document the pagination headers", {
+              author: a.login,
+              checks: "success",
+              comments: 2,
+            }),
+            item(
+              a,
+              "pull",
+              "waitingForReview",
+              "quartz/quartz-cli",
+              "1204",
+              "Add a --json flag to status",
+              { author: a.login, checks: "pending" },
+            ),
+            item(a, "pull", "draft", "demo/orchard", "37", "Release 0.3 notes", {
+              author: a.login,
+              draft: true,
+            }),
+            item(
+              a,
+              "issue",
+              "assigned",
+              "demo/orchard",
+              "39",
+              "Tab titles overflow on narrow windows",
+              { comments: 4 },
+            ),
+            item(
+              a,
+              "issue",
+              "assigned",
+              "tidepool/tidepool",
+              "77",
+              "Crash when the sync folder is removed",
+            ),
+            item(a, "pull", "involved", "fern/fern-ui", "590", "Popover: respect reduced motion", {
+              author: "mira-k",
+              checks: "success",
+              comments: 8,
+            }),
+          );
+        } else if (a.kind === "gitlab") {
+          items.push(
+            item(
+              a,
+              "pull",
+              "needsReview",
+              "aurora/platform/web",
+              "12",
+              "Move the theme tokens to CSS layers",
+              { checks: "success" },
+            ),
+            item(
+              a,
+              "issue",
+              "assigned",
+              "aurora/platform/web",
+              "8",
+              "Dark theme: focus rings are invisible",
+            ),
+          );
+        } else if (a.kind === "jira") {
+          items.push(
+            ...jiraIssues.slice(0, 2).map((i) =>
+              item(a, "issue", "assigned", i.key.split("-")[0] ?? "", i.key, i.title, {
+                author: "Grace Hopper",
+              }),
+            ),
+          );
+        }
+      }
+      return ok({ items, failures: [] });
     },
     async issueTracker(path) {
       const jira = jiraLink && accounts.find((a) => a.kind === "jira" && a.host === jiraLink?.site);

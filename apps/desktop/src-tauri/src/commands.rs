@@ -2796,6 +2796,69 @@ fn account_and_token(state: &AppState, id: u32) -> IpcResult<(hosting::Account, 
     Ok((account, token))
 }
 
+/// Open pull requests and issues that concern the user, across the repositories of every
+/// connected GitHub, GitLab and Jira account; each points to a local clone when Arbor knows
+/// one.
+#[tauri::command]
+#[specta::specta]
+pub async fn inbox(state: State<'_, AppState>) -> IpcResult<arbor_core::inbox::Inbox> {
+    use arbor_core::inbox::{self, InboxFailure, LocalRepo};
+    let (accounts, recent) = {
+        let store = state.store.lock().expect("store poisoned");
+        (hosting::list_accounts(&store)?, store.list_recent(500)?)
+    };
+    // Tokens first (keyring, maybe a refresh), then one thread per account.
+    let mut jobs = Vec::new();
+    let mut failures = Vec::new();
+    for a in accounts.iter().filter(|a| inbox::has_inbox(a.kind)) {
+        match account_and_token(&state, a.id) {
+            Ok(pair) => jobs.push(pair),
+            Err(e) => failures.push(InboxFailure {
+                account_id: a.id,
+                message: e.message,
+            }),
+        }
+    }
+    let git = state.git.clone();
+    let agent = state.http.clone();
+    blocking(move || {
+        let fetches: Vec<_> = jobs
+            .into_iter()
+            .map(|(account, token)| {
+                let agent = agent.clone();
+                std::thread::spawn(move || (account.id, inbox::inbox(&agent, &account, &token)))
+            })
+            .collect();
+        let repos: Vec<LocalRepo> = recent
+            .into_iter()
+            .filter(|r| r.exists)
+            .filter_map(|r| {
+                let remotes = remote::list_remotes(&git, &r.path).ok()?;
+                let jira = arbor_core::issues::jira_link(&git, &r.path).ok().flatten();
+                Some(LocalRepo {
+                    path: r.path,
+                    remotes,
+                    jira,
+                })
+            })
+            .collect();
+        let mut items = Vec::new();
+        for f in fetches {
+            match f.join() {
+                Ok((_, Ok(found))) => items.extend(found),
+                Ok((account_id, Err(e))) => failures.push(InboxFailure {
+                    account_id,
+                    message: e.to_string(),
+                }),
+                Err(_) => {}
+            }
+        }
+        inbox::attach_local(&mut items, &accounts, &repos);
+        Ok(inbox::Inbox { items, failures })
+    })
+    .await
+}
+
 /// Repositories an account can reach, most recently active first.
 #[tauri::command]
 #[specta::specta]

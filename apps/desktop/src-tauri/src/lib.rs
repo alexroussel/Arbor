@@ -105,6 +105,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::link_issue,
             commands::jira_projects,
             commands::set_jira_project,
+            commands::inbox,
             commands::issue_links,
             commands::delete_remote_branch,
             commands::create_branch,
