@@ -350,7 +350,14 @@ export function TabBar() {
                 }
                 activateTab(tab.id);
               }}
-              onAuxClick={(e) => e.button === 1 && closeTab(tab.id)}
+              // A middle press would start the browser's autoscroll on the strip and swallow
+              // the click; prevent it so the middle click closes the tab, as in a browser.
+              onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+              onAuxClick={(e) => {
+                if (e.button !== 1) return;
+                e.preventDefault();
+                closeTab(tab.id);
+              }}
               onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && activateTab(tab.id)}
               className={`group relative flex h-[34px] max-w-[220px] min-w-[120px] cursor-default items-center gap-2 rounded-t-[8px] pr-1.5 pl-3 transition-colors duration-150 ${
                 active ? "bg-bg-1 text-fg-0" : "text-fg-2 hover:bg-bg-2 hover:text-fg-1"
