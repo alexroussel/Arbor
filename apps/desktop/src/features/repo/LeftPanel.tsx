@@ -96,6 +96,8 @@ interface Props {
   onDeleteSelection?: (names: string[]) => void;
   /** The pull requests section, shown after the remote branches; gets the filter text. */
   pullRequests?: (filter: string) => React.ReactNode;
+  /** The Teams section, after the pull requests; gets the filter text. */
+  teams?: (filter: string) => React.ReactNode;
   /** Extra badge after a local branch name (the "merged" pill). */
   branchBadge?: (branch: string) => React.ReactNode;
 }
@@ -123,6 +125,7 @@ export function LeftPanel({
   onSelectionChange,
   onDeleteSelection,
   pullRequests,
+  teams,
   branchBadge,
 }: Props) {
   const { t } = useTranslation();
@@ -515,10 +518,11 @@ export function LeftPanel({
               )}
             </section>
           );
-          return s.id === "remote" && pullRequests ? (
+          return s.id === "remote" && (pullRequests || teams) ? (
             <Fragment key={s.id}>
               {section}
-              {pullRequests(parseRefFilter(query).text)}
+              {pullRequests?.(parseRefFilter(query).text)}
+              {teams?.(parseRefFilter(query).text)}
             </Fragment>
           ) : (
             section

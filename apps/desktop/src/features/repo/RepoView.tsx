@@ -104,6 +104,8 @@ import { MergedPill } from "../pulls/MergedPill";
 import { PullRequestSection } from "../pulls/PullRequestSection";
 import { CreatePullDialog } from "../pulls/CreatePullDialog";
 import { IssueSection } from "../issues/IssueSection";
+import { TeamSection } from "../team/TeamSection";
+import { useTeam } from "../team/useTeam";
 import { IssuePill } from "../issues/IssuePill";
 import { CreateIssueDialog } from "../issues/CreateIssueDialog";
 import { JiraProjectDialog } from "../issues/JiraProjectDialog";
@@ -195,6 +197,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const hiddenBranches = layout.hidden.filter((h) => !isNamespace(h));
   const rows = useGraphRows(repo.path, meta.data);
   const status = useWorkingStatus(repo.path);
+  const team = useTeam(repo.path, status.data);
   const left = useUi((s) => s.leftPanel);
   const right = useUi((s) => s.rightPanel);
   const toggleLeft = useUi((s) => s.toggleLeftPanel);
@@ -610,6 +613,18 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     selection={branchSelection}
                     onSelectionChange={setPickedBranches}
                     onDeleteSelection={deleteBranches}
+                    teams={(filter) => (
+                      <TeamSection
+                        query={team}
+                        filter={filter}
+                        onPickBranch={(name) => {
+                          const ref = meta.data.refs.find(
+                            (r) => r.kind === "remote" && r.short === name,
+                          );
+                          if (ref) onPickRef(ref);
+                        }}
+                      />
+                    )}
                     pullRequests={
                       hosted || tracker || jiraAccounts.length > 0
                         ? (filter) => (

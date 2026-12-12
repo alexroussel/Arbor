@@ -1472,5 +1472,24 @@
     "maximize": "Agrandir",
     "restore": "Restaurer",
     "close": "Fermer"
+  },
+  "team": {
+    "section": "Équipe",
+    "reload": "Actualiser l'activité de l'équipe",
+    "loadFailed": "Impossible de lire les branches de l'équipe",
+    "none": "Aucune branche récente des autres",
+    "noneHint": "Les branches poussées ces 30 derniers jours et pas encore fusionnées apparaissent ici après un fetch.",
+    "you": "(vous)",
+    "overlapCount_one": "{{count}} fichier que vous modifiez aussi",
+    "overlapCount_other": "{{count}} fichiers que vous modifiez aussi",
+    "branchStats_one": "{{count}} commit, {{files}} fichier(s) modifié(s)",
+    "branchStats_other": "{{count}} commits, {{files}} fichier(s) modifié(s)",
+    "withCoAuthors": "Avec {{names}}",
+    "overlapsTitle": "Fichiers que vous modifiez aussi :",
+    "filesTitle": "Fichiers :",
+    "moreFiles_one": "et {{count}} autre",
+    "moreFiles_other": "et {{count}} autres",
+    "overlapBanner_one": "{{count}} fichier que vous modifiez est aussi modifié par {{names}}",
+    "overlapBanner_other": "{{count}} fichiers que vous modifiez sont aussi modifiés par {{names}}"
   }
 }

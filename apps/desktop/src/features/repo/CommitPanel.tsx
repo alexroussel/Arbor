@@ -32,6 +32,7 @@ import { toast } from "../../components/Toaster";
 import { renderMarkdown } from "../../lib/markdown";
 import { formatKeys } from "../../lib/keys";
 import { initials } from "../graph/drawGraph";
+import { OverlapBanner } from "../team/OverlapBanner";
 import { FileRow, FileTree } from "./FileList";
 import { useCommitDetails, useLfsStatus, useStaging, useWorkingStatus } from "./useRepoData";
 import { useErrorMessage } from "../welcome/useRepoActions";
@@ -318,6 +319,7 @@ export function WipPanel({
         </span>
         <FileViewToggle />
       </div>
+      <OverlapBanner path={path} status={status} />
       {/* Never shorter than its two headers (h-8) and two lists (min-h-12). */}
       <div className="flex min-h-40 flex-1 flex-col">
         <SectionHeader

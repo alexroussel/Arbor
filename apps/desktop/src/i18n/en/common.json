@@ -1472,5 +1472,24 @@
     "maximize": "Maximize",
     "restore": "Restore",
     "close": "Close"
+  },
+  "team": {
+    "section": "Teams",
+    "reload": "Refresh team activity",
+    "loadFailed": "Could not read the team's branches",
+    "none": "No recent branch from others",
+    "noneHint": "Branches pushed in the last 30 days that are not merged yet appear here after a fetch.",
+    "you": "(you)",
+    "overlapCount_one": "{{count}} file you change too",
+    "overlapCount_other": "{{count}} files you change too",
+    "branchStats_one": "{{count}} commit, {{files}} files changed",
+    "branchStats_other": "{{count}} commits, {{files}} files changed",
+    "withCoAuthors": "With {{names}}",
+    "overlapsTitle": "Files you change too:",
+    "filesTitle": "Files:",
+    "moreFiles_one": "and {{count}} more",
+    "moreFiles_other": "and {{count}} more",
+    "overlapBanner_one": "{{count}} file you changed is also being changed by {{names}}",
+    "overlapBanner_other": "{{count}} files you changed are also being changed by {{names}}"
   }
 }
