@@ -1551,6 +1551,13 @@
     "commitStop": "Stop",
     "commitDone": "Message written by {{model}}.",
     "commitPartial_one": "Not fully shown to the model: {{files}}.",
-    "commitPartial_other": "{{count}} files not fully shown to the model: {{files}}…"
+    "commitPartial_other": "{{count}} files not fully shown to the model: {{files}}…",
+    "writeHint": "Writes it from the changes with {{model}}, on this computer",
+    "explain": "Explain with AI",
+    "explainHint": "Explains these changes with {{model}}, on this computer",
+    "explainAgain": "Again",
+    "explanation": "Explanation",
+    "thinking": "Reading the changes…",
+    "writtenBy": "Written by {{model}} on this computer. Check it before relying on it."
   }
 }

@@ -1190,6 +1190,7 @@ export function useRepoOps(path: string) {
         title: t("stash.title"),
         label: t("stash.message"),
         placeholder: t("stash.placeholder"),
+        ai: { path, request: { kind: "stashMessage" } },
         confirm: t("stash.create"),
         validate: () => null,
         initial: "WIP",

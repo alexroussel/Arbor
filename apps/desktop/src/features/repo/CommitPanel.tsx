@@ -44,6 +44,7 @@ import { FileMenu } from "./FileMenu";
 import { CoAuthors } from "./CoAuthors";
 import { useRepoOps } from "./useRepoOps";
 import { useAiCommitMessage } from "../ai/useAiCommitMessage";
+import { AiExplanation } from "../ai/AiExplanation";
 
 const SUMMARY_SOFT_LIMIT = 72;
 
@@ -581,6 +582,13 @@ export function CommitInfoPanel({
               {renderMarkdown(data.message.split("\n").slice(1).join("\n").trim())}
             </div>
           )}
+          {row.kind === "commit" && (
+            <AiExplanation
+              key={row.sha}
+              path={path}
+              request={{ kind: "explainCommit", sha: row.sha }}
+            />
+          )}
           <div className="mt-3 flex items-center gap-2.5">
             <span
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[0.846rem] font-semibold"
@@ -767,6 +775,15 @@ export function RangePanel({
               <span className="truncate">{r.summary}</span>
             </div>
           ))}
+          {!compare && !worktree && oldest && newest && (
+            <div className="px-2 pb-1">
+              <AiExplanation
+                key={`${oldest}..${newest}`}
+                path={path}
+                request={{ kind: "explainRange", from: oldest, to: newest }}
+              />
+            </div>
+          )}
         </div>
         <SectionHeader
           title={compare || worktree ? t("commit.comparedFiles") : t("commit.combinedFiles")}

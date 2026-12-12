@@ -11,6 +11,9 @@ import { TrackingContext } from "../graph/TrackingBadge";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { pullsKey, titleFromBranch, useCreatePull, usePullState } from "./usePulls";
 import { issueKeyOfBranch, issueRef, useIssues } from "../issues/useIssues";
+import { AiWriteButton } from "../ai/AiWriteButton";
+import { readCommitMessage } from "../ai/commitMessage";
+import { useAiWriter } from "../ai/useAiWriter";
 
 let seq = 0;
 const NO_PULLS: PullRequest[] = [];
@@ -98,11 +101,30 @@ function CreatePullForm({
     (iss.links.some(([b]) => b === head) || iss.issues.some((i) => i.key === issueKey));
   const body = typed ?? (closes && issueKey ? `Closes ${issueRef(issueKey)}` : "");
   const setBody = (v: string) => setTyped(v);
+  const writer = useAiWriter("pullRequest");
+  const writeWithAi = async () => {
+    const before = { title, body };
+    const closing = closes && issueKey ? `Closes ${issueRef(issueKey)}` : "";
+    const withClosing = (text: string) =>
+      closing && !text.includes(closing) ? `${text}\n\n${closing}` : text;
+    const answer = await writer.run(
+      path,
+      { kind: "pullRequest", base: `${hosted.remote}/${base}`, head },
+      (text) => {
+        const m = readCommitMessage(text);
+        if (!m.summary) return;
+        setTitle(m.summary);
+        setBody(m.description);
+      },
+    );
+    setTitle(answer?.title || before.title);
+    setBody(answer ? withClosing(answer.text) : before.body);
+  };
   const [draft, setDraft] = useState(false);
   const [step, setStep] = useState<"idle" | "pushing" | "creating">("idle");
   const busy = step !== "idle";
   const bases = [...new Set([...remoteBranches.filter((b) => b !== "HEAD"), base])].sort();
-  const canSubmit = !!title.trim() && !!head && !!base && head !== base && !busy;
+  const canSubmit = !!title.trim() && !!head && !!base && head !== base && !busy && !writer.running;
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -171,14 +193,28 @@ function CreatePullForm({
           void submit();
         }}
       >
-        <Field label={t("pulls.title")}>
-          <input
-            className={inputClass}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            disabled={busy}
-          />
-        </Field>
+        <div className="relative">
+          {writer.available && (
+            <AiWriteButton
+              running={writer.running}
+              onRun={() => void writeWithAi()}
+              onStop={writer.stop}
+              disabled={busy || !head || !base || head === base}
+              hint={t("ai.writeHint", { model: writer.model })}
+              className="absolute right-0 top-0 text-[0.923rem]"
+              testId="ai-write-pull"
+            />
+          )}
+          <Field label={t("pulls.title")}>
+            <input
+              className={inputClass}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={busy}
+              readOnly={writer.running}
+            />
+          </Field>
+        </div>
         <div className="mb-3 grid grid-cols-2 gap-3">
           <label className="block">
             <span className="mb-1 block text-[0.923rem] text-fg-1">{t("pulls.from")}</span>
@@ -217,6 +253,7 @@ function CreatePullForm({
             className={`${inputClass} h-28 resize-y py-1.5`}
             value={body}
             onChange={(e) => setBody(e.target.value)}
+            readOnly={writer.running}
             placeholder={t("pulls.descriptionHint")}
             disabled={busy}
           />

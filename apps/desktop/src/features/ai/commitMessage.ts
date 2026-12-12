@@ -1,13 +1,17 @@
-/** Reads a commit message from a model answer, also while it is still streaming. */
-export function readCommitMessage(answer: string): { summary: string; description: string } {
+/** Removes reasoning blocks; an unfinished one hides everything after it. */
+export function stripThinking(answer: string): string {
   let text = answer;
-  // Reasoning models think aloud first; an open block hides everything after it.
   for (;;) {
     const start = text.indexOf("<think>");
-    if (start < 0) break;
+    if (start < 0) return text;
     const end = text.indexOf("</think>", start);
     text = end < 0 ? text.slice(0, start) : text.slice(0, start) + text.slice(end + 8);
   }
+}
+
+/** Reads a commit message from a model answer, also while it is still streaming. */
+export function readCommitMessage(answer: string): { summary: string; description: string } {
+  let text = stripThinking(answer);
   text = text
     .split("\n")
     .filter((l) => !l.trimStart().startsWith("```"))

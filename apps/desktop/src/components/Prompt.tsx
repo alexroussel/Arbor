@@ -3,6 +3,10 @@ import { useTranslation } from "react-i18next";
 import { create } from "zustand";
 import { Button } from "@arbor/ui";
 import { Dialog, Field, inputClass } from "./Dialog";
+import type { AiRequest } from "../ipc";
+import { AiWriteButton } from "../features/ai/AiWriteButton";
+import { readCommitMessage } from "../features/ai/commitMessage";
+import { useAiWriter } from "../features/ai/useAiWriter";
 
 interface ConfirmOptions {
   kind: "confirm";
@@ -25,6 +29,8 @@ interface PromptOptions {
   validate?: (value: string) => string | null;
   /** Values offered while typing. */
   suggestions?: string[];
+  /** Lets the local AI model write the value. */
+  ai?: { path: string; request: AiRequest };
   /** Optional second, multi-line field (e.g. a tag message). */
   secondary?: {
     label: string;
@@ -113,7 +119,19 @@ function DialogBody({ request }: { request: Request }) {
   const [secondary, setSecondary] = useState(
     request.kind === "prompt" ? (request.secondary?.initial ?? "") : "",
   );
+  const writer = useAiWriter("commit");
+  const ai = request.kind === "prompt" ? request.ai : undefined;
+  const write = async () => {
+    if (!ai) return;
+    const before = value;
+    const answer = await writer.run(ai.path, ai.request, (text) => {
+      const summary = readCommitMessage(text).summary;
+      if (summary) setValue(summary);
+    });
+    setValue(answer?.title || before);
+  };
   const close = (result: unknown) => {
+    if (writer.running) writer.stop();
     useDialogs.getState().set(null);
     request.resolve(result);
   };
@@ -127,7 +145,7 @@ function DialogBody({ request }: { request: Request }) {
           (!request.secondary?.required || secondary.trim().length > 0)
         : !request.typeToConfirm || value === request.typeToConfirm;
   const submit = () => {
-    if (!ready) return;
+    if (!ready || writer.running) return;
     close(
       request.kind === "prompt"
         ? { value: value.trim(), secondary: secondary.trim() }
@@ -151,7 +169,11 @@ function DialogBody({ request }: { request: Request }) {
           <Button variant="ghost" onClick={() => close(cancelled)}>
             {t("common.cancel")}
           </Button>
-          <Button variant={danger ? "danger" : "primary"} disabled={!ready} onClick={submit}>
+          <Button
+            variant={danger ? "danger" : "primary"}
+            disabled={!ready || writer.running}
+            onClick={submit}
+          >
             {request.confirm}
           </Button>
         </>
@@ -166,23 +188,36 @@ function DialogBody({ request }: { request: Request }) {
         {request.body && <div className="mb-3.5 text-fg-1">{request.body}</div>}
         {request.kind === "prompt" && (
           <>
-            <Field label={request.label} hint={error ?? undefined}>
-              <input
-                autoFocus
-                className={inputClass}
-                value={value}
-                placeholder={request.placeholder}
-                list={request.suggestions?.length ? "prompt-suggestions" : undefined}
-                onChange={(e) => setValue(e.target.value)}
-              />
-              {request.suggestions && request.suggestions.length > 0 && (
-                <datalist id="prompt-suggestions">
-                  {request.suggestions.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
+            <div className="relative">
+              {ai && writer.available && (
+                <AiWriteButton
+                  running={writer.running}
+                  onRun={() => void write()}
+                  onStop={writer.stop}
+                  hint={t("ai.writeHint", { model: writer.model })}
+                  className="absolute right-0 top-0 text-[0.923rem]"
+                  testId="ai-write-prompt"
+                />
               )}
-            </Field>
+              <Field label={request.label} hint={error ?? undefined}>
+                <input
+                  autoFocus
+                  className={inputClass}
+                  value={value}
+                  readOnly={writer.running}
+                  placeholder={request.placeholder}
+                  list={request.suggestions?.length ? "prompt-suggestions" : undefined}
+                  onChange={(e) => setValue(e.target.value)}
+                />
+                {request.suggestions && request.suggestions.length > 0 && (
+                  <datalist id="prompt-suggestions">
+                    {request.suggestions.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                )}
+              </Field>
+            </div>
             {request.secondary && (
               <Field label={request.secondary.label}>
                 {request.secondary.singleLine ? (

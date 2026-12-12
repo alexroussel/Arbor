@@ -1551,6 +1551,13 @@
     "commitStop": "Arrêter",
     "commitDone": "Message écrit par {{model}}.",
     "commitPartial_one": "Pas entièrement montré au modèle : {{files}}.",
-    "commitPartial_other": "{{count}} fichiers pas entièrement montrés au modèle : {{files}}…"
+    "commitPartial_other": "{{count}} fichiers pas entièrement montrés au modèle : {{files}}…",
+    "writeHint": "L'écrit à partir des modifications avec {{model}}, sur cet ordinateur",
+    "explain": "Expliquer avec l'IA",
+    "explainHint": "Explique ces modifications avec {{model}}, sur cet ordinateur",
+    "explainAgain": "Recommencer",
+    "explanation": "Explication",
+    "thinking": "Lecture des modifications…",
+    "writtenBy": "Écrit par {{model}} sur cet ordinateur. À vérifier avant de s'y fier."
   }
 }
