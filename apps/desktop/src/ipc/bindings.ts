@@ -925,6 +925,13 @@ async repoSummaries(paths: string[]) : Promise<Result<RepoSummary[], IpcError>> 
 }
 },
 /**
+ * Keeps the native snap layouts overlay over the app-drawn maximize button (Windows 11),
+ * or hides it when `rect` is `None`.
+ */
+async snapOverlay(rect: ButtonRect | null) : Promise<void> {
+    await TAURI_INVOKE("snap_overlay", { rect });
+},
+/**
  * Branch ↔ issue links of the repository.
  */
 async issueLinks(path: string) : Promise<Result<([string, string])[], IpcError>> {
@@ -1637,6 +1644,10 @@ behind: number;
  * The upstream branch was deleted on the remote.
  */
 gone: boolean }
+/**
+ * The maximize button's box, in CSS pixels from the window's top-left corner.
+ */
+export type ButtonRect = { x: number; y: number; width: number; height: number }
 export type CheckoutKind = 
 /**
  * A local branch name.

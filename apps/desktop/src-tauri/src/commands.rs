@@ -3371,3 +3371,11 @@ pub async fn issue_links(
     let git = state.git.clone();
     blocking(move || arbor_core::issues::issue_links(&git, &PathBuf::from(path))).await
 }
+
+/// Keeps the native snap layouts overlay over the app-drawn maximize button (Windows 11),
+/// or hides it when `rect` is `None`.
+#[tauri::command]
+#[specta::specta]
+pub fn snap_overlay(window: tauri::WebviewWindow, rect: Option<crate::snap::ButtonRect>) {
+    crate::snap::place(&window, rect);
+}

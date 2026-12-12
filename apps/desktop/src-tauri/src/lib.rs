@@ -1,6 +1,7 @@
 //! Arbor desktop shell. Thin layer: IPC commands translate to `arbor_core` calls.
 
 mod commands;
+mod snap;
 mod state;
 
 use tauri::Manager;
@@ -107,6 +108,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::set_jira_project,
             commands::inbox,
             commands::repo_summaries,
+            commands::snap_overlay,
             commands::issue_links,
             commands::delete_remote_branch,
             commands::create_branch,

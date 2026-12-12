@@ -671,6 +671,9 @@ export function createMockBackend(
       }
       return ok({ found: names.length, added });
     },
+    async snapOverlay() {
+      // No window to snap in the browser.
+    },
     async repoSummaries(paths) {
       await delay(latency);
       return ok(
