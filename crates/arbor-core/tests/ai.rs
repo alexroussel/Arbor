@@ -378,3 +378,157 @@ fn chat_errors_and_cancel() {
     let e = ai::chat(&ollama(1), " ", &msg, opts, &CancelToken::new(), |_| {}).unwrap_err();
     assert!(matches!(e, Error::InvalidInput(_)), "{e}");
 }
+
+/// A fake Ollama `/api/chat` answering `text` in one piece.
+fn chat_reply(text: &str) -> &'static [(&'static str, &'static str)] {
+    let line =
+        serde_json::json!({ "message": { "role": "assistant", "content": text }, "done": false });
+    let body = format!("{line}\n{{\"message\":{{\"content\":\"\"}},\"done\":true}}\n");
+    Box::leak(vec![("/api/chat", &*Box::leak(body.into_boxed_str()))].into_boxed_slice())
+}
+
+/// Runs `request` against a fake server; returns the answer and the user prompt sent.
+fn write(f: &Fixture, request: ai_text::AiRequest, reply: &str) -> (ai_text::AiAnswer, String) {
+    let (port, rx) = serve(chat_reply(reply), 1);
+    let answer = ai_text::write(
+        &git(),
+        f.path(),
+        &ollama(port),
+        "m",
+        &request,
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap();
+    let request = rx.recv().unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(request.split_once('\n').unwrap().1).unwrap();
+    let prompt = body["messages"][1]["content"].as_str().unwrap().to_string();
+    (answer, prompt)
+}
+
+#[test]
+fn stash_message_sees_staged_unstaged_and_new_files() {
+    let f = Fixture::new();
+    f.commit("a.txt", "one\n", "Add a");
+    f.write("a.txt", "one\nstaged\n");
+    f.git(&["add", "a.txt"]);
+    f.write("a.txt", "one\nstaged\nunstaged\n");
+    f.write("new.txt", "brand new\n");
+    let (answer, prompt) = write(
+        &f,
+        ai_text::AiRequest::StashMessage,
+        "\"Tweak a and add new.\"",
+    );
+    assert_eq!(answer.title, "Tweak a and add new");
+    assert!(
+        prompt.contains("+staged") && prompt.contains("+unstaged"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("New files:\n- new.txt"), "{prompt}");
+
+    let clean = Fixture::new();
+    clean.commit("a.txt", "one\n", "Add a");
+    let e = ai_text::write(
+        &git(),
+        clean.path(),
+        &ollama(1),
+        "m",
+        &ai_text::AiRequest::StashMessage,
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, Error::InvalidInput(_)), "{e}");
+}
+
+#[test]
+fn explanations_of_a_commit_and_a_range() {
+    let f = Fixture::new();
+    f.commit("a.txt", "one\n", "Add a");
+    let second = f.commit("b.txt", "two\n", "Add b because of c");
+    let third = f.commit("c.txt", "three\n", "Add c");
+
+    let (answer, prompt) = write(
+        &f,
+        ai_text::AiRequest::ExplainCommit {
+            sha: second.clone(),
+        },
+        "```markdown\nAdds **b**.\n\n```rust\nlet x = 1;\n```\n```",
+    );
+    assert_eq!(answer.title, "");
+    assert_eq!(answer.text, "Adds **b**.\n\n```rust\nlet x = 1;\n```");
+    assert!(prompt.contains("Add b because of c"));
+    assert!(
+        prompt.contains("+++ b/b.txt") && !prompt.contains("c.txt"),
+        "{prompt}"
+    );
+
+    let (_, prompt) = write(
+        &f,
+        ai_text::AiRequest::ExplainRange {
+            from: second,
+            to: third,
+        },
+        "Two files.",
+    );
+    assert!(prompt.contains("- Add c\n- Add b because of c"), "{prompt}");
+    assert!(prompt.contains("+++ b/b.txt") && prompt.contains("+++ b/c.txt"));
+    assert!(!prompt.contains("a.txt"), "{prompt}");
+
+    let e = ai_text::write(
+        &git(),
+        f.path(),
+        &ollama(1),
+        "m",
+        &ai_text::AiRequest::ExplainCommit {
+            sha: "--output=x".into(),
+        },
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, Error::InvalidInput(_)), "{e}");
+}
+
+#[test]
+fn pull_request_text_covers_the_branch_only() {
+    let f = Fixture::new();
+    f.commit("a.txt", "one\n", "Add a");
+    f.git(&["checkout", "-q", "-b", "feature"]);
+    f.commit("feature.txt", "f\n", "Add feature");
+    f.git(&["checkout", "-q", "main"]);
+    f.commit("main.txt", "m\n", "Main moves on");
+
+    let (answer, prompt) = write(
+        &f,
+        ai_text::AiRequest::PullRequest {
+            base: "main".into(),
+            head: "feature".into(),
+        },
+        "Title: Add the feature\n\nAdds it.\n\n- feature.txt",
+    );
+    assert_eq!(answer.title, "Add the feature");
+    assert_eq!(answer.text, "Adds it.\n\n- feature.txt");
+    assert!(prompt.contains("Branch feature into main."));
+    assert!(prompt.contains("- Add feature"));
+    assert!(
+        !prompt.contains("Main moves on") && !prompt.contains("main.txt"),
+        "{prompt}"
+    );
+
+    let e = ai_text::write(
+        &git(),
+        f.path(),
+        &ollama(1),
+        "m",
+        &ai_text::AiRequest::PullRequest {
+            base: "feature".into(),
+            head: "feature".into(),
+        },
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, Error::InvalidInput(_)), "{e}");
+}

@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::ai::{self, AiProvider, ChatMessage, ChatOptions};
 use crate::error::{Error, Result};
@@ -344,12 +344,19 @@ pub fn clean_answer(answer: &str) -> String {
             None => text.truncate(start),
         }
     }
-    let lines: Vec<&str> = text
-        .lines()
-        .filter(|l| !l.trim_start().starts_with("```"))
-        .collect();
+    // Drop a fence around the whole answer; fences inside it are kept (code in Markdown).
+    let mut lines: Vec<&str> = text.trim().lines().collect();
+    if lines
+        .first()
+        .is_some_and(|l| l.trim_start().starts_with("```"))
+    {
+        lines.remove(0);
+        if lines.last().is_some_and(|l| l.trim() == "```") {
+            lines.pop();
+        }
+    }
     let mut text = lines.join("\n").trim().to_string();
-    for label in ["commit message:", "message:", "summary:"] {
+    for label in ["commit message:", "message:", "summary:", "title:"] {
         if text.len() >= label.len() && text[..label.len()].eq_ignore_ascii_case(label) {
             text = text[label.len()..].trim_start().to_string();
         }
@@ -423,6 +430,274 @@ pub fn commit_message(
     Ok(CommitMessage {
         summary,
         description,
+        omitted: diff.omitted,
+        truncated: diff.truncated,
+    })
+}
+
+/// Something else the model can write.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum AiRequest {
+    /// A one-line message for a stash of every local change.
+    StashMessage,
+    /// What a commit does and why.
+    #[serde(rename_all = "camelCase")]
+    ExplainCommit { sha: String },
+    /// What the commits `from..=to` do together (`from` is the oldest one).
+    #[serde(rename_all = "camelCase")]
+    ExplainRange { from: String, to: String },
+    /// Title and description of a pull request merging `head` into `base`.
+    #[serde(rename_all = "camelCase")]
+    PullRequest { base: String, head: String },
+}
+
+/// Text written by the model.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct AiAnswer {
+    /// First line (stash message, pull request title); empty for explanations.
+    pub title: String,
+    /// Markdown body.
+    pub text: String,
+    pub omitted: Vec<OmittedFile>,
+    pub truncated: Vec<String>,
+}
+
+fn validate_rev(rev: &str) -> Result<()> {
+    if rev.is_empty() || rev.starts_with('-') || rev.contains(char::is_whitespace) {
+        return Err(Error::InvalidInput(format!("invalid revision: {rev}")));
+    }
+    Ok(())
+}
+
+const DIFF_FLAGS: [&str; 4] = [
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--find-renames",
+];
+
+fn git_text(git: &Git, repo: &Path, args: &[&str]) -> Result<String> {
+    Ok(git.command(args).cwd(repo).run()?.stdout)
+}
+
+fn subjects_of(git: &Git, repo: &Path, range: &str) -> Result<Vec<String>> {
+    Ok(git_text(
+        git,
+        repo,
+        &["log", "--no-merges", "-n", "60", "--format=%s", range],
+    )?
+    .lines()
+    .map(str::trim)
+    .filter(|s| !s.is_empty())
+    .map(String::from)
+    .collect())
+}
+
+fn bullet_list(title: &str, items: &[String]) -> String {
+    if items.is_empty() {
+        return String::new();
+    }
+    let mut out = format!("{title}:\n");
+    for item in items {
+        out.push_str(&format!("- {item}\n"));
+    }
+    out
+}
+
+fn omitted_list(diff: &PreparedDiff) -> String {
+    let items: Vec<String> = diff
+        .omitted
+        .iter()
+        .map(|f| {
+            let why = match f.reason {
+                OmitReason::Lockfile => "lock file",
+                OmitReason::Generated => "generated",
+                OmitReason::Binary => "binary",
+            };
+            format!("{} ({why})", f.path)
+        })
+        .collect();
+    bullet_list("Also changed (content not shown)", &items)
+}
+
+const SAME_LANGUAGE: &str = " Write in the same language as the commit messages.";
+
+/// The system prompt, the user prompt, the diff and the answer settings of `request`.
+fn build_request(
+    git: &Git,
+    repo: &Path,
+    request: &AiRequest,
+) -> Result<(String, String, PreparedDiff, ChatOptions)> {
+    let short = ChatOptions {
+        max_tokens: 120,
+        temperature: 0.2,
+        context: 12_288,
+    };
+    let long = ChatOptions {
+        max_tokens: 900,
+        temperature: 0.3,
+        context: 12_288,
+    };
+    Ok(match request {
+        AiRequest::StashMessage => {
+            let has_head = git
+                .command(["rev-parse", "-q", "--verify", "HEAD"])
+                .cwd(repo)
+                .run()
+                .is_ok();
+            let mut args = vec!["diff"];
+            args.extend(DIFF_FLAGS);
+            if has_head {
+                args.push("HEAD");
+            } else {
+                args.push("--cached");
+            }
+            let raw = git_text(git, repo, &args)?;
+            let untracked: Vec<String> = git_text(
+                git,
+                repo,
+                &["ls-files", "--others", "--exclude-standard", "-z"],
+            )?
+            .split('\0')
+            .filter(|p| !p.is_empty())
+            .take(50)
+            .map(String::from)
+            .collect();
+            if raw.trim().is_empty() && untracked.is_empty() {
+                return Err(Error::InvalidInput("there are no local changes".into()));
+            }
+            let diff = prepare_diff(&raw, DIFF_BUDGET);
+            let system = "You name git stashes. Reply with one line of at most 60 characters \
+                          saying what the work in progress is about, like a short commit \
+                          summary without a type prefix. No quotes, no preamble."
+                .to_string();
+            let user = format!(
+                "{}{}\nLocal changes:\n{}",
+                bullet_list("New files", &untracked),
+                omitted_list(&diff),
+                diff.text
+            );
+            (system, user, diff, short)
+        }
+        AiRequest::ExplainCommit { sha } => {
+            validate_rev(sha)?;
+            let message = git_text(git, repo, &["log", "-1", "--format=%B", sha])?;
+            let mut args = vec!["show", "--format=", "--first-parent", "-m"];
+            args.extend(DIFF_FLAGS);
+            args.push(sha);
+            let diff = prepare_diff(&git_text(git, repo, &args)?, DIFF_BUDGET);
+            let system = format!(
+                "You explain git commits to a developer reviewing them. Reply in Markdown: one \
+                 sentence on what the commit does and why, then a short bullet list of the \
+                 notable changes, then any risk worth checking (only if there is one). Be \
+                 concrete and brief; do not repeat the diff.{SAME_LANGUAGE}"
+            );
+            let user = format!(
+                "Commit message:\n{}\n\n{}\nChanges:\n{}",
+                message.trim(),
+                omitted_list(&diff),
+                diff.text
+            );
+            (system, user, diff, long)
+        }
+        AiRequest::ExplainRange { from, to } => {
+            validate_rev(from)?;
+            validate_rev(to)?;
+            let base = crate::commit::range_base(git, repo, from);
+            let subjects = subjects_of(git, repo, &format!("{base}..{to}"))
+                .or_else(|_| subjects_of(git, repo, to))?;
+            let mut args = vec!["diff"];
+            args.extend(DIFF_FLAGS);
+            args.extend([base.as_str(), to.as_str()]);
+            let diff = prepare_diff(&git_text(git, repo, &args)?, DIFF_BUDGET);
+            let system = format!(
+                "You explain a series of git commits to a developer. Reply in Markdown: one or \
+                 two sentences on what the series achieves, then a short bullet list of the \
+                 main changes, then any risk worth checking (only if there is one). Be concrete \
+                 and brief.{SAME_LANGUAGE}"
+            );
+            let user = format!(
+                "{}{}\nCombined changes:\n{}",
+                bullet_list("Commits, newest first", &subjects),
+                omitted_list(&diff),
+                diff.text
+            );
+            (system, user, diff, long)
+        }
+        AiRequest::PullRequest { base, head } => {
+            validate_rev(base)?;
+            validate_rev(head)?;
+            let merge_base = git_text(git, repo, &["merge-base", base, head])?
+                .trim()
+                .to_string();
+            let subjects = subjects_of(git, repo, &format!("{merge_base}..{head}"))?;
+            if subjects.is_empty() {
+                return Err(Error::InvalidInput(format!(
+                    "{head} has no commits that are not in {base}"
+                )));
+            }
+            let mut args = vec!["diff"];
+            args.extend(DIFF_FLAGS);
+            args.extend([merge_base.as_str(), head.as_str()]);
+            let diff = prepare_diff(&git_text(git, repo, &args)?, DIFF_BUDGET);
+            let system = format!(
+                "You write pull request descriptions. Reply with the title on the first line \
+                 (at most 72 characters, no prefix like 'Title:'), a blank line, then the \
+                 description in Markdown: a short paragraph on what changes and why, then a \
+                 bullet list of the main changes, then how to test it when that is clear from \
+                 the changes. No code fences around the whole answer.{SAME_LANGUAGE}"
+            );
+            let user = format!(
+                "Branch {head} into {base}.\n{}{}\nChanges:\n{}",
+                bullet_list("Commits, newest first", &subjects),
+                omitted_list(&diff),
+                diff.text
+            );
+            (system, user, diff, long)
+        }
+    })
+}
+
+/// Writes what `request` asks for; `on_text` gets the answer as it streams.
+pub fn write(
+    git: &Git,
+    repo: &Path,
+    provider: &AiProvider,
+    model: &str,
+    request: &AiRequest,
+    cancel: &CancelToken,
+    on_text: impl FnMut(&str),
+) -> Result<AiAnswer> {
+    let (system, user, diff, options) = build_request(git, repo, request)?;
+    let messages = [
+        ChatMessage {
+            role: "system",
+            content: system,
+        },
+        ChatMessage {
+            role: "user",
+            content: user,
+        },
+    ];
+    let answer = ai::chat(provider, model, &messages, options, cancel, on_text)?;
+    let (title, text) = match request {
+        AiRequest::StashMessage => {
+            let (title, _) = split_message(&answer);
+            (title.trim_end_matches('.').to_string(), String::new())
+        }
+        AiRequest::PullRequest { .. } => split_message(&answer),
+        _ => (String::new(), clean_answer(&answer)),
+    };
+    if title.is_empty() && text.is_empty() {
+        return Err(Error::Http("the model returned an empty answer".into()));
+    }
+    Ok(AiAnswer {
+        title,
+        text,
         omitted: diff.omitted,
         truncated: diff.truncated,
     })
