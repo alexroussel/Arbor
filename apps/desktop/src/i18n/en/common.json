@@ -1522,6 +1522,29 @@
       "ollama": "No model installed yet. Install one with ollama pull, then check again.",
       "openAiCompatible": "The server lists no model. Load one in the server, then check again."
     },
-    "notInstalled": "{{name}} (not installed)"
+    "notInstalled": "{{name}} (not installed)",
+    "latency": "Speed test",
+    "latencyHint": "Asks the model for a short answer and times it.",
+    "latencyRun": "Test",
+    "latencyRunning": "Waiting for the model… The first run also loads it into memory.",
+    "latencyResult": "First word after {{first}} s · {{speed}} tokens/s",
+    "latencyResultNoSpeed": "First word after {{first}} s · answered in {{total}} s",
+    "perTask": "Model per task",
+    "sameAsDefault": "Default model ({{name}})",
+    "tasks": {
+      "commit": "Commit and stash messages",
+      "explain": "Explanations of commits and branches",
+      "pullRequest": "Pull request titles and descriptions",
+      "conflict": "Conflict resolution"
+    },
+    "install": "Install a model",
+    "memory": "This computer has {{memory}} of memory. Larger models write better but need more.",
+    "memoryUnknown": "The memory of this computer is unknown: the recommendation assumes 8 GB.",
+    "recommended": "Recommended",
+    "suggestionHint": "{{download}} download · for {{memory}} of memory or more",
+    "tooLarge": "{{download}} download · needs {{memory}} of memory: likely slow on this computer",
+    "isInstalled": "Installed",
+    "installButton": "Install",
+    "installed": "{{name}} is installed."
   }
 }

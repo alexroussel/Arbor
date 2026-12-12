@@ -235,7 +235,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 - [x] Provider: Ollama (configurable URL) + local OpenAI-compatible servers; host must be
       local/private (warning otherwise); no cloud AI calls
-- [ ] Setup screen: detection, installed models, pull recommended model with progress,
+- [x] Setup screen: detection, installed models, pull recommended model with progress,
       model per task, latency test, RAM-based recommendations; global AI toggle
 - [ ] Features: commit message (Conventional Commits aware), explain commit / branch,
       stash message, PR title & description, conflict resolution suggestion per hunk,

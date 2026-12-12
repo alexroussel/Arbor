@@ -108,7 +108,13 @@ export interface RunningOp {
   label: string;
   phase?: string;
   percent?: number | null;
+  /** Detail of the current step ("1.2 / 4.7 GB"). */
+  line?: string;
 }
+
+/** AI features that can use their own model. */
+export type AiTask = "commit" | "explain" | "pullRequest" | "conflict";
+export const AI_TASKS: AiTask[] = ["commit", "explain", "pullRequest", "conflict"];
 
 interface UiState extends DiffPrefs {
   pullMode: PullMode;
@@ -179,6 +185,9 @@ interface UiState extends DiffPrefs {
   /** Model used for every AI feature; "" until one is picked. */
   aiModel: string;
   setAiModel: (model: string) => void;
+  /** Per-task model; a missing task uses `aiModel`. */
+  aiTaskModels: Partial<Record<AiTask, string>>;
+  setAiTaskModel: (task: AiTask, model: string | null) => void;
   setPanelWidth: (side: "left" | "right", width: number) => void;
   newTab: () => void;
   closeTab: (id: string) => void;
@@ -329,6 +338,13 @@ export const useUi = create<UiState>()(
       setAiProvider: (aiProvider) => set({ aiProvider }),
       aiModel: "",
       setAiModel: (aiModel) => set({ aiModel }),
+      aiTaskModels: {},
+      setAiTaskModel: (task, model) =>
+        set((s) => ({
+          aiTaskModels: model
+            ? { ...s.aiTaskModels, [task]: model }
+            : Object.fromEntries(Object.entries(s.aiTaskModels).filter(([k]) => k !== task)),
+        })),
       setPanelWidth: (side, width) =>
         set((s) =>
           side === "left"
@@ -504,6 +520,7 @@ export const useUi = create<UiState>()(
         aiEnabled: s.aiEnabled,
         aiProvider: s.aiProvider,
         aiModel: s.aiModel,
+        aiTaskModels: s.aiTaskModels,
       }),
     },
   ),

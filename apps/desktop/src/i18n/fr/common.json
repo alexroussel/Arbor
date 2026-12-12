@@ -1522,6 +1522,29 @@
       "ollama": "Aucun modèle installé. Installez-en un avec ollama pull, puis réessayez.",
       "openAiCompatible": "Le serveur ne liste aucun modèle. Chargez-en un dans le serveur, puis réessayez."
     },
-    "notInstalled": "{{name}} (non installé)"
+    "notInstalled": "{{name}} (non installé)",
+    "latency": "Test de vitesse",
+    "latencyHint": "Demande une réponse courte au modèle et la chronomètre.",
+    "latencyRun": "Tester",
+    "latencyRunning": "En attente du modèle… Le premier essai le charge aussi en mémoire.",
+    "latencyResult": "Premier mot après {{first}} s · {{speed}} jetons/s",
+    "latencyResultNoSpeed": "Premier mot après {{first}} s · réponse en {{total}} s",
+    "perTask": "Modèle par tâche",
+    "sameAsDefault": "Modèle par défaut ({{name}})",
+    "tasks": {
+      "commit": "Messages de commit et de stash",
+      "explain": "Explications de commits et de branches",
+      "pullRequest": "Titres et descriptions de pull requests",
+      "conflict": "Résolution de conflits"
+    },
+    "install": "Installer un modèle",
+    "memory": "Cet ordinateur a {{memory}} de mémoire. Les grands modèles écrivent mieux mais en demandent plus.",
+    "memoryUnknown": "La mémoire de cet ordinateur est inconnue : la recommandation suppose 8 GB.",
+    "recommended": "Recommandé",
+    "suggestionHint": "{{download}} à télécharger · pour {{memory}} de mémoire ou plus",
+    "tooLarge": "{{download}} à télécharger · demande {{memory}} de mémoire : sans doute lent sur cet ordinateur",
+    "isInstalled": "Installé",
+    "installButton": "Installer",
+    "installed": "{{name}} est installé."
   }
 }

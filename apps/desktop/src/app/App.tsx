@@ -88,6 +88,7 @@ export function App() {
                 label: current?.label ?? "",
                 phase: event.phase,
                 percent: event.percent,
+                line: event.line,
               });
               break;
             case "done":

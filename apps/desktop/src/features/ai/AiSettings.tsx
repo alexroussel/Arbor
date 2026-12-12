@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Monitor, Network, RefreshCw, XCircle } from "lucide-react";
@@ -7,8 +7,8 @@ import { inputClass } from "../../components/Dialog";
 import { AI_DEFAULT_URL, useUi } from "../../app/store";
 import { getBackend, unwrap, type AiModel, type AiProviderKind, type HostScope } from "../../ipc";
 import { useErrorMessage } from "../welcome/useRepoActions";
-
-export const aiStatusKey = (kind: AiProviderKind, url: string) => ["ai-status", kind, url] as const;
+import { aiStatusKey, gb, Row, selectClass } from "./parts";
+import { LatencyRow, ModelInstaller, TaskModels } from "./AiSetup";
 
 /** Server version and installed models; only asked once AI is on and the URL is acceptable. */
 export function useAiStatus(enabled = true) {
@@ -48,25 +48,8 @@ function useHostScope(url: string) {
 
 const acceptable = (scope: HostScope) => scope !== "public" && scope !== "invalid";
 
-const gb = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
-
 export const modelLabel = (m: AiModel) =>
   [m.name, m.parameterSize, m.size != null ? gb(m.size) : null].filter(Boolean).join(" · ");
-
-function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex min-h-12 items-center gap-4 border-b border-[var(--border)] py-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-fg-0">{label}</div>
-        {hint && <div className="text-[0.885rem] text-fg-2">{hint}</div>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-const selectClass =
-  "h-7 min-w-40 max-w-72 rounded-ui bg-bg-1 px-2 text-fg-0 ring-1 ring-line outline-none focus:ring-accent";
 
 function ScopeNote({ scope }: { scope: HostScope | undefined }) {
   const { t } = useTranslation();
@@ -242,6 +225,12 @@ export function AiSettings() {
               )}
             </select>
           </Row>
+
+          {status.data && models.length > 0 && <LatencyRow />}
+          {status.data && aiProvider.kind === "ollama" && (
+            <ModelInstaller installed={models.map((m) => m.name)} />
+          )}
+          {status.data && models.length > 1 && <TaskModels models={models} />}
         </>
       )}
     </div>
