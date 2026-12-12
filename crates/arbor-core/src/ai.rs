@@ -146,16 +146,16 @@ pub fn host_scope(url: &str) -> HostScope {
 
 /// A checked request target.
 struct Endpoint {
-    /// Base URL to request; over HTTP its host is the checked address.
+    /// Base URL to request, host name included (for TLS and the `Host` header).
     base: String,
-    /// `Host` header carrying the original name, when the URL was rewritten.
-    host_header: Option<String>,
+    /// The only addresses the connection may use: all checked to be local.
+    addrs: Vec<SocketAddr>,
 }
 
 /// Resolves the host and refuses anything that is not local (ADR-034).
 fn endpoint(url: &str) -> Result<Endpoint> {
     let p = parse(url).ok_or_else(|| Error::InvalidInput(format!("not an http(s) URL: {url}")))?;
-    // "localhost" is this machine whatever the resolver says.
+    // "localhost" names are this machine whatever the resolver says.
     let addrs: Vec<SocketAddr> = if is_localhost(&p.host) {
         vec![SocketAddr::from(([127, 0, 0, 1], p.port))]
     } else {
@@ -164,9 +164,9 @@ fn endpoint(url: &str) -> Result<Endpoint> {
             .map_err(|e| Error::Http(format!("cannot resolve {}: {e}", p.host)))?
             .collect()
     };
-    let first = *addrs
-        .first()
-        .ok_or_else(|| Error::Http(format!("cannot resolve {}", p.host)))?;
+    if addrs.is_empty() {
+        return Err(Error::Http(format!("cannot resolve {}", p.host)));
+    }
     if let Some(bad) = addrs.iter().find(|a| !is_local_ip(a.ip())) {
         return Err(Error::HostNotLocal(if bad.ip().to_string() == p.host {
             p.host
@@ -174,16 +174,10 @@ fn endpoint(url: &str) -> Result<Endpoint> {
             format!("{} ({})", p.host, bad.ip())
         }));
     }
-    if p.https {
-        // TLS needs the name: the address was checked just before.
-        return Ok(Endpoint {
-            base: format!("https://{}:{}{}", bracket(&p.host), p.port, p.path),
-            host_header: None,
-        });
-    }
+    let scheme = if p.https { "https" } else { "http" };
     Ok(Endpoint {
-        base: format!("http://{}{}", first, p.path),
-        host_header: Some(format!("{}:{}", bracket(&p.host), p.port)),
+        base: format!("{scheme}://{}:{}{}", bracket(&p.host), p.port, p.path),
+        addrs,
     })
 }
 
@@ -195,25 +189,58 @@ fn bracket(host: &str) -> String {
     }
 }
 
-/// HTTP client for local AI servers: no environment proxy, no redirects.
-fn agent(timeout: Duration) -> ureq::Agent {
-    ureq::Agent::config_builder()
+/// Hands ureq the checked addresses instead of resolving the name again, so DNS cannot
+/// answer differently between the check and the connection.
+#[derive(Debug)]
+struct PinnedResolver(Vec<SocketAddr>);
+
+impl ureq::unversioned::resolver::Resolver for PinnedResolver {
+    fn resolve(
+        &self,
+        _uri: &ureq::http::Uri,
+        _config: &ureq::config::Config,
+        _timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> std::result::Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let mut out = self.empty();
+        for addr in self.0.iter().filter(|a| is_local_ip(a.ip())).take(16) {
+            out.push(*addr);
+        }
+        if out.is_empty() {
+            return Err(ureq::Error::HostNotFound);
+        }
+        Ok(out)
+    }
+}
+
+/// HTTP client for one checked endpoint: pinned addresses, no environment proxy, no
+/// redirects.
+fn agent(ep: &Endpoint, timeout: Duration) -> ureq::Agent {
+    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+    let config = ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(0)
         .http_status_as_error(false)
         .timeout_global(Some(timeout))
         .user_agent(format!("{APP_NAME}/{}", env!("CARGO_PKG_VERSION")))
-        .build()
-        .into()
+        .tls_config(
+            TlsConfig::builder()
+                .provider(TlsProvider::NativeTls)
+                .root_certs(RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build();
+    ureq::Agent::with_parts(
+        config,
+        ureq::unversioned::transport::DefaultConnector::new(),
+        PinnedResolver(ep.addrs.clone()),
+    )
 }
 
 fn get_json(ep: &Endpoint, path: &str) -> Result<Value> {
-    let agent = agent(Duration::from_secs(10));
-    let mut req = agent.get(format!("{}{path}", ep.base));
-    if let Some(h) = &ep.host_header {
-        req = req.header("Host", h);
-    }
-    let mut resp = req.call().map_err(|e| Error::Http(e.to_string()))?;
+    let mut resp = agent(ep, Duration::from_secs(10))
+        .get(format!("{}{path}", ep.base))
+        .call()
+        .map_err(|e| Error::Http(e.to_string()))?;
     let status = resp.status();
     if !status.is_success() {
         return Err(Error::Http(format!("{path}: HTTP {}", status.as_u16())));
@@ -381,11 +408,31 @@ mod tests {
     }
 
     #[test]
-    fn http_targets_the_checked_address() {
-        let ep = endpoint("http://localhost:11434/").unwrap();
-        assert_eq!(ep.base, "http://127.0.0.1:11434");
-        assert_eq!(ep.host_header.as_deref(), Some("localhost:11434"));
+    fn connections_are_pinned_to_the_checked_addresses() {
+        use ureq::unversioned::resolver::Resolver;
+        let ep = endpoint("https://dev.localhost:8443/").unwrap();
+        assert_eq!(ep.base, "https://dev.localhost:8443");
+        assert_eq!(ep.addrs, [SocketAddr::from(([127, 0, 0, 1], 8443))]);
         let ep = endpoint("http://[::1]:8080/v1").unwrap();
         assert_eq!(ep.base, "http://[::1]:8080/v1");
+        // Whatever the URL names, the resolver only ever returns the checked addresses.
+        let pinned = PinnedResolver(ep.addrs.clone());
+        let got = pinned
+            .resolve(
+                &"http://example.com/".parse().unwrap(),
+                &ureq::config::Config::default(),
+                ureq::unversioned::transport::NextTimeout::default(),
+            )
+            .unwrap();
+        assert_eq!(got.iter().copied().collect::<Vec<_>>(), ep.addrs);
+        // A public address slipped into the list is never handed out.
+        let public = PinnedResolver(vec![SocketAddr::from(([8, 8, 8, 8], 80))]);
+        assert!(public
+            .resolve(
+                &"http://example.com/".parse().unwrap(),
+                &ureq::config::Config::default(),
+                ureq::unversioned::transport::NextTimeout::default(),
+            )
+            .is_err());
     }
 }

@@ -458,10 +458,12 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Decision**: the provider is a kind (Ollama or OpenAI-compatible) and a base URL, kept
   with the other preferences; AI is off until the user turns it on. Before every request
   the backend resolves the host and refuses the call unless every address is loopback or
-  private (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10). Over
-  plain HTTP the request goes to the checked address (the name only travels in the `Host`
-  header), so DNS cannot answer differently between the check and the call. Environment
-  proxies are ignored and redirects are not followed. The settings show a warning for a
-  name that is not obviously local and an error for a public address.
+  private (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10). The
+  connection is then pinned to those checked addresses (ureq gets a resolver that only
+  returns them), so DNS cannot answer differently between the check and the call, over HTTP
+  or HTTPS; the name is still used for TLS and the `Host` header. Names ending in
+  `localhost` always mean 127.0.0.1. Environment proxies are ignored and redirects are not
+  followed. The settings show a warning for a name that is not obviously local and an error
+  for a public address.
 - **Consequences**: no setting can reach a public AI service. A private server reached
   through a public address (a VPN that hands out public IPs, a tunnel) is refused.
