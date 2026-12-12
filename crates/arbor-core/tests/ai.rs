@@ -6,6 +6,7 @@ use std::sync::mpsc;
 use std::thread;
 
 use arbor_core::ai::{self, AiProvider, AiProviderKind};
+use arbor_core::git_exec::CancelToken;
 
 /// Serves `routes` (path → JSON body) for `requests` requests and reports each request line
 /// with its `Host` header.
@@ -23,11 +24,15 @@ fn serve(
             let mut first = String::new();
             reader.read_line(&mut first).unwrap();
             let mut host = String::new();
+            let mut length = 0usize;
             loop {
                 let mut line = String::new();
                 reader.read_line(&mut line).unwrap();
                 if line.trim().is_empty() {
                     break;
+                }
+                if let Some(n) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = n.trim().parse().unwrap();
                 }
                 if let Some(h) = line
                     .strip_prefix("Host: ")
@@ -36,6 +41,8 @@ fn serve(
                     host = h.trim().to_string();
                 }
             }
+            let mut body = vec![0; length];
+            std::io::Read::read_exact(&mut reader, &mut body).unwrap();
             let path = first.split_whitespace().nth(1).unwrap_or("").to_string();
             tx.send(format!("{path} {host}")).unwrap();
             let (status, body) = routes
@@ -120,4 +127,121 @@ fn server_errors_and_public_hosts_are_reported() {
     })
     .unwrap_err();
     assert_eq!(e.code(), "host_not_local", "{e}");
+}
+
+const PULL: &str = concat!(
+    "{\"status\":\"pulling manifest\"}\n",
+    "{\"status\":\"pulling 6a0746a1ec1a\",\"digest\":\"sha256:6a07\",\"total\":1000,\"completed\":250}\n",
+    "{\"status\":\"pulling 6a0746a1ec1a\",\"digest\":\"sha256:6a07\",\"total\":1000,\"completed\":1000}\n",
+    "{\"status\":\"verifying sha256 digest\"}\n",
+    "{\"status\":\"success\"}\n",
+);
+
+fn ollama(port: u16) -> AiProvider {
+    AiProvider {
+        kind: AiProviderKind::Ollama,
+        url: format!("http://127.0.0.1:{port}"),
+    }
+}
+
+#[test]
+fn pull_reports_progress_until_success() {
+    let (port, rx) = serve(&[("/api/pull", PULL)], 1);
+    let mut steps = Vec::new();
+    ai::pull(
+        &ollama(port),
+        "qwen2.5-coder:3b",
+        &CancelToken::new(),
+        |p| steps.push((p.status, p.completed, p.total)),
+    )
+    .unwrap();
+    assert_eq!(steps.len(), 5);
+    assert_eq!(
+        steps[1],
+        ("pulling 6a0746a1ec1a".into(), Some(250), Some(1000))
+    );
+    assert_eq!(steps[4].0, "success");
+    assert!(rx.recv().unwrap().starts_with("/api/pull "));
+}
+
+#[test]
+fn pull_errors_cancel_and_bad_names() {
+    let (port, _rx) = serve(
+        &[(
+            "/api/pull",
+            "{\"error\":\"pull model manifest: file does not exist\"}\n",
+        )],
+        1,
+    );
+    let e = ai::pull(&ollama(port), "nope:1b", &CancelToken::new(), |_| {}).unwrap_err();
+    assert!(e.to_string().contains("file does not exist"), "{e}");
+
+    let (port, _rx) = serve(&[("/api/pull", PULL)], 1);
+    let cancel = CancelToken::new();
+    let mut seen = 0;
+    let e = ai::pull(&ollama(port), "qwen2.5-coder:3b", &cancel, |_| {
+        seen += 1;
+        cancel.cancel();
+    })
+    .unwrap_err();
+    assert_eq!(e.code(), "cancelled");
+    assert_eq!(seen, 1);
+
+    let e = ai::pull(&ollama(1), "two words", &CancelToken::new(), |_| {}).unwrap_err();
+    assert_eq!(e.code(), "invalid_input");
+    let e = ai::pull(
+        &AiProvider {
+            kind: AiProviderKind::OpenAiCompatible,
+            url: "http://127.0.0.1:1/v1".into(),
+        },
+        "x",
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert_eq!(e.code(), "invalid_input");
+}
+
+#[test]
+fn latency_of_both_servers() {
+    let (port, _rx) = serve(
+        &[(
+            "/api/generate",
+            concat!(
+                "{\"response\":\"OK\",\"done\":false}\n",
+                "{\"response\":\"\",\"done\":true,\"eval_count\":20,\"eval_duration\":500000000}\n",
+            ),
+        )],
+        1,
+    );
+    let r = ai::latency(&ollama(port), "qwen2.5-coder:3b", &CancelToken::new()).unwrap();
+    assert_eq!(r.tokens_per_second, Some(40.0));
+    assert!(r.first_token_ms <= r.total_ms);
+
+    let (port, rx) = serve(
+        &[(
+            "/v1/chat/completions",
+            concat!(
+                "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n",
+                "data: {\"choices\":[{\"delta\":{\"content\":\"OK\"}}]}\n\n",
+                "data: [DONE]\n\n",
+            ),
+        )],
+        1,
+    );
+    let r = ai::latency(
+        &AiProvider {
+            kind: AiProviderKind::OpenAiCompatible,
+            url: format!("http://127.0.0.1:{port}"),
+        },
+        "gemma-3-4b",
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(r.tokens_per_second, None);
+    assert!(rx.recv().unwrap().starts_with("/v1/chat/completions "));
+
+    let (port, _rx) = serve(&[], 1);
+    let e = ai::latency(&ollama(port), "missing", &CancelToken::new()).unwrap_err();
+    assert_eq!(e.code(), "http_failed");
 }

@@ -467,3 +467,15 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   for a public address.
 - **Consequences**: no setting can reach a public AI service. A private server reached
   through a public address (a VPN that hands out public IPs, a tunnel) is refused.
+
+## ADR-035 — Suggested models follow the computer's memory
+
+- **Context**: the AI setup screen offers to install a model. Users rarely know which size
+  their machine can run, and a model that does not fit in memory is unusably slow.
+- **Decision**: a short built-in catalog of code models of growing size
+  (`qwen2.5-coder` 1.5b, 3b, 7b, 14b), each with the memory it needs. The largest one that
+  fits the physical memory is marked as recommended (8 GB is assumed when it is unknown).
+  Downloads go through Ollama's own `/api/pull`, only on a click, with progress and cancel.
+  OpenAI-compatible servers load models themselves: no install there.
+- **Consequences**: the catalog is updated by hand when better small models appear. Any
+  other Ollama model still works: everything installed is listed and selectable.

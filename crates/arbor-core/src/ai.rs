@@ -1,12 +1,14 @@
 //! Local AI providers: Ollama or a server with an OpenAI-compatible API. Requests only ever
 //! reach loopback or private addresses (ADR-034).
 
+use std::io::{BufRead, BufReader};
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::git_exec::CancelToken;
 use crate::{Error, Result, APP_NAME};
 
 /// Where Ollama listens by default.
@@ -214,13 +216,14 @@ impl ureq::unversioned::resolver::Resolver for PinnedResolver {
 
 /// HTTP client for one checked endpoint: pinned addresses, no environment proxy, no
 /// redirects.
-fn agent(ep: &Endpoint, timeout: Duration) -> ureq::Agent {
+fn agent(ep: &Endpoint, global: Option<Duration>, per_read: Option<Duration>) -> ureq::Agent {
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     let config = ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(0)
         .http_status_as_error(false)
-        .timeout_global(Some(timeout))
+        .timeout_global(global)
+        .timeout_per_read(per_read)
         .user_agent(format!("{APP_NAME}/{}", env!("CARGO_PKG_VERSION")))
         .tls_config(
             TlsConfig::builder()
@@ -237,7 +240,7 @@ fn agent(ep: &Endpoint, timeout: Duration) -> ureq::Agent {
 }
 
 fn get_json(ep: &Endpoint, path: &str) -> Result<Value> {
-    let mut resp = agent(ep, Duration::from_secs(10))
+    let mut resp = agent(ep, Some(Duration::from_secs(10)), None)
         .get(format!("{}{path}", ep.base))
         .call()
         .map_err(|e| Error::Http(e.to_string()))?;
@@ -332,9 +335,361 @@ fn sorted(mut s: AiStatus) -> AiStatus {
     s
 }
 
+/// Posts `body` and calls `on_line` for each non-empty line of the streamed answer
+/// (Ollama's NDJSON, or the `data: …` lines of server-sent events). Checks `cancel` between
+/// lines; `on_line` may stop early by returning `false`.
+fn post_lines(
+    ep: &Endpoint,
+    path: &str,
+    body: &Value,
+    per_read: Duration,
+    cancel: &CancelToken,
+    mut on_line: impl FnMut(&str) -> Result<bool>,
+) -> Result<()> {
+    let resp = agent(ep, None, Some(per_read))
+        .post(format!("{}{path}", ep.base))
+        .send_json(body)
+        .map_err(|e| Error::Http(e.to_string()))?;
+    let status = resp.status();
+    let mut reader = BufReader::new(resp.into_body().into_reader());
+    if !status.is_success() {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(
+            &mut std::io::Read::take(&mut reader, 64 * 1024),
+            &mut text,
+        );
+        return Err(Error::Http(match server_error(&text) {
+            Some(msg) => msg,
+            None => format!("{path}: HTTP {}", status.as_u16()),
+        }));
+    }
+    let mut line = String::new();
+    loop {
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        line.clear();
+        let n = reader
+            .read_line(&mut line)
+            .map_err(|e| Error::Http(e.to_string()))?;
+        if n == 0 {
+            return Ok(());
+        }
+        if line.len() > 1024 * 1024 {
+            return Err(Error::Http(format!("{path}: line too long")));
+        }
+        let trimmed = line.trim();
+        if !trimmed.is_empty() && !on_line(trimmed)? {
+            return Ok(());
+        }
+    }
+}
+
+/// `{"error": "…"}` or `{"error": {"message": "…"}}`, as Ollama and OpenAI-style servers send.
+fn server_error(text: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(text.trim()).ok()?;
+    let e = v.get("error")?;
+    e.as_str()
+        .map(String::from)
+        .or_else(|| str_of(e, "message"))
+}
+
+/// One step of a model download.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PullProgress {
+    /// Ollama's status: "pulling manifest", "pulling 6a0746a1ec1a", "verifying sha256 digest"…
+    pub status: String,
+    pub completed: Option<u64>,
+    pub total: Option<u64>,
+}
+
+/// Downloads a model into Ollama (the only provider that can). Ollama keeps partial
+/// downloads, so a cancelled pull resumes where it stopped.
+pub fn pull(
+    provider: &AiProvider,
+    model: &str,
+    cancel: &CancelToken,
+    mut on_progress: impl FnMut(PullProgress),
+) -> Result<()> {
+    if provider.kind != AiProviderKind::Ollama {
+        return Err(Error::InvalidInput(
+            "only Ollama can download models".into(),
+        ));
+    }
+    let model = model.trim();
+    if model.is_empty() || model.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(Error::InvalidInput(format!("not a model name: {model}")));
+    }
+    let ep = endpoint(&provider.url)?;
+    let mut done = false;
+    // Checking a large download can stay silent for a while.
+    post_lines(
+        &ep,
+        "/api/pull",
+        &serde_json::json!({ "model": model, "stream": true }),
+        Duration::from_secs(600),
+        cancel,
+        |line| {
+            let v: Value = serde_json::from_str(line)
+                .map_err(|e| Error::Http(format!("/api/pull: invalid JSON: {e}")))?;
+            if let Some(msg) = server_error(line) {
+                return Err(Error::Http(msg));
+            }
+            let status = str_of(&v, "status").unwrap_or_default();
+            done |= status == "success";
+            on_progress(PullProgress {
+                status,
+                completed: v.get("completed").and_then(Value::as_u64),
+                total: v.get("total").and_then(Value::as_u64),
+            });
+            Ok(true)
+        },
+    )?;
+    if done {
+        Ok(())
+    } else {
+        Err(Error::Http(
+            "/api/pull: the download stopped before the end".into(),
+        ))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct LatencyResult {
+    /// Until the first word of the answer, model loading included.
+    pub first_token_ms: f64,
+    pub total_ms: f64,
+    /// Generation speed once started, when the server tells.
+    pub tokens_per_second: Option<f64>,
+}
+
+/// Asks the model for a few words and times the answer.
+pub fn latency(provider: &AiProvider, model: &str, cancel: &CancelToken) -> Result<LatencyResult> {
+    const PROMPT: &str = "Reply with the single word OK.";
+    let start = Instant::now();
+    let mut first: Option<Duration> = None;
+    let mut speed = None;
+    let mut mark = |got_text: bool| {
+        if got_text && first.is_none() {
+            first = Some(start.elapsed());
+        }
+    };
+    // Loading a large model from disk can take a few minutes.
+    let per_read = Duration::from_secs(300);
+    match provider.kind {
+        AiProviderKind::Ollama => {
+            let ep = endpoint(&provider.url)?;
+            post_lines(
+                &ep,
+                "/api/generate",
+                &serde_json::json!({
+                    "model": model,
+                    "prompt": PROMPT,
+                    "stream": true,
+                    "options": { "num_predict": 8, "temperature": 0 },
+                }),
+                per_read,
+                cancel,
+                |line| {
+                    if let Some(msg) = server_error(line) {
+                        return Err(Error::Http(msg));
+                    }
+                    let v: Value = serde_json::from_str(line)
+                        .map_err(|e| Error::Http(format!("/api/generate: invalid JSON: {e}")))?;
+                    mark(
+                        v.get("response")
+                            .and_then(Value::as_str)
+                            .is_some_and(|t| !t.is_empty()),
+                    );
+                    if v.get("done").and_then(Value::as_bool) == Some(true) {
+                        let count = v.get("eval_count").and_then(Value::as_f64);
+                        let nanos = v.get("eval_duration").and_then(Value::as_f64);
+                        if let (Some(c), Some(n)) = (count, nanos) {
+                            if c > 0.0 && n > 0.0 {
+                                speed = Some(c / (n / 1e9));
+                            }
+                        }
+                        return Ok(false);
+                    }
+                    Ok(true)
+                },
+            )?;
+        }
+        AiProviderKind::OpenAiCompatible => {
+            let ep = endpoint(&openai_base(&provider.url))?;
+            post_lines(
+                &ep,
+                "/chat/completions",
+                &serde_json::json!({
+                    "model": model,
+                    "messages": [{ "role": "user", "content": PROMPT }],
+                    "stream": true,
+                    "max_tokens": 8,
+                    "temperature": 0,
+                }),
+                per_read,
+                cancel,
+                |line| {
+                    let Some(data) = line.strip_prefix("data:").map(str::trim) else {
+                        return Ok(true);
+                    };
+                    if data == "[DONE]" {
+                        return Ok(false);
+                    }
+                    if let Some(msg) = server_error(data) {
+                        return Err(Error::Http(msg));
+                    }
+                    let v: Value = serde_json::from_str(data).map_err(|e| {
+                        Error::Http(format!("/chat/completions: invalid JSON: {e}"))
+                    })?;
+                    let text = v
+                        .pointer("/choices/0/delta/content")
+                        .and_then(Value::as_str)
+                        .is_some_and(|t| !t.is_empty());
+                    mark(text);
+                    Ok(true)
+                },
+            )?;
+        }
+    }
+    let total = start.elapsed();
+    let first = first.unwrap_or(total);
+    Ok(LatencyResult {
+        first_token_ms: first.as_secs_f64() * 1000.0,
+        total_ms: total.as_secs_f64() * 1000.0,
+        tokens_per_second: speed,
+    })
+}
+
+/// Physical memory of this computer, in bytes.
+pub fn total_memory() -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        // SAFETY: MEMORYSTATUSEX is plain data; dwLength is set as the API requires.
+        unsafe {
+            let mut status: MEMORYSTATUSEX = std::mem::zeroed();
+            status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+            (GlobalMemoryStatusEx(&mut status) != 0).then_some(status.ullTotalPhys)
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("sysctl")
+            .args(["-n", "hw.memsize"])
+            .output()
+            .ok()?;
+        String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let info = std::fs::read_to_string("/proc/meminfo").ok()?;
+        let kb: u64 = info
+            .lines()
+            .find_map(|l| l.strip_prefix("MemTotal:"))?
+            .trim()
+            .trim_end_matches("kB")
+            .trim()
+            .parse()
+            .ok()?;
+        Some(kb * 1024)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ModelSuggestion {
+    /// Ollama model name, ready for [`pull`].
+    pub name: String,
+    /// Approximate download size, in bytes.
+    pub download: f64,
+    /// Memory this computer should have to run it comfortably, in bytes.
+    pub min_memory: f64,
+    /// Runs comfortably with this computer's memory.
+    pub fits: bool,
+    /// The one to pick: the largest that fits.
+    pub recommended: bool,
+}
+
+const GB: f64 = 1e9;
+const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+
+/// Code models of growing size: larger ones write better messages but need more memory.
+const CATALOG: &[(&str, f64, f64)] = &[
+    ("qwen2.5-coder:1.5b", 1.0 * GB, 4.0 * GIB),
+    ("qwen2.5-coder:3b", 1.9 * GB, 8.0 * GIB),
+    ("qwen2.5-coder:7b", 4.7 * GB, 16.0 * GIB),
+    ("qwen2.5-coder:14b", 9.0 * GB, 32.0 * GIB),
+];
+
+/// Models to suggest for this much memory (unknown: assume a common 8 GiB machine).
+pub fn suggestions(memory: Option<u64>) -> Vec<ModelSuggestion> {
+    // Machines report a little less than their nominal memory (reserved by firmware/GPU).
+    let memory = memory.map(|m| m as f64 * 1.06).unwrap_or(8.0 * GIB);
+    let best = CATALOG
+        .iter()
+        .rposition(|(_, _, min)| *min <= memory)
+        .unwrap_or(0);
+    CATALOG
+        .iter()
+        .enumerate()
+        .map(|(i, (name, download, min))| ModelSuggestion {
+            name: (*name).to_string(),
+            download: *download,
+            min_memory: *min,
+            fits: *min <= memory,
+            recommended: i == best,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suggestions_follow_memory() {
+        let pick = |gib: f64| {
+            suggestions(Some((gib * GIB) as u64))
+                .into_iter()
+                .find(|s| s.recommended)
+                .unwrap()
+                .name
+        };
+        assert_eq!(pick(4.0), "qwen2.5-coder:1.5b");
+        // 16 GB laptops report about 15.7 GiB.
+        assert_eq!(pick(15.7), "qwen2.5-coder:7b");
+        assert_eq!(pick(8.0), "qwen2.5-coder:3b");
+        assert_eq!(pick(64.0), "qwen2.5-coder:14b");
+        assert_eq!(pick(2.0), "qwen2.5-coder:1.5b");
+        let unknown = suggestions(None);
+        assert!(unknown
+            .iter()
+            .any(|s| s.recommended && s.name == "qwen2.5-coder:3b"));
+        assert!(!suggestions(Some((2.0 * GIB) as u64))[0].fits);
+    }
+
+    #[test]
+    fn memory_is_read() {
+        let m = total_memory().expect("total memory");
+        assert!(m > 512 * 1024 * 1024, "{m}");
+    }
+
+    #[test]
+    fn server_errors_are_read() {
+        assert_eq!(
+            server_error(r#"{"error":"model not found"}"#).as_deref(),
+            Some("model not found")
+        );
+        assert_eq!(
+            server_error(r#"{"error":{"message":"bad model","type":"x"}}"#).as_deref(),
+            Some("bad model")
+        );
+        assert_eq!(server_error("not json"), None);
+    }
 
     #[test]
     fn local_addresses() {
