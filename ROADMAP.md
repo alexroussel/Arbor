@@ -214,7 +214,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       account to try). Linear and Trello (bonus) not done.
 - [x] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary > Note: called "Inbox" in the app (ADR-030). GitHub, GitLab and Jira Cloud; GitHub query > checked with a real account (no item to show), groups against fake providers and the mock.
 - [x] Local workspaces: group repos, status table, fetch/pull all, clone all
-  (ADR-031: a workspace is a repository-manager project folder)
+      (ADR-031: a workspace is a repository-manager project folder)
 - [ ] Teams: who works on what, overlapping-files warning
 
 **AC Phase 3**
