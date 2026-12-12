@@ -5,6 +5,8 @@ import {
   Inbox,
   LayoutGrid,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Code,
   Copy,
   FolderGit2,
@@ -160,6 +162,63 @@ export function TabBar() {
       ?.querySelector<HTMLElement>(`[data-tab-index="${i}"]`)
       ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [activeTabId, tabs]);
+  // Which ends of the strip have tabs out of view: drives the edge fades and scroll arrows.
+  const [edges, setEdges] = useState({ left: false, right: false, hiddenLeft: 0, hiddenRight: 0 });
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const update = () => {
+      const box = strip.getBoundingClientRect();
+      let hiddenLeft = 0;
+      let hiddenRight = 0;
+      for (const el of strip.querySelectorAll<HTMLElement>("[data-tab-index]")) {
+        const r = el.getBoundingClientRect();
+        if (r.left < box.left - 1) hiddenLeft++;
+        else if (r.right > box.right + 1) hiddenRight++;
+      }
+      const next = {
+        left: strip.scrollLeft > 1,
+        right: strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1,
+        hiddenLeft,
+        hiddenRight,
+      };
+      setEdges((e) =>
+        e.left === next.left &&
+        e.right === next.right &&
+        e.hiddenLeft === hiddenLeft &&
+        e.hiddenRight === hiddenRight
+          ? e
+          : next,
+      );
+    };
+    update();
+    strip.addEventListener("scroll", update, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(strip);
+    return () => {
+      strip.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, [tabs]);
+  const overflowing = edges.left || edges.right;
+  const scrollStrip = (direction: 1 | -1) => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    strip.scrollBy({
+      left: direction * Math.max(120, strip.clientWidth * 0.75),
+      behavior: reduced ? "auto" : "smooth",
+    });
+  };
+  const fade = (side: boolean, from: string, to: string) =>
+    side ? `transparent ${from}, #000 ${to}` : `#000 ${from}`;
+  const mask = overflowing
+    ? `linear-gradient(to right, ${fade(edges.left, "0", "40px")}, ${
+        edges.right ? "#000 calc(100% - 40px), transparent 100%" : "#000 100%"
+      })`
+    : undefined;
+  const arrowClass =
+    "mb-1.5 flex h-7 w-6 shrink-0 items-center justify-center self-end rounded-ui text-fg-2 hover:bg-bg-3 hover:text-fg-0 disabled:pointer-events-none disabled:opacity-30";
   const endDrag = () => {
     drag.current = null;
     setDragging(null);
@@ -217,15 +276,29 @@ export function TabBar() {
         </Menu.Portal>
       </Menu.Root>
 
+      {overflowing && (
+        <Tip label={t("tabs.scrollLeft", { count: edges.hiddenLeft })}>
+          <button
+            onClick={() => scrollStrip(-1)}
+            disabled={!edges.left}
+            aria-label={t("tabs.scrollLeft", { count: edges.hiddenLeft })}
+            className={arrowClass}
+          >
+            <ChevronLeft size={15} />
+          </button>
+        </Tip>
+      )}
       {/* No visible scrollbar: it would take the strip's height and push the tabs up. The
-          mouse wheel scrolls the strip sideways and the active tab is kept in view. */}
+          mouse wheel or the arrows scroll the strip sideways, faded edges show that tabs are
+          out of view, and the active tab is kept in view. */}
       <div
         ref={stripRef}
         data-tauri-drag-region
         onWheel={(e) => {
           if (e.deltaX === 0 && e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY;
         }}
-        className="flex min-w-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]!"
+        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+        className="flex min-w-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden [scroll-padding-inline:40px] [scrollbar-width:none]!"
       >
         {tabs.map((tab, index) => {
           const active = tab.id === activeTabId;
@@ -350,16 +423,29 @@ export function TabBar() {
             </TabMenu>
           );
         })}
-        <Tip label={`${t("tabs.add")}  ${keysNewTab}`}>
+      </div>
+      {overflowing && (
+        <Tip label={t("tabs.scrollRight", { count: edges.hiddenRight })}>
           <button
-            onClick={newTab}
-            aria-label={t("tabs.add")}
-            className="mb-1.5 ml-1 flex h-7 w-7 items-center justify-center rounded-ui text-fg-2 hover:bg-bg-3 hover:text-fg-0"
+            onClick={() => scrollStrip(1)}
+            disabled={!edges.right}
+            aria-label={t("tabs.scrollRight", { count: edges.hiddenRight })}
+            className={arrowClass}
           >
-            <Plus size={15} />
+            <ChevronRight size={15} />
           </button>
         </Tip>
-      </div>
+      )}
+      {/* Outside the strip so it never scrolls out of view. */}
+      <Tip label={`${t("tabs.add")}  ${keysNewTab}`}>
+        <button
+          onClick={newTab}
+          aria-label={t("tabs.add")}
+          className="mb-1.5 ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center self-end rounded-ui text-fg-2 hover:bg-bg-3 hover:text-fg-0"
+        >
+          <Plus size={15} />
+        </button>
+      </Tip>
 
       <div data-tauri-drag-region className="min-w-[48px] flex-1" />
       <div className="flex items-center gap-1">

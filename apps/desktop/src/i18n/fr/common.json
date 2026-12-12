@@ -16,7 +16,11 @@
     "reveal": "Afficher dans l'explorateur",
     "copyPath": "Copier le chemin",
     "closeOthers": "Fermer les autres onglets",
-    "worktreeOf": "Worktree de {{name}}"
+    "worktreeOf": "Worktree de {{name}}",
+    "scrollLeft_one": "Onglets précédents ({{count}} masqué)",
+    "scrollLeft_other": "Onglets précédents ({{count}} masqués)",
+    "scrollRight_one": "Onglets suivants ({{count}} masqué)",
+    "scrollRight_other": "Onglets suivants ({{count}} masqués)"
   },
   "welcome": {
     "title": "Bienvenue dans Arbor",

@@ -16,7 +16,11 @@
     "reveal": "Show in file manager",
     "copyPath": "Copy path",
     "closeOthers": "Close other tabs",
-    "worktreeOf": "Worktree of {{name}}"
+    "worktreeOf": "Worktree of {{name}}",
+    "scrollLeft_one": "Show previous tabs ({{count}} hidden)",
+    "scrollLeft_other": "Show previous tabs ({{count}} hidden)",
+    "scrollRight_one": "Show next tabs ({{count}} hidden)",
+    "scrollRight_other": "Show next tabs ({{count}} hidden)"
   },
   "welcome": {
     "title": "Welcome to Arbor",
