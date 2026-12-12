@@ -1475,6 +1475,29 @@ pub async fn repo_summaries(
     .await
 }
 
+/// Who works on which remote branch updated in the last 30 days, and the files they change
+/// that the user changes too (from the fetched branches only, no network).
+#[tauri::command]
+#[specta::specta]
+pub async fn team_activity(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<arbor_core::team::TeamActivity> {
+    let git = state.git.clone();
+    blocking(move || {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        arbor_core::team::activity(
+            &git,
+            Path::new(&path),
+            Some(now - arbor_core::team::ACTIVE_WINDOW),
+        )
+    })
+    .await
+}
+
 /// Editors, terminals and diff tools installed on this machine.
 #[tauri::command]
 #[specta::specta]

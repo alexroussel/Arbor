@@ -820,6 +820,66 @@ export function createMockBackend(
       await delay(latency / 4);
       return ok(status());
     },
+    async teamActivity() {
+      await delay(latency);
+      const s = status();
+      const mine = [...new Set([...s.staged, ...s.unstaged].map((f) => f.path))].sort();
+      const branch = (
+        name: string,
+        commits: number,
+        ago: number,
+        files: string[],
+        coAuthors: string[] = [],
+        own = false,
+      ) => ({
+        name,
+        commits,
+        updated: nowSec - ago,
+        files,
+        fileCount: files.length,
+        overlaps: own ? [] : files.filter((f) => mine.includes(f)),
+        coAuthors,
+      });
+      const member = (name: string, isMe: boolean, branches: ReturnType<typeof branch>[]) => ({
+        name,
+        email: `${name.split(" ")[0]?.toLowerCase()}@example.invalid`,
+        isMe,
+        lastActive: Math.max(...branches.map((b) => b.updated)),
+        branches,
+      });
+      return ok({
+        base: "origin/main",
+        myFiles: mine,
+        members: [
+          member("Ada Lovegood", true, [
+            branch("origin/feature/sync", 4, 3_600, ["src/sync.ts", "src/tasks.ts"], [], true),
+          ]),
+          member("Brook Ito", false, [
+            branch("origin/feature/tags", 3, 2 * 3_600, [
+              "src/tags.ts",
+              "src/tasks.ts",
+              "src/ui/TagPill.tsx",
+            ]),
+          ]),
+          member("Dana Okafor", false, [
+            branch(
+              "origin/fix/due-date-timezone",
+              2,
+              26 * 3_600,
+              ["src/app.ts", "src/dates.ts"],
+              ["Emil Strand"],
+            ),
+            branch("origin/feature/reminders", 5, 4 * 86_400, [
+              "src/reminders.ts",
+              "src/notify.ts",
+            ]),
+          ]),
+          member("Cyrus Vale", false, [
+            branch("origin/release/0.3", 1, 9 * 86_400, ["CHANGELOG.md", "package.json"]),
+          ]),
+        ],
+      });
+    },
     async stagePaths(_path, paths) {
       if (paused) paused.conflicts = paused.conflicts.filter((c) => !paths.includes(c));
       wt.unstaged = move(wt.unstaged, wt.staged, paths);

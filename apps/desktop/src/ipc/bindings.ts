@@ -925,6 +925,18 @@ async repoSummaries(paths: string[]) : Promise<Result<RepoSummary[], IpcError>> 
 }
 },
 /**
+ * Who works on which remote branch updated in the last 30 days, and the files they change
+ * that the user changes too (from the fetched branches only, no network).
+ */
+async teamActivity(path: string) : Promise<Result<TeamActivity, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("team_activity", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Keeps the native snap layouts overlay over the app-drawn maximize button (Windows 11),
  * or hides it when `rect` is `None`.
  */
@@ -2554,6 +2566,58 @@ export type SubmoduleState =
  * Merge conflict on the submodule entry.
  */
 "conflict"
+export type TeamActivity = { 
+/**
+ * The branch others' work is compared with (`origin/main`), `None` when there is none.
+ */
+base: string | null; 
+/**
+ * Files the user changes: uncommitted changes and the current branch's own commits.
+ */
+myFiles: string[]; 
+/**
+ * Most recently active first, the user first of all.
+ */
+members: TeamMember[] }
+export type TeamBranch = { 
+/**
+ * Short remote branch name: `origin/feature/login`.
+ */
+name: string; 
+/**
+ * Commits not in the base branch (merges left out).
+ */
+commits: number; 
+/**
+ * Unix seconds of the branch tip.
+ */
+updated: number; 
+/**
+ * Files the branch changes, sorted (at most 200).
+ */
+files: string[]; fileCount: number; 
+/**
+ * Files the user changes too. Always empty for the user's own branches and the
+ * branch the current one tracks.
+ */
+overlaps: string[]; 
+/**
+ * Other people with commits on the branch.
+ */
+coAuthors: string[] }
+export type TeamMember = { name: string; email: string; 
+/**
+ * The author is the user (`user.email`).
+ */
+isMe: boolean; 
+/**
+ * Unix seconds of their latest commit on these branches.
+ */
+lastActive: number; 
+/**
+ * Most recently updated first.
+ */
+branches: TeamBranch[] }
 /**
  * Emitted as `terminal-exit` once the shell of an integrated terminal ends.
  */
