@@ -431,3 +431,21 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: about 30 px of height given back. The overlay is Windows-only code
   (`snap.rs`, `windows-sys`), no third-party plugin. With many tabs the free area to grab the
   window can shrink to about 48 px. macOS and Linux were not tried on a machine yet.
+
+## ADR-033 — Teams are read from the remote branches, not from a service
+
+- **Context**: the roadmap asks to see who works on what and to warn about files being
+  changed in parallel. Hosting services have no common "team activity" API, and Arbor sends
+  no network request without a user action.
+- **Decision**: team activity is computed locally from the fetched remote branches. Each
+  remote branch updated in the last 30 days (60 at most) that has commits not in the base
+  branch (the remote's `HEAD`, else `main` or `master`) belongs to the author of most of
+  those commits, merges left out. Its files are the files those commits touch. The user's
+  own files are the uncommitted changes plus the files the current branch changed since the
+  base. A file the user changes that a teammate's branch also changes is an overlap: the
+  left panel's Teams section marks the branch and the commit panel shows a warning. The
+  user's own branches (by `user.email`) are listed but never warn, nor does the branch the
+  current one tracks.
+- **Consequences**: the data is as fresh as the last fetch (auto-fetch keeps it current)
+  and costs one `git log` per branch, four at a time. Work that was never pushed is
+  invisible, and the same person with two emails shows twice.

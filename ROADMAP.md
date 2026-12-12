@@ -80,7 +80,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [~] Sections: Local, Remote, Pull Requests, Issues, Teams (phase 3), Tags, Stashes,
   Submodules, Worktrees; collapsible, resizable, hideable, maximize on double-click, counters > Note: Local, Remote, Worktrees, Tags, Stashes, Submodules (shown when there are some) with
   counters, collapsible; worktrees can be created, opened in a tab, removed or pruned; submodules
-  initialized/updated or opened. PRs, Issues, Teams come with phase 3.
+  initialized/updated or opened. PRs, Issues and Teams sections came with phase 3.
 - [x] Folder tree for `/` branches, collapsed state persisted
 - [x] Multi-select delete with confirmation listing the branches (Ctrl/Cmd or Shift + click in the left panel; undone in one step)
 - [x] "+" button on each section header
@@ -215,7 +215,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Launchpad: PRs and issues across repos grouped by state, filters, pin, snooze, status-bar summary > Note: called "Inbox" in the app (ADR-030). GitHub, GitLab and Jira Cloud; GitHub query > checked with a real account (no item to show), groups against fake providers and the mock.
 - [x] Local workspaces: group repos, status table, fetch/pull all, clone all
       (ADR-031: a workspace is a repository-manager project folder)
-- [ ] Teams: who works on what, overlapping-files warning
+- [x] Teams: who works on what, overlapping-files warning
+      (ADR-033: read from the fetched remote branches; Teams section in the left panel,
+      warning banner in the commit panel)
 
 **AC Phase 3**
 
