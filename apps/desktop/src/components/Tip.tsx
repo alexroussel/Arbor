@@ -17,7 +17,9 @@ export function Tip({
         <Tooltip.Content
           side={side}
           sideOffset={6}
-          className="z-50 max-w-xs rounded-ui bg-bg-4 px-2 py-1 text-[0.923rem] text-fg-0 shadow-ui"
+          collisionPadding={8}
+          // Long unbroken text (paths, URLs) wraps anywhere instead of spilling out of the box.
+          className="z-50 max-w-xs rounded-ui bg-bg-4 px-2 py-1 text-[0.923rem] [overflow-wrap:anywhere] text-fg-0 shadow-ui"
         >
           {label}
         </Tooltip.Content>
