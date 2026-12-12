@@ -8,6 +8,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { getBackend, unwrap } from "../../ipc";
 import { completeGit, LineTracker, runsGit } from "./line";
+import { EarlyEvents } from "./early";
 
 export interface TermSession {
   key: string;
@@ -61,23 +62,27 @@ export function setRepoHooks(repo: string, h: RepoHooks) {
   hooks.set(repo, h);
 }
 
+function ended(s: InternalSession, code: number | null) {
+  s.exited = true;
+  s.term.write(`\r\n\x1b[2m[exit ${code ?? "?"}]\x1b[0m\r\n`);
+  changed();
+}
+
+const early = new EarlyEvents();
 let wired: Promise<void> | undefined;
 /** Routes backend terminal events to their sessions (once). */
 function wire() {
   wired ??= getBackend().then(async (b) => {
     await b.onTerminalOutput(({ id, data }) => {
       const s = sessions.find((x) => x.id === id);
-      if (s) {
-        s.term.write(data);
-        s.output();
-      }
+      if (!s) return early.addOutput(id, data);
+      s.term.write(data);
+      s.output();
     });
     await b.onTerminalExit(({ id, code }) => {
       const s = sessions.find((x) => x.id === id);
-      if (!s) return;
-      s.exited = true;
-      s.term.write(`\r\n\x1b[2m[exit ${code ?? "?"}]\x1b[0m\r\n`);
-      changed();
+      if (s) ended(s, code);
+      else early.addExit(id, code);
     });
   });
   return wired;
@@ -162,9 +167,17 @@ export async function createSession(
       void commands.terminalResize(session.id, cols, rows);
   });
   try {
-    session.id = unwrap(
+    const id = unwrap(
       await commands.terminalOpen(cwd, shell, Math.max(term.cols, 20), Math.max(term.rows, 5)),
     );
+    session.id = id;
+    // What the shell printed before its id was known; xterm answers its queries from here.
+    const before = early.take(id);
+    if (before.output) {
+      term.write(before.output);
+      session.output();
+    }
+    if (before.exited) ended(session, before.code);
   } catch (e) {
     session.exited = true;
     term.write(`\x1b[31m${e instanceof Error ? e.message : String(e)}\x1b[0m\r\n`);
