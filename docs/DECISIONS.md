@@ -449,3 +449,19 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: the data is as fresh as the last fetch (auto-fetch keeps it current)
   and costs one `git log` per branch, four at a time. Work that was never pushed is
   invisible, and the same person with two emails shows twice.
+
+## ADR-034 — AI providers are local or private hosts only
+
+- **Context**: phase 4 brings AI features that must run 100 % locally: Ollama or a local
+  server with an OpenAI-compatible API (LM Studio, llama.cpp, vLLM…). A typo or a pasted
+  URL must never send code to a cloud service.
+- **Decision**: the provider is a kind (Ollama or OpenAI-compatible) and a base URL, kept
+  with the other preferences; AI is off until the user turns it on. Before every request
+  the backend resolves the host and refuses the call unless every address is loopback or
+  private (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10). Over
+  plain HTTP the request goes to the checked address (the name only travels in the `Host`
+  header), so DNS cannot answer differently between the check and the call. Environment
+  proxies are ignored and redirects are not followed. The settings show a warning for a
+  name that is not obviously local and an error for a public address.
+- **Consequences**: no setting can reach a public AI service. A private server reached
+  through a public address (a VPN that hands out public IPs, a tunnel) is refused.

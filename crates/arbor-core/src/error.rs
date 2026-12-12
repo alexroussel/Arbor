@@ -34,6 +34,8 @@ pub enum Error {
     Storage(String),
     #[error("request failed: {0}")]
     Http(String),
+    #[error("{0} is not a local or private address; only local AI servers are allowed")]
+    HostNotLocal(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -57,6 +59,7 @@ impl Error {
             Error::NotFastForward(_) => "not_fast_forward",
             Error::Storage(_) => "storage",
             Error::Http(_) => "http_failed",
+            Error::HostNotLocal(_) => "host_not_local",
             Error::Io(_) => "io",
         }
     }
