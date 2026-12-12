@@ -510,3 +510,15 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   nothing is staged until the user presses "Mark resolved".
 - **Consequences**: the user always reviews the merged file before it is staged. Other
   conflicts in the context are shown from our side only, so the prompt stays small.
+
+## ADR-038 — Lane focus starts on the ref labels only
+
+- **Context**: hovering anywhere on a row that carries a branch or tag faded the other
+  lanes of the graph. Moving the pointer down the list made the graph flicker, and only the
+  graph faded while the rest of the row stayed bright.
+- **Decision**: the focus starts only while the pointer is over the labels in the
+  BRANCH / TAG column. Rows off the hovered label's lane fade as a whole: graph, other
+  labels, message, author and date. A row belongs to the branch when it is on the same lane
+  (same colour), the rule the graph already used. The "Work in progress" row never fades.
+- **Consequences**: hovering a commit message no longer changes the graph. Commits of the
+  branch drawn on another lane (merged-in history) fade too.
