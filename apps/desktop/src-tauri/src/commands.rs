@@ -1635,6 +1635,46 @@ pub async fn ai_commit_message(
     .await
 }
 
+/// Writes a stash message, an explanation or a pull request text, streamed as `ai-text`.
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_write(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    provider: arbor_core::ai::AiProvider,
+    model: String,
+    request: arbor_core::ai_text::AiRequest,
+) -> IpcResult<arbor_core::ai_text::AiAnswer> {
+    let git = state.git.clone();
+    let events = app.clone();
+    let id = op_id.clone();
+    let label = match &request {
+        arbor_core::ai_text::AiRequest::StashMessage => "write stash message",
+        arbor_core::ai_text::AiRequest::PullRequest { .. } => "write pull request",
+        _ => "explain changes",
+    };
+    run_tracked_op(&app, &state, op_id, label.into(), move |token, _| {
+        arbor_core::ai_text::write(
+            &git,
+            &PathBuf::from(path),
+            &provider,
+            &model,
+            &request,
+            token,
+            |text| {
+                let _ = AiText {
+                    op_id: id.clone(),
+                    text: text.to_string(),
+                }
+                .emit(&events);
+            },
+        )
+    })
+    .await
+}
+
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AiSuggestions {

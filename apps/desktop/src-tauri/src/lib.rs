@@ -114,6 +114,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::ai_pull_model,
             commands::ai_latency,
             commands::ai_commit_message,
+            commands::ai_write,
             commands::ai_suggestions,
             commands::snap_overlay,
             commands::issue_links,

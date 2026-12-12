@@ -987,6 +987,17 @@ async aiCommitMessage(opId: string, path: string, provider: AiProvider, model: s
 }
 },
 /**
+ * Writes a stash message, an explanation or a pull request text, streamed as `ai-text`.
+ */
+async aiWrite(opId: string, path: string, provider: AiProvider, model: string, request: AiRequest) : Promise<Result<AiAnswer, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ai_write", { opId, path, provider, model, request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Models to install, sized for this computer's memory. No network access.
  */
 async aiSuggestions() : Promise<AiSuggestions> {
@@ -1649,6 +1660,18 @@ branch: string;
  * Create `branch` at `start` (default HEAD) instead of checking out an existing one.
  */
 create: boolean; start: string | null }
+/**
+ * Text written by the model.
+ */
+export type AiAnswer = { 
+/**
+ * First line (stash message, pull request title); empty for explanations.
+ */
+title: string; 
+/**
+ * Markdown body.
+ */
+text: string; omitted: OmittedFile[]; truncated: string[] }
 export type AiModel = { name: string; 
 /**
  * Bytes on disk, when the server tells.
@@ -1664,6 +1687,26 @@ export type AiProvider = { kind: AiProviderKind;
  */
 url: string }
 export type AiProviderKind = "ollama" | "openAiCompatible"
+/**
+ * Something else the model can write.
+ */
+export type AiRequest = 
+/**
+ * A one-line message for a stash of every local change.
+ */
+{ kind: "stashMessage" } | 
+/**
+ * What a commit does and why.
+ */
+{ kind: "explainCommit"; sha: string } | 
+/**
+ * What the commits `from..=to` do together (`from` is the oldest one).
+ */
+{ kind: "explainRange"; from: string; to: string } | 
+/**
+ * Title and description of a pull request merging `head` into `base`.
+ */
+{ kind: "pullRequest"; base: string; head: string }
 export type AiStatus = { 
 /**
  * Server version (Ollama only).
