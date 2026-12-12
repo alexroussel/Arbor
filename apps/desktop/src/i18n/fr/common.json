@@ -132,7 +132,8 @@
     "no_upstream": "Cette branche n'a pas de branche distante.",
     "push_rejected": "Le remote a refusé le push.",
     "not_fast_forward": "Cette branche et sa branche distante ont divergé : basculez dessus pour fusionner ou rebaser.",
-    "http_failed": "Le service est injoignable ou a donné une réponse inattendue."
+    "http_failed": "Le service est injoignable ou a donné une réponse inattendue.",
+    "host_not_local": "Seuls les serveurs d’IA locaux sont autorisés : cette adresse est publique."
   },
   "commands": {
     "newTab": "Nouvel onglet",
@@ -1491,5 +1492,36 @@
     "moreFiles_other": "et {{count}} autres",
     "overlapBanner_one": "{{count}} fichier que vous modifiez est aussi modifié par {{names}}",
     "overlapBanner_other": "{{count}} fichiers que vous modifiez sont aussi modifiés par {{names}}"
+  },
+  "ai": {
+    "enable": "Utiliser l’IA locale",
+    "enableHint": "Les requêtes vont uniquement à un serveur sur cet ordinateur ou votre réseau local, jamais à un service cloud.",
+    "provider": "Serveur",
+    "providerHint": {
+      "ollama": "Ollama exécute les modèles sur cet ordinateur.",
+      "openAiCompatible": "LM Studio, llama.cpp, vLLM ou tout serveur avec une API compatible OpenAI."
+    },
+    "openAiCompatible": "Serveur compatible OpenAI",
+    "url": "Adresse",
+    "defaultUrl": "Par défaut",
+    "scope": {
+      "loopback": "Cet ordinateur.",
+      "private": "Un ordinateur de votre réseau local.",
+      "name": "Utilisée seulement si ce nom désigne cet ordinateur ou votre réseau local.",
+      "public": "Les adresses publiques sont refusées : seuls les serveurs d’IA locaux sont autorisés.",
+      "invalid": "Saisissez une adresse commençant par http:// ou https://."
+    },
+    "server": "État",
+    "check": "Vérifier",
+    "connected_one": "Connecté à {{server}} · {{count}} modèle",
+    "connected_other": "Connecté à {{server}} · {{count}} modèles",
+    "startOllama": "Vérifiez qu’Ollama est lancé, puis réessayez.",
+    "model": "Modèle",
+    "modelHint": "Utilisé par toutes les fonctions d’IA.",
+    "noModels": {
+      "ollama": "Aucun modèle installé. Installez-en un avec ollama pull, puis réessayez.",
+      "openAiCompatible": "Le serveur ne liste aucun modèle. Chargez-en un dans le serveur, puis réessayez."
+    },
+    "notInstalled": "{{name}} (non installé)"
   }
 }

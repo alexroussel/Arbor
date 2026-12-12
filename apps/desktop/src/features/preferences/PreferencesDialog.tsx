@@ -39,6 +39,7 @@ import { ProfilesEditor } from "../profiles/ProfilesEditor";
 import { IntegrationsEditor } from "../integrations/IntegrationsEditor";
 import { useSshKeyDialog } from "../signing/SshKeyDialog";
 import { Button } from "@arbor/ui";
+import { AiSettings } from "../ai/AiSettings";
 import type { SignatureFormat } from "../../ipc";
 
 const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
@@ -53,7 +54,7 @@ const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "terminal", icon: SquareTerminal },
   { id: "externalTools", icon: Wrench },
   { id: "integrations", icon: Plug },
-  { id: "ai", icon: Bot, later: true },
+  { id: "ai", icon: Bot },
 ];
 
 interface Row {
@@ -546,6 +547,8 @@ export function PreferencesDialog() {
                 <ProfilesEditor />
               ) : current?.id === "integrations" ? (
                 <IntegrationsEditor />
+              ) : current?.id === "ai" ? (
+                <AiSettings />
               ) : current?.later ? (
                 <p className="pt-2 text-fg-2">{t("prefs.later")}</p>
               ) : (

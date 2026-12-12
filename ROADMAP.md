@@ -233,7 +233,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ## Phase 4 — 100 % local AI (Ollama) and agent sessions
 
-- [ ] Provider: Ollama (configurable URL) + local OpenAI-compatible servers; host must be
+- [x] Provider: Ollama (configurable URL) + local OpenAI-compatible servers; host must be
       local/private (warning otherwise); no cloud AI calls
 - [ ] Setup screen: detection, installed models, pull recommended model with progress,
       model per task, latency test, RAM-based recommendations; global AI toggle

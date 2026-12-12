@@ -132,7 +132,8 @@
     "no_upstream": "This branch has no upstream on the remote.",
     "push_rejected": "The remote rejected the push.",
     "not_fast_forward": "This branch and its upstream have diverged: check it out to merge or rebase.",
-    "http_failed": "The service could not be reached or gave an unexpected answer."
+    "http_failed": "The service could not be reached or gave an unexpected answer.",
+    "host_not_local": "Only local AI servers are allowed: this address is public."
   },
   "commands": {
     "newTab": "New tab",
@@ -1491,5 +1492,36 @@
     "moreFiles_other": "and {{count}} more",
     "overlapBanner_one": "{{count}} file you changed is also being changed by {{names}}",
     "overlapBanner_other": "{{count}} files you changed are also being changed by {{names}}"
+  },
+  "ai": {
+    "enable": "Use local AI",
+    "enableHint": "Requests only go to a server on this computer or your local network, never to a cloud service.",
+    "provider": "Server",
+    "providerHint": {
+      "ollama": "Ollama runs models on this computer.",
+      "openAiCompatible": "LM Studio, llama.cpp, vLLM or any server with an OpenAI-compatible API."
+    },
+    "openAiCompatible": "OpenAI-compatible server",
+    "url": "Address",
+    "defaultUrl": "Default",
+    "scope": {
+      "loopback": "This computer.",
+      "private": "A computer on your local network.",
+      "name": "Only used if this name points to this computer or your local network.",
+      "public": "Public addresses are refused: only local AI servers are allowed.",
+      "invalid": "Enter an address starting with http:// or https://."
+    },
+    "server": "Status",
+    "check": "Check",
+    "connected_one": "Connected to {{server}} · {{count}} model",
+    "connected_other": "Connected to {{server}} · {{count}} models",
+    "startOllama": "Make sure Ollama is running, then check again.",
+    "model": "Model",
+    "modelHint": "Used by every AI feature.",
+    "noModels": {
+      "ollama": "No model installed yet. Install one with ollama pull, then check again.",
+      "openAiCompatible": "The server lists no model. Load one in the server, then check again."
+    },
+    "notInstalled": "{{name}} (not installed)"
   }
 }

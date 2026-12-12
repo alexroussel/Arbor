@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { PullMode, RepoInfo, ToolKind } from "../ipc";
+import type { AiProvider, AiProviderKind, PullMode, RepoInfo, ToolKind } from "../ipc";
 
 export const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3] as const;
 export type Theme = "dark" | "light" | "high-contrast";
@@ -171,6 +171,14 @@ interface UiState extends DiffPrefs {
   /** Shell program of the integrated terminal; empty for the system default. */
   terminalShell: string;
   setTerminalShell: (shell: string) => void;
+  /** Local AI (ADR-034): off until the user turns it on. */
+  aiEnabled: boolean;
+  setAiEnabled: (on: boolean) => void;
+  aiProvider: AiProvider;
+  setAiProvider: (provider: AiProvider) => void;
+  /** Model used for every AI feature; "" until one is picked. */
+  aiModel: string;
+  setAiModel: (model: string) => void;
   setPanelWidth: (side: "left" | "right", width: number) => void;
   newTab: () => void;
   closeTab: (id: string) => void;
@@ -207,6 +215,12 @@ export function nearestZoomIndex(zoom: number): number {
   });
   return best;
 }
+
+/** Mirrors `arbor_core::ai::{OLLAMA_URL, OPENAI_COMPATIBLE_URL}`. */
+export const AI_DEFAULT_URL: Record<AiProviderKind, string> = {
+  ollama: "http://127.0.0.1:11434",
+  openAiCompatible: "http://127.0.0.1:1234/v1",
+};
 
 export const useUi = create<UiState>()(
   persist(
@@ -309,6 +323,12 @@ export const useUi = create<UiState>()(
       setTerminalHeight: (height) => set((s) => ({ terminal: { ...s.terminal, height } })),
       terminalShell: "",
       setTerminalShell: (terminalShell) => set({ terminalShell }),
+      aiEnabled: false,
+      setAiEnabled: (aiEnabled) => set({ aiEnabled }),
+      aiProvider: { kind: "ollama", url: AI_DEFAULT_URL.ollama },
+      setAiProvider: (aiProvider) => set({ aiProvider }),
+      aiModel: "",
+      setAiModel: (aiModel) => set({ aiModel }),
       setPanelWidth: (side, width) =>
         set((s) =>
           side === "left"
@@ -481,6 +501,9 @@ export const useUi = create<UiState>()(
         rightPanel: s.rightPanel,
         terminal: s.terminal,
         terminalShell: s.terminalShell,
+        aiEnabled: s.aiEnabled,
+        aiProvider: s.aiProvider,
+        aiModel: s.aiModel,
       }),
     },
   ),
