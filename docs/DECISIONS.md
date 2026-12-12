@@ -414,3 +414,20 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: no new storage. A workspace never runs merges or rebases on its own;
   the user opens the repository to resolve a diverged branch. Renaming or deleting a folder
   renames or closes its workspace tabs.
+
+## ADR-032 — No native title bar: the tab bar is the title bar
+
+- **Context**: the native Windows title bar took a row above the tab bar for nothing but the
+  window title and its three buttons.
+- **Decision**: the main window has no decorations on Windows and Linux. The tab bar is the
+  title bar: its empty parts move the window (WebView2 `app-region` on Windows, so Windows
+  itself drags, maximizes on double-click and snaps; Tauri's `data-tauri-drag-region`
+  elsewhere), and the app draws minimize, maximize/restore and close on its right. To keep
+  Windows 11 snap layouts on the maximize button, a small native child window sits over the
+  drawn button: it answers `WM_NCHITTEST` with `HTMAXBUTTON`, maximizes or restores on click
+  and reports hover to the page. The page sends the button's box whenever the layout or the
+  zoom changes. macOS keeps its traffic lights over the tab bar (overlay title bar style), with
+  room left for them.
+- **Consequences**: about 30 px of height given back. The overlay is Windows-only code
+  (`snap.rs`, `windows-sys`), no third-party plugin. With many tabs the free area to grab the
+  window can shrink to about 48 px. macOS and Linux were not tried on a machine yet.
