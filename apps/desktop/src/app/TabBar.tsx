@@ -28,6 +28,7 @@ import { promptDialog } from "../components/Prompt";
 import { toast } from "../components/Toaster";
 import { revealInFileManager } from "../lib/openUrl";
 import { useShortcut } from "./useShortcut";
+import { PathText } from "../components/PathText";
 import { ProfileMenu } from "../features/profiles/ProfileMenu";
 import { openInTool, useDefaultTool } from "../features/tools/useExternalTools";
 
@@ -403,9 +404,10 @@ export function TabBar() {
               {tab.kind === "repo" ? (
                 <span className="flex">
                   <Tip
+                    wide
                     label={
                       <span>
-                        <span className="font-mono">{tab.repo.path}</span>
+                        <PathText path={tab.repo.path} />
                         {tab.repo.worktreeOf && (
                           <span className="block text-fg-2">
                             {t("tabs.worktreeOf", { name: baseName(tab.repo.worktreeOf) })}
