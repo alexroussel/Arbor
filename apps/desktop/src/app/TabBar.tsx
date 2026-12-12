@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Inbox,
@@ -151,6 +151,14 @@ export function TabBar() {
     });
     return i < 0 ? els.length : i;
   };
+  // Keep the active tab in view when it changes or a tab is added.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const i = tabs.findIndex((x) => x.id === activeTabId);
+    strip
+      ?.querySelector<HTMLElement>(`[data-tab-index="${i}"]`)
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [activeTabId, tabs]);
   const endDrag = () => {
     drag.current = null;
     setDragging(null);
@@ -158,7 +166,10 @@ export function TabBar() {
   };
 
   return (
-    <header className="flex h-10 shrink-0 items-stretch gap-1 bg-bg-0 pr-2 pl-1.5" role="tablist">
+    <header
+      className="flex h-[40px] shrink-0 items-stretch gap-1 bg-bg-0 pr-2 pl-1.5"
+      role="tablist"
+    >
       <Menu.Root>
         <Menu.Trigger asChild>
           <button
@@ -201,7 +212,15 @@ export function TabBar() {
         </Menu.Portal>
       </Menu.Root>
 
-      <div ref={stripRef} className="flex min-w-0 items-end gap-0.5 overflow-x-auto">
+      {/* No visible scrollbar: it would take the strip's height and push the tabs up. The
+          mouse wheel scrolls the strip sideways and the active tab is kept in view. */}
+      <div
+        ref={stripRef}
+        onWheel={(e) => {
+          if (e.deltaX === 0 && e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY;
+        }}
+        className="flex min-w-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]!"
+      >
         {tabs.map((tab, index) => {
           const active = tab.id === activeTabId;
           // Worktree tabs take their repository's colour and are underlined together.
