@@ -1462,5 +1462,11 @@
     "nothingToClone": "Plus aucun dépôt à cloner.",
     "chooseFolder": "Choisir un dossier…",
     "noFolder": "Aucun dossier choisi"
+  },
+  "window": {
+    "minimize": "Réduire",
+    "maximize": "Agrandir",
+    "restore": "Restaurer",
+    "close": "Fermer"
   }
 }

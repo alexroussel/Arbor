@@ -1462,5 +1462,11 @@
     "nothingToClone": "No repository left to clone.",
     "chooseFolder": "Choose a folder…",
     "noFolder": "No folder chosen"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
   }
 }

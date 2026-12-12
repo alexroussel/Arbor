@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { trafficLights, WindowControls } from "./WindowControls";
 import {
   Inbox,
   LayoutGrid,
@@ -166,8 +167,12 @@ export function TabBar() {
   };
 
   return (
+    // The empty parts of the bar move the window. On Windows through WebView2 non-client regions
+    // (`app-region`: Windows itself drags, maximizes on double-click, snaps and shows the system
+    // menu); elsewhere through Tauri's `data-tauri-drag-region`. Tabs and buttons stay clickable.
     <header
-      className="flex h-[40px] shrink-0 items-stretch gap-1 bg-bg-0 pr-2 pl-1.5"
+      data-tauri-drag-region
+      className={`flex h-[40px] shrink-0 items-stretch gap-1 bg-bg-0 pr-2 select-none [app-region:drag] [&_[role=tab]]:[app-region:no-drag] [&_button]:[app-region:no-drag] ${trafficLights ? "pl-[78px]" : "pl-1.5"}`}
       role="tablist"
     >
       <Menu.Root>
@@ -216,6 +221,7 @@ export function TabBar() {
           mouse wheel scrolls the strip sideways and the active tab is kept in view. */}
       <div
         ref={stripRef}
+        data-tauri-drag-region
         onWheel={(e) => {
           if (e.deltaX === 0 && e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY;
         }}
@@ -355,7 +361,8 @@ export function TabBar() {
         </Tip>
       </div>
 
-      <div className="ml-auto flex items-center gap-1">
+      <div data-tauri-drag-region className="min-w-[48px] flex-1" />
+      <div className="flex items-center gap-1">
         <ProfileMenu />
         <Tip label={`${t("tabs.preferences")}  ${keysPrefs}`}>
           <button
@@ -366,6 +373,7 @@ export function TabBar() {
             <Settings size={15} />
           </button>
         </Tip>
+        <WindowControls />
       </div>
     </header>
   );
