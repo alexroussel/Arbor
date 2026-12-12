@@ -335,6 +335,9 @@ fn sorted(mut s: AiStatus) -> AiStatus {
     s
 }
 
+/// Longest streamed line accepted (Ollama and SSE lines are a few hundred bytes).
+const MAX_LINE: usize = 1024 * 1024;
+
 /// Posts `body` and calls `on_line` for each non-empty line of the streamed answer
 /// (Ollama's NDJSON, or the `data: …` lines of server-sent events). Checks `cancel` between
 /// lines; `on_line` may stop early by returning `false`.
@@ -363,22 +366,24 @@ fn post_lines(
             None => format!("{path}: HTTP {}", status.as_u16()),
         }));
     }
-    let mut line = String::new();
+    let mut line = Vec::new();
     loop {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
         line.clear();
-        let n = reader
-            .read_line(&mut line)
+        // Bounded read: a server sending an endless line cannot fill the memory.
+        let n = std::io::Read::take(&mut reader, MAX_LINE as u64 + 1)
+            .read_until(b'\n', &mut line)
             .map_err(|e| Error::Http(e.to_string()))?;
         if n == 0 {
             return Ok(());
         }
-        if line.len() > 1024 * 1024 {
+        if line.len() > MAX_LINE {
             return Err(Error::Http(format!("{path}: line too long")));
         }
-        let trimmed = line.trim();
+        let text = String::from_utf8_lossy(&line);
+        let trimmed = text.trim();
         if !trimmed.is_empty() && !on_line(trimmed)? {
             return Ok(());
         }

@@ -245,3 +245,20 @@ fn latency_of_both_servers() {
     let e = ai::latency(&ollama(port), "missing", &CancelToken::new()).unwrap_err();
     assert_eq!(e.code(), "http_failed");
 }
+
+#[test]
+fn endless_lines_are_cut_off() {
+    // 2 MiB without a line break: refused once the 1 MiB limit is reached.
+    let body: &'static str = Box::leak("x".repeat(2 * 1024 * 1024).into_boxed_str());
+    let routes: &'static [(&'static str, &'static str)] =
+        Box::leak(vec![("/api/pull", body)].into_boxed_slice());
+    let (port, _rx) = serve(routes, 1);
+    let e = ai::pull(
+        &ollama(port),
+        "qwen2.5-coder:3b",
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("line too long"), "{e}");
+}
