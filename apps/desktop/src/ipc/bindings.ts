@@ -1706,7 +1706,11 @@ export type AiRequest =
 /**
  * Title and description of a pull request merging `head` into `base`.
  */
-{ kind: "pullRequest"; base: string; head: string }
+{ kind: "pullRequest"; base: string; head: string } | 
+/**
+ * Merged lines for conflict number `index` (from 0) of the conflicted file `path`.
+ */
+{ kind: "conflictHunk"; path: string; index: number }
 export type AiStatus = { 
 /**
  * Server version (Ollama only).

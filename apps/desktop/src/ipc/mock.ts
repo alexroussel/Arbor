@@ -14,6 +14,7 @@ import type {
   ModelSuggestion,
   AiText,
   AiRequest,
+  MergeRegion,
   InboxItem,
   RepoSummary,
   Issue,
@@ -142,6 +143,38 @@ const mockOpenAi: AiStatus = {
 };
 const err = (code: string, message: string) =>
   ({ status: "error", error: { code, message } }) as const;
+/** The regions of every mock conflicted file (`name` is its base name). */
+function conflictRegions(name: string): MergeRegion[] {
+  return [
+    {
+      kind: "same",
+      lines: [
+        `// ${name}`,
+        'import { Task } from "./tasks";',
+        "",
+        "export function sync(tasks: Task[]) {",
+      ],
+    },
+    {
+      kind: "conflict",
+      ours: ["  const queue = createQueue({ retries: 3 });", "  queue.push(...tasks);"],
+      base: ["  const queue = createQueue();", "  queue.push(...tasks);"],
+      theirs: ["  const queue = new SyncQueue(tasks);", "  queue.onError(retryLater);"],
+    },
+    {
+      kind: "same",
+      lines: ["  return queue.flush();", "}", "", "export function reset() {"],
+    },
+    {
+      kind: "conflict",
+      ours: ["  clearCache();"],
+      base: [],
+      theirs: ["  storage.clear();", '  emit("reset");'],
+    },
+    { kind: "same", lines: ["}"] },
+  ];
+}
+
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const nameOf = (path: string) =>
   path
@@ -978,7 +1011,10 @@ export function createMockBackend(
       return ok({ summary, description, omitted, truncated: [] });
     },
     async aiWrite(opId, _path, _provider, _model, request) {
-      const answers: Record<AiRequest["kind"], [string, string, string]> = {
+      const answers: Record<
+        Exclude<AiRequest["kind"], "conflictHunk">,
+        [string, string, string]
+      > = {
         stashMessage: ["write stash message", "Rework task filters and theme", ""],
         explainCommit: [
           "explain changes",
@@ -996,6 +1032,23 @@ export function createMockBackend(
           "Tasks can now have a due date, shown in the list and sortable.\n\n- New date picker in the task editor\n- Sort by due date\n\n**How to test:** add a task with a due date and sort the list.",
         ],
       };
+      if (request.kind === "conflictHunk") {
+        const name = request.path.split("/").pop() ?? request.path;
+        const conflicts = conflictRegions(name).filter((r) => r.kind === "conflict");
+        const region = conflicts[request.index];
+        if (!region) return err("invalid_input", `no conflict ${request.index + 1}`);
+        // The first conflict gets a real merge of both intents; the others keep both sides.
+        const merged =
+          request.index === 0
+            ? [
+                "  const queue = new SyncQueue(tasks, { retries: 3 });",
+                "  queue.onError(retryLater);",
+              ]
+            : [...region.ours, ...region.theirs.filter((l) => !region.ours.includes(l))];
+        const streamed = await streamAi(opId, "suggest conflict resolution", merged.join("\n"));
+        if (streamed) return streamed;
+        return ok({ title: "", text: merged.join("\n"), omitted: [], truncated: [] });
+      }
       const [label, title, text] = answers[request.kind];
       const streamed = await streamAi(
         opId,
@@ -2309,34 +2362,7 @@ This change keeps the **task list** responsive and adds tests.
         hasTheirs: true,
         binary: false,
         finalNewline: true,
-        regions: [
-          {
-            kind: "same",
-            lines: [
-              `// ${name}`,
-              'import { Task } from "./tasks";',
-              "",
-              "export function sync(tasks: Task[]) {",
-            ],
-          },
-          {
-            kind: "conflict",
-            ours: ["  const queue = createQueue({ retries: 3 });", "  queue.push(...tasks);"],
-            base: ["  const queue = createQueue();", "  queue.push(...tasks);"],
-            theirs: ["  const queue = new SyncQueue(tasks);", "  queue.onError(retryLater);"],
-          },
-          {
-            kind: "same",
-            lines: ["  return queue.flush();", "}", "", "export function reset() {"],
-          },
-          {
-            kind: "conflict",
-            ours: ["  clearCache();"],
-            base: [],
-            theirs: ["  storage.clear();", '  emit("reset");'],
-          },
-          { kind: "same", lines: ["}"] },
-        ],
+        regions: conflictRegions(name),
       });
     },
     async resolveConflict(_path, file) {

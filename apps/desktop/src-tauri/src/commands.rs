@@ -1653,6 +1653,7 @@ pub async fn ai_write(
     let label = match &request {
         arbor_core::ai_text::AiRequest::StashMessage => "write stash message",
         arbor_core::ai_text::AiRequest::PullRequest { .. } => "write pull request",
+        arbor_core::ai_text::AiRequest::ConflictHunk { .. } => "suggest conflict resolution",
         _ => "explain changes",
     };
     run_tracked_op(&app, &state, op_id, label.into(), move |token, _| {
