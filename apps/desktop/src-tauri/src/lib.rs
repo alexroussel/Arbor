@@ -7,7 +7,7 @@ mod state;
 use tauri::Manager;
 use tauri_specta::{collect_commands, collect_events, Builder};
 
-pub use commands::{OpEvent, RepoChanged, TerminalExit, TerminalOutput};
+pub use commands::{AiText, OpEvent, RepoChanged, TerminalExit, TerminalOutput};
 
 /// Single source of truth for the IPC surface, shared by the app and the bindings export.
 pub fn specta_builder() -> Builder<tauri::Wry> {
@@ -113,6 +113,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::ai_status,
             commands::ai_pull_model,
             commands::ai_latency,
+            commands::ai_commit_message,
             commands::ai_suggestions,
             commands::snap_overlay,
             commands::issue_links,
@@ -180,7 +181,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             OpEvent,
             RepoChanged,
             TerminalOutput,
-            TerminalExit
+            TerminalExit,
+            AiText
         ])
 }
 

@@ -24,6 +24,9 @@ async function createTauriBackend(): Promise<Backend> {
     async onTerminalExit(listener) {
       return events.terminalExit.listen((e) => listener(e.payload));
     },
+    async onAiText(listener) {
+      return events.aiText.listen((e) => listener(e.payload));
+    },
   };
 }
 

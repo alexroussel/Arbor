@@ -212,6 +212,14 @@ pub struct TerminalExit {
     pub code: Option<u32>,
 }
 
+/// Emitted as `ai-text` with each piece of an AI answer while it is written.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct AiText {
+    pub op_id: String,
+    pub text: String,
+}
+
 /// Shells the integrated terminal can run (the choices of the preference).
 #[tauri::command]
 #[specta::specta]
@@ -1583,6 +1591,47 @@ pub async fn ai_latency(
     run_tracked_op(&app, &state, op_id, label, move |token, _| {
         arbor_core::ai::latency(&provider, &model, token)
     })
+    .await
+}
+
+/// Writes a commit message for the staged changes, streamed as `ai-text` events.
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_commit_message(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    provider: arbor_core::ai::AiProvider,
+    model: String,
+    amend: bool,
+) -> IpcResult<arbor_core::ai_text::CommitMessage> {
+    let git = state.git.clone();
+    let events = app.clone();
+    let id = op_id.clone();
+    run_tracked_op(
+        &app,
+        &state,
+        op_id,
+        "write commit message".into(),
+        move |token, _| {
+            arbor_core::ai_text::commit_message(
+                &git,
+                &PathBuf::from(path),
+                &provider,
+                &model,
+                amend,
+                token,
+                |text| {
+                    let _ = AiText {
+                        op_id: id.clone(),
+                        text: text.to_string(),
+                    }
+                    .emit(&events);
+                },
+            )
+        },
+    )
     .await
 }
 

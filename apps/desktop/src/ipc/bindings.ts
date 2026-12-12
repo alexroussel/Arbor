@@ -976,6 +976,17 @@ async aiLatency(opId: string, provider: AiProvider, model: string) : Promise<Res
 }
 },
 /**
+ * Writes a commit message for the staged changes, streamed as `ai-text` events.
+ */
+async aiCommitMessage(opId: string, path: string, provider: AiProvider, model: string, amend: boolean) : Promise<Result<CommitMessage, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ai_commit_message", { opId, path, provider, model, amend }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Models to install, sized for this computer's memory. No network access.
  */
 async aiSuggestions() : Promise<AiSuggestions> {
@@ -1595,11 +1606,13 @@ async resumeOperation(path: string, action: PausedAction) : Promise<Result<OpOut
 
 
 export const events = __makeEvents__<{
+aiText: AiText,
 opEvent: OpEvent,
 repoChanged: RepoChanged,
 terminalExit: TerminalExit,
 terminalOutput: TerminalOutput
 }>({
+aiText: "ai-text",
 opEvent: "op-event",
 repoChanged: "repo-changed",
 terminalExit: "terminal-exit",
@@ -1665,6 +1678,10 @@ export type AiSuggestions = {
  * Physical memory in bytes, when known.
  */
 memory: number | null; models: ModelSuggestion[] }
+/**
+ * Emitted as `ai-text` with each piece of an AI answer while it is written.
+ */
+export type AiText = { opId: string; text: string }
 export type ApplyOutcome = { 
 /**
  * Files the patch touched.
@@ -1776,6 +1793,18 @@ message: string;
  */
 files: CommitFile[] }
 export type CommitFile = { path: string; oldPath: string | null; status: FileStatus; additions: number; deletions: number; binary: boolean }
+/**
+ * A suggested commit message.
+ */
+export type CommitMessage = { summary: string; description: string; 
+/**
+ * Changed files the model did not see.
+ */
+omitted: OmittedFile[]; 
+/**
+ * Files the model only saw in part.
+ */
+truncated: string[] }
 /**
  * Commits the index; returns the new HEAD sha.
  */
@@ -2261,6 +2290,14 @@ recommended: boolean }
  */
 export type NewPull = { head: string; base: string; title: string; body: string; draft: boolean }
 export type NodeKind = "commit" | "merge" | "stash"
+/**
+ * Why a changed file was left out of the prompt.
+ */
+export type OmitReason = "lockfile" | "generated" | "binary"
+/**
+ * A changed file that was not sent to the model.
+ */
+export type OmittedFile = { path: string; reason: OmitReason }
 /**
  * Emitted as `op-event` for every long-running operation.
  */

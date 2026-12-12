@@ -1,4 +1,11 @@
-import type { commands, OpEvent, RepoChanged, TerminalExit, TerminalOutput } from "./bindings";
+import type {
+  AiText,
+  commands,
+  OpEvent,
+  RepoChanged,
+  TerminalExit,
+  TerminalOutput,
+} from "./bindings";
 
 export type Commands = typeof commands;
 export type OpEventListener = (event: OpEvent) => void;
@@ -14,6 +21,8 @@ export interface Backend {
   onTerminalOutput(listener: (event: TerminalOutput) => void): Promise<() => void>;
   /** Subscribes to `terminal-exit` (a terminal's shell ended). */
   onTerminalExit(listener: (event: TerminalExit) => void): Promise<() => void>;
+  /** Pieces of an AI answer while it is written. */
+  onAiText(listener: (event: AiText) => void): Promise<() => void>;
   /** `true` when served by the in-browser mock. */
   isMock: boolean;
 }
