@@ -240,14 +240,14 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [ ] Features: commit message (Conventional Commits aware), explain commit / branch,
       stash message, PR title & description, conflict resolution suggestion per hunk,
       Commit Composer (drag hunks between proposed commits, undoable)
-- [ ] Large diffs: exclude lockfiles/generated, chunking, streaming, cancel
+- [x] Large diffs: exclude lockfiles/generated, chunking, streaming, cancel
 - [ ] Agents view (`List | Agents`): worktree cards with status; new agent session creates
       worktree, runs setup commands, launches detected agent CLI in a terminal tab; start from
       issue; sort/filter/search; card menu; live status via opt-in Claude Code hooks
 
 **AC Phase 4**
 
-- [ ] Commit message generated in < 10 s with a small model, zero non-localhost requests (tested)
+- [x] Commit message generated in < 10 s with a small model, zero non-localhost requests (tested)
 - [ ] Three parallel agent sessions visible in the Agents view
 
 ---

@@ -1545,6 +1545,12 @@
     "tooLarge": "{{download}} download · needs {{memory}} of memory: likely slow on this computer",
     "isInstalled": "Installed",
     "installButton": "Install",
-    "installed": "{{name}} is installed."
+    "installed": "{{name}} is installed.",
+    "commitWrite": "Write with AI",
+    "commitHint": "Writes the message from the staged changes with {{model}}, on this computer",
+    "commitStop": "Stop",
+    "commitDone": "Message written by {{model}}.",
+    "commitPartial_one": "Not fully shown to the model: {{files}}.",
+    "commitPartial_other": "{{count}} files not fully shown to the model: {{files}}…"
   }
 }

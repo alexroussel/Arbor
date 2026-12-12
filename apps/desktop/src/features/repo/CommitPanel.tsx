@@ -12,6 +12,8 @@ import {
   GitCommitHorizontal,
   List,
   ListTree,
+  Loader2,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -41,6 +43,7 @@ import type { DiffFile } from "../diff/DiffView";
 import { FileMenu } from "./FileMenu";
 import { CoAuthors } from "./CoAuthors";
 import { useRepoOps } from "./useRepoOps";
+import { useAiCommitMessage } from "../ai/useAiCommitMessage";
 
 const SUMMARY_SOFT_LIMIT = 72;
 
@@ -176,6 +179,7 @@ export function WipPanel({
   const ops = useRepoOps(path);
   const lfs = useLfsStatus(path);
   const summaryRef = useRef<HTMLInputElement>(null);
+  const ai = useAiCommitMessage(path, draftKey, amend);
 
   const fail = (e: unknown) => toast.error(errorMessage(e));
   const total = status.staged.length + status.unstaged.length + status.conflicted.length;
@@ -428,6 +432,30 @@ export function WipPanel({
       >
         <div className="mb-1.5 flex items-baseline justify-between text-[0.846rem] font-semibold uppercase tracking-wide text-fg-2">
           <label htmlFor="commit-summary">{t("commit.message")}</label>
+          {ai.available &&
+            (ai.running ? (
+              <button
+                type="button"
+                onClick={ai.stop}
+                className="ml-auto mr-2 flex items-center gap-1 rounded-ui px-1.5 font-normal normal-case tracking-normal text-accent hover:bg-bg-3"
+              >
+                <Loader2 size={12} className="animate-spin" />
+                {t("ai.commitStop")}
+              </button>
+            ) : (
+              <Tip label={t("ai.commitHint", { model: ai.model })} side="top">
+                <button
+                  type="button"
+                  onClick={ai.generate}
+                  disabled={status.staged.length === 0 && !amend}
+                  data-testid="ai-commit-message"
+                  className="ml-auto mr-2 flex items-center gap-1 rounded-ui px-1.5 font-normal normal-case tracking-normal text-fg-1 hover:bg-bg-3 hover:text-fg-0 disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <Sparkles size={12} />
+                  {t("ai.commitWrite")}
+                </button>
+              </Tip>
+            ))}
           <span className={`tabular-nums normal-case ${over > 0 ? "text-warning" : "text-fg-3"}`}>
             {over > 0
               ? t("commit.tooLong", { count: over })
@@ -438,12 +466,14 @@ export function WipPanel({
           id="commit-summary"
           ref={summaryRef}
           value={draft.summary}
+          readOnly={ai.running}
           onChange={(e) => setDraft(draftKey, { ...draft, summary: e.target.value })}
           placeholder={t("commit.summary")}
           className="h-8 w-full rounded-ui bg-bg-2 px-2.5 text-fg-0 outline-none placeholder:text-fg-3 focus:ring-1 focus:ring-focus"
         />
         <textarea
           value={draft.description}
+          readOnly={ai.running}
           onChange={(e) => setDraft(draftKey, { ...draft, description: e.target.value })}
           placeholder={t("commit.description")}
           rows={3}
@@ -477,7 +507,7 @@ export function WipPanel({
           <Button
             type="submit"
             className="mt-2.5 w-full justify-center"
-            disabled={!canCommit || commit.isPending}
+            disabled={!canCommit || commit.isPending || ai.running}
           >
             <Check size={14} />
             {amend

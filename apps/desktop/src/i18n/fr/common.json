@@ -1545,6 +1545,12 @@
     "tooLarge": "{{download}} à télécharger · demande {{memory}} de mémoire : sans doute lent sur cet ordinateur",
     "isInstalled": "Installé",
     "installButton": "Installer",
-    "installed": "{{name}} est installé."
+    "installed": "{{name}} est installé.",
+    "commitWrite": "Écrire avec l'IA",
+    "commitHint": "Écrit le message à partir des modifications indexées avec {{model}}, sur cet ordinateur",
+    "commitStop": "Arrêter",
+    "commitDone": "Message écrit par {{model}}.",
+    "commitPartial_one": "Pas entièrement montré au modèle : {{files}}.",
+    "commitPartial_other": "{{count}} fichiers pas entièrement montrés au modèle : {{files}}…"
   }
 }
