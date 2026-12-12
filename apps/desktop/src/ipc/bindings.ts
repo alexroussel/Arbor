@@ -954,6 +954,34 @@ async aiStatus(provider: AiProvider) : Promise<Result<AiStatus, IpcError>> {
 }
 },
 /**
+ * Downloads a model into Ollama, reported as an operation (`op-event`, cancellable).
+ */
+async aiPullModel(opId: string, provider: AiProvider, model: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ai_pull_model", { opId, provider, model }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Times a short answer of `model`, reported as an operation so it can be cancelled.
+ */
+async aiLatency(opId: string, provider: AiProvider, model: string) : Promise<Result<LatencyResult, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ai_latency", { opId, provider, model }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Models to install, sized for this computer's memory. No network access.
+ */
+async aiSuggestions() : Promise<AiSuggestions> {
+    return await TAURI_INVOKE("ai_suggestions");
+},
+/**
  * Keeps the native snap layouts overlay over the app-drawn maximize button (Windows 11),
  * or hides it when `rect` is `None`.
  */
@@ -1632,6 +1660,11 @@ version: string | null;
  * Installed models, sorted by name.
  */
 models: AiModel[] }
+export type AiSuggestions = { 
+/**
+ * Physical memory in bytes, when known.
+ */
+memory: number | null; models: ModelSuggestion[] }
 export type ApplyOutcome = { 
 /**
  * Files the patch touched.
@@ -2124,6 +2157,15 @@ export type Label = { name: string;
  * Hex color without `#`.
  */
 color: string }
+export type LatencyResult = { 
+/**
+ * Until the first word of the answer, model loading included.
+ */
+firstTokenMs: number; totalMs: number; 
+/**
+ * Generation speed once started, when the server tells.
+ */
+tokensPerSecond: number | null }
 export type LfsPattern = { pattern: string; 
 /**
  * Attributes file declaring it, relative to the repository root.
@@ -2193,6 +2235,27 @@ conflicts: string[] }
  * conflict between the two sides.
  */
 export type MergeRegion = { kind: "same"; lines: string[] } | { kind: "conflict"; ours: string[]; base: string[]; theirs: string[] }
+export type ModelSuggestion = { 
+/**
+ * Ollama model name, ready for [`pull`].
+ */
+name: string; 
+/**
+ * Approximate download size, in bytes.
+ */
+download: number; 
+/**
+ * Memory this computer should have to run it comfortably, in bytes.
+ */
+minMemory: number; 
+/**
+ * Runs comfortably with this computer's memory.
+ */
+fits: boolean; 
+/**
+ * The one to pick: the largest that fits.
+ */
+recommended: boolean }
 /**
  * What to open: `head` is a branch of the same repository, already pushed.
  */

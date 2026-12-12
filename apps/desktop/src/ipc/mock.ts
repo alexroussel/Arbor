@@ -11,6 +11,7 @@ import { isImagePath } from "../lib/files";
 import type {
   AiStatus,
   HostScope,
+  ModelSuggestion,
   InboxItem,
   RepoSummary,
   Issue,
@@ -109,6 +110,26 @@ const mockOllama: AiStatus = {
     { name: "qwen2.5-coder:7b", size: 4683087332, parameterSize: "7.6B", family: "qwen2" },
   ],
 };
+
+const GIB = 1024 ** 3;
+const MOCK_SUGGESTIONS: ModelSuggestion[] = [
+  {
+    name: "qwen2.5-coder:1.5b",
+    download: 1.0e9,
+    minMemory: 4 * GIB,
+    fits: true,
+    recommended: false,
+  },
+  { name: "qwen2.5-coder:3b", download: 1.9e9, minMemory: 8 * GIB, fits: true, recommended: false },
+  { name: "qwen2.5-coder:7b", download: 4.7e9, minMemory: 16 * GIB, fits: true, recommended: true },
+  {
+    name: "qwen2.5-coder:14b",
+    download: 9.0e9,
+    minMemory: 32 * GIB,
+    fits: false,
+    recommended: false,
+  },
+];
 
 const mockOpenAi: AiStatus = {
   version: null,
@@ -881,7 +902,50 @@ export function createMockBackend(
       // Only the default ports answer, so a typo shows the "not running" state.
       const port = new URL(provider.url).port;
       if (port !== "11434" && port !== "1234") return err("http_failed", "connection refused");
-      return ok<AiStatus>(provider.kind === "ollama" ? mockOllama : mockOpenAi);
+      const source = provider.kind === "ollama" ? mockOllama : mockOpenAi;
+      return ok<AiStatus>({ ...source, models: [...source.models] });
+    },
+    async aiPullModel(opId, provider, model) {
+      emit(opId, { kind: "start", label: `pull ${model}` });
+      if (provider.kind !== "ollama") {
+        emit(opId, { kind: "error", code: "invalid_input", message: "only Ollama" });
+        return err("invalid_input", "only Ollama can download models");
+      }
+      const total = MOCK_SUGGESTIONS.find((m) => m.name === model)?.download ?? 2e9;
+      emit(opId, { kind: "progress", phase: "pulling manifest", percent: null, line: "" });
+      for (let p = 0; p <= 100; p += 5) {
+        await delay(latency / 3);
+        if (cancelled.delete(opId)) {
+          emit(opId, { kind: "error", code: "cancelled", message: "operation cancelled" });
+          return err("cancelled", "operation cancelled");
+        }
+        const done = (total * p) / 100;
+        emit(opId, {
+          kind: "progress",
+          phase: "pulling 6a0746a1ec1a",
+          percent: p,
+          line: `${(done / 1e9).toFixed(1)} / ${(total / 1e9).toFixed(1)} GB`,
+        });
+      }
+      if (!mockOllama.models.some((m) => m.name === model)) {
+        mockOllama.models.push({ name: model, size: total, parameterSize: null, family: null });
+        mockOllama.models.sort((a, b) => a.name.localeCompare(b.name));
+      }
+      emit(opId, { kind: "done" });
+      return ok(null);
+    },
+    async aiLatency(opId, _provider, model) {
+      emit(opId, { kind: "start", label: `test ${model}` });
+      await delay(latency * 6);
+      if (cancelled.delete(opId)) {
+        emit(opId, { kind: "error", code: "cancelled", message: "operation cancelled" });
+        return err("cancelled", "operation cancelled");
+      }
+      emit(opId, { kind: "done" });
+      return ok({ firstTokenMs: 640, totalMs: 910, tokensPerSecond: 38.5 });
+    },
+    async aiSuggestions() {
+      return { memory: 16 * 1024 ** 3 * 0.98, models: MOCK_SUGGESTIONS };
     },
     async teamActivity() {
       await delay(latency);

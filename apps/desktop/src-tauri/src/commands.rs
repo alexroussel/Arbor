@@ -1386,6 +1386,25 @@ async fn run_op<T: Send + 'static>(
         + Send
         + 'static,
 ) -> IpcResult<T> {
+    let repo_path = PathBuf::from(repo);
+    let lock = state.write_lock(&repo_path);
+    let git = state.git.clone();
+    run_tracked_op(app, state, op_id, label, move |token, progress| {
+        let _guard = lock.lock().expect("write lock poisoned");
+        f(&git, &repo_path, token, progress)
+    })
+    .await
+}
+
+/// Runs a long, cancellable operation outside any repository: emits `op-event`
+/// start/progress/done/error and registers the cancel token under `op_id`.
+async fn run_tracked_op<T: Send + 'static>(
+    app: &AppHandle,
+    state: &AppState,
+    op_id: String,
+    label: String,
+    f: impl FnOnce(&CancelToken, ProgressSink<'_>) -> arbor_core::Result<T> + Send + 'static,
+) -> IpcResult<T> {
     let token = CancelToken::new();
     state
         .ops
@@ -1405,11 +1424,7 @@ async fn run_op<T: Send + 'static>(
     };
     emit(OpEventKind::Start { label });
     let progress = emit.clone();
-    let repo_path = PathBuf::from(repo);
-    let lock = state.write_lock(&repo_path);
-    let git = state.git.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let _guard = lock.lock().expect("write lock poisoned");
         let mut on_progress = |p: arbor_core::git_exec::Progress| {
             progress(OpEventKind::Progress {
                 phase: p.phase,
@@ -1417,7 +1432,7 @@ async fn run_op<T: Send + 'static>(
                 line: p.line,
             })
         };
-        f(&git, &repo_path, &token, &mut on_progress)
+        f(&token, &mut on_progress)
     })
     .await
     .map_err(internal)?;
@@ -1512,6 +1527,82 @@ pub async fn ai_status(
     provider: arbor_core::ai::AiProvider,
 ) -> IpcResult<arbor_core::ai::AiStatus> {
     blocking(move || arbor_core::ai::status(&provider)).await
+}
+
+/// Downloads a model into Ollama, reported as an operation (`op-event`, cancellable).
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_pull_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    provider: arbor_core::ai::AiProvider,
+    model: String,
+) -> IpcResult<()> {
+    let label = format!("pull {model}");
+    run_tracked_op(&app, &state, op_id, label, move |token, progress| {
+        let mut last: Option<(String, Option<u8>)> = None;
+        arbor_core::ai::pull(&provider, &model, token, |p| {
+            let percent = match (p.completed, p.total) {
+                (Some(c), Some(t)) if t > 0 => Some(((c.min(t) * 100) / t) as u8),
+                _ => None,
+            };
+            // Ollama reports many times a second: only forward visible changes.
+            let key = (p.status.clone(), percent);
+            if last.as_ref() == Some(&key) {
+                return;
+            }
+            last = Some(key);
+            let line = match (p.completed, p.total) {
+                (Some(c), Some(t)) if t > 0 => {
+                    format!("{:.1} / {:.1} GB", c as f64 / 1e9, t as f64 / 1e9)
+                }
+                _ => String::new(),
+            };
+            progress(arbor_core::git_exec::Progress {
+                phase: p.status,
+                percent,
+                line,
+            });
+        })
+    })
+    .await
+}
+
+/// Times a short answer of `model`, reported as an operation so it can be cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_latency(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    provider: arbor_core::ai::AiProvider,
+    model: String,
+) -> IpcResult<arbor_core::ai::LatencyResult> {
+    let label = format!("test {model}");
+    run_tracked_op(&app, &state, op_id, label, move |token, _| {
+        arbor_core::ai::latency(&provider, &model, token)
+    })
+    .await
+}
+
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AiSuggestions {
+    /// Physical memory in bytes, when known.
+    pub memory: Option<f64>,
+    pub models: Vec<arbor_core::ai::ModelSuggestion>,
+}
+
+/// Models to install, sized for this computer's memory. No network access.
+#[tauri::command]
+#[specta::specta]
+pub fn ai_suggestions() -> AiSuggestions {
+    let memory = arbor_core::ai::total_memory();
+    AiSuggestions {
+        memory: memory.map(|m| m as f64),
+        models: arbor_core::ai::suggestions(memory),
+    }
 }
 
 /// Editors, terminals and diff tools installed on this machine.
