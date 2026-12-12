@@ -630,6 +630,8 @@ export function GraphView(props: Props) {
             const i = actualOf(v);
             const row = getRow(i);
             const dimmed = highlight != null && !highlight.has(i);
+            // Hovering a branch or tag label fades the commits off its lane.
+            const faded = hoverColor !== null && row != null && row.color !== hoverColor;
             const matched = highlight != null && highlight.has(i);
             const isSelected = selected.has(i);
             const color = row ? laneColor(row.color, theme) : undefined;
@@ -650,7 +652,7 @@ export function GraphView(props: Props) {
                   height: rowHeight,
                   gridTemplateColumns: template,
                   background: isSelected && color ? `${color}2e` : undefined,
-                  opacity: dimmed && !isSelected ? 0.42 : undefined,
+                  opacity: faded ? 0.35 : dimmed && !isSelected ? 0.42 : undefined,
                   boxShadow:
                     dragTarget?.kind === "commit" && dragTarget.row === i
                       ? "inset 0 0 0 2px var(--accent)"
@@ -666,14 +668,8 @@ export function GraphView(props: Props) {
                   onSelect(i, mode);
                 }}
                 onDoubleClick={() => onActivate?.(i, flatRefs)}
-                onMouseEnter={() => {
-                  setHoverRow(i);
-                  if (row) setHoverColor(refs ? row.color : null);
-                }}
-                onMouseLeave={() => {
-                  setHoverRow(null);
-                  setHoverColor(null);
-                }}
+                onMouseEnter={() => setHoverRow(i)}
+                onMouseLeave={() => setHoverRow(null)}
               >
                 {columns.map((c) => {
                   if (c === "graph") return <div key={c} />;
@@ -681,16 +677,22 @@ export function GraphView(props: Props) {
                     return (
                       <div key={c} className="flex min-w-0 items-center gap-1 px-1.5">
                         {refs && row && (
-                          <RefPills
-                            refs={refs}
-                            color={laneColor(row.color, theme)}
-                            rowHeight={rowHeight}
-                            dropKey={
-                              dragTarget?.kind === "branch" && dragTarget.row === i
-                                ? dragTarget.group.key
-                                : null
-                            }
-                          />
+                          <span
+                            className="flex min-w-0"
+                            onMouseEnter={() => setHoverColor(row.color)}
+                            onMouseLeave={() => setHoverColor(null)}
+                          >
+                            <RefPills
+                              refs={refs}
+                              color={laneColor(row.color, theme)}
+                              rowHeight={rowHeight}
+                              dropKey={
+                                dragTarget?.kind === "branch" && dragTarget.row === i
+                                  ? dragTarget.group.key
+                                  : null
+                              }
+                            />
+                          </span>
                         )}
                         {row &&
                           worktreeWip?.get(row.sha)?.map((w) => (
