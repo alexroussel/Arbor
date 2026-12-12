@@ -451,6 +451,181 @@ pub enum AiRequest {
     /// Title and description of a pull request merging `head` into `base`.
     #[serde(rename_all = "camelCase")]
     PullRequest { base: String, head: String },
+    /// Merged lines for conflict number `index` (from 0) of the conflicted file `path`.
+    #[serde(rename_all = "camelCase")]
+    ConflictHunk { path: String, index: u32 },
+}
+
+/// Lines of the file kept around a conflict so the model sees where it is.
+const CONFLICT_CONTEXT: usize = 20;
+
+/// Prompt parts for conflict `index` of `path`.
+#[allow(clippy::type_complexity)]
+fn conflict_request(
+    git: &Git,
+    repo: &Path,
+    path: &str,
+    index: usize,
+) -> Result<(String, String, Vec<String>, Vec<String>, Vec<String>)> {
+    use crate::conflict::{conflict_file, MergeRegion};
+    let file = conflict_file(git, repo, path)?;
+    let conflicts: Vec<usize> = file
+        .regions
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| matches!(r, MergeRegion::Conflict { .. }))
+        .map(|(i, _)| i)
+        .collect();
+    let Some(&at) = conflicts.get(index) else {
+        return Err(Error::InvalidInput(format!(
+            "{path} has no conflict number {}",
+            index + 1
+        )));
+    };
+    let lines_of = |r: &MergeRegion| -> Vec<String> {
+        match r {
+            MergeRegion::Same { lines } => lines.clone(),
+            // Other conflicts are shown from our side only.
+            MergeRegion::Conflict { ours, .. } => ours.clone(),
+        }
+    };
+    let before: Vec<String> = file.regions[..at].iter().flat_map(lines_of).collect();
+    let after: Vec<String> = file.regions[at + 1..].iter().flat_map(lines_of).collect();
+    let before = &before[before.len().saturating_sub(CONFLICT_CONTEXT)..];
+    let after = &after[..after.len().min(CONFLICT_CONTEXT)];
+    let MergeRegion::Conflict { ours, base, theirs } = &file.regions[at] else {
+        unreachable!("index points at a conflict");
+    };
+    let block = |lines: &[String]| -> String {
+        let mut out = String::new();
+        for l in lines {
+            out.push_str(l);
+            out.push('\n');
+        }
+        out
+    };
+    let system = "You resolve one git merge conflict. Both sides changed the same lines: \
+                  OURS (the current branch) and THEIRS (the incoming branch), starting from \
+                  BASE. Write the lines that replace the conflict so that the changes of both \
+                  sides are kept whenever they are compatible: a side's change is everything \
+                  it did to BASE. Reply with those replacement lines only, with the file's \
+                  indentation. Do not repeat the lines before or after the conflict. No \
+                  conflict markers, no explanation, no code fences."
+        .to_string();
+    let base_text = if base.is_empty() {
+        "(no common ancestor)\n".to_string()
+    } else {
+        block(base)
+    };
+    let user = format!(
+        "File: {path}\n\n--- lines before the conflict (do not repeat) ---\n{}\
+         --- lines after the conflict (do not repeat) ---\n{}\
+         --- base ---\n{}--- ours (current branch) ---\n{}--- theirs (incoming) ---\n{}\n\
+         Write the merged lines that replace the conflict.",
+        block(before),
+        block(after),
+        base_text,
+        block(ours),
+        block(theirs),
+    );
+    let mut sides = ours.clone();
+    sides.extend(theirs.iter().cloned());
+    Ok((system, user, before.to_vec(), after.to_vec(), sides))
+}
+
+/// Removes the lines of context a model repeats around its merged lines: a start that
+/// matches the end of `before` and an end that matches the start of `after`.
+fn drop_echoed_context(text: &str, before: &[String], after: &[String]) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let same = |a: &str, b: &str| a.trim() == b.trim();
+    // Longest k such that the first k answer lines are the last k context lines.
+    let head = (1..=before.len().min(lines.len()))
+        .rev()
+        .find(|&k| {
+            lines[..k]
+                .iter()
+                .zip(&before[before.len() - k..])
+                .all(|(a, b)| same(a, b))
+                // Blank lines alone are not an echo.
+                && lines[..k].iter().any(|l| !l.trim().is_empty())
+        })
+        .unwrap_or(0);
+    let rest = &lines[head..];
+    let tail = (1..=after.len().min(rest.len()))
+        .rev()
+        .find(|&k| {
+            rest[rest.len() - k..]
+                .iter()
+                .zip(&after[..k])
+                .all(|(a, b)| same(a, b))
+                && rest[rest.len() - k..].iter().any(|l| !l.trim().is_empty())
+        })
+        .unwrap_or(0);
+    rest[..rest.len() - tail].join("\n")
+}
+
+/// Models often start their answer with one space too many (a tokenizer habit): it is
+/// removed when the first line then has the indentation of one of the conflict's lines.
+fn fix_first_indent(text: String, sides: &[&[String]]) -> String {
+    let indent = |l: &str| l.len() - l.trim_start_matches([' ', '\t']).len();
+    let Some(first) = text.lines().next() else {
+        return text;
+    };
+    let Some(rest) = first.strip_prefix(' ') else {
+        return text;
+    };
+    let wanted = indent(rest);
+    let known = sides
+        .iter()
+        .flat_map(|s| s.iter())
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| indent(l))
+        .collect::<Vec<_>>();
+    if !known.contains(&indent(first)) && known.contains(&wanted) {
+        text[1..].to_string()
+    } else {
+        text
+    }
+}
+
+/// Merged lines from a model answer: one fence around the code is removed and conflict
+/// markers are refused.
+pub fn read_merged_lines(answer: &str) -> Result<String> {
+    // Unlike prose, code keeps its indentation and any "label:" it starts with.
+    let mut text = answer.to_string();
+    while let Some(start) = text.find("<think>") {
+        match text[start..].find("</think>") {
+            Some(end) => text.replace_range(start..start + end + "</think>".len(), ""),
+            None => text.truncate(start),
+        }
+    }
+    let mut lines: Vec<&str> = text.lines().collect();
+    while lines.first().is_some_and(|l| l.trim().is_empty()) {
+        lines.remove(0);
+    }
+    while lines.last().is_some_and(|l| l.trim().is_empty()) {
+        lines.pop();
+    }
+    if lines
+        .first()
+        .is_some_and(|l| l.trim_start().starts_with("```"))
+    {
+        lines.remove(0);
+        if lines.last().is_some_and(|l| l.trim() == "```") {
+            lines.pop();
+        }
+    }
+    let text = lines.join("\n");
+    if text.lines().any(|l| {
+        ["<<<<<<<", "=======", ">>>>>>>", "|||||||"]
+            .iter()
+            .any(|m| l.starts_with(m))
+    }) {
+        return Err(Error::Http(
+            "the model answered with conflict markers".into(),
+        ));
+    }
+    Ok(text)
 }
 
 /// Text written by the model.
@@ -628,6 +803,7 @@ fn build_request(
             );
             (system, user, diff, long)
         }
+        AiRequest::ConflictHunk { .. } => unreachable!("handled by write"),
         AiRequest::PullRequest { base, head } => {
             validate_rev(base)?;
             validate_rev(head)?;
@@ -672,6 +848,35 @@ pub fn write(
     cancel: &CancelToken,
     on_text: impl FnMut(&str),
 ) -> Result<AiAnswer> {
+    if let AiRequest::ConflictHunk { path, index } = request {
+        let (system, user, before, after, sides) =
+            conflict_request(git, repo, path, *index as usize)?;
+        let messages = [
+            ChatMessage {
+                role: "system",
+                content: system,
+            },
+            ChatMessage {
+                role: "user",
+                content: user,
+            },
+        ];
+        let options = ChatOptions {
+            max_tokens: 1200,
+            temperature: 0.1,
+            context: 8_192,
+        };
+        let answer = ai::chat(provider, model, &messages, options, cancel, on_text)?;
+        return Ok(AiAnswer {
+            title: String::new(),
+            text: fix_first_indent(
+                drop_echoed_context(&read_merged_lines(&answer)?, &before, &after),
+                &[&sides],
+            ),
+            omitted: Vec::new(),
+            truncated: Vec::new(),
+        });
+    }
     let (system, user, diff, options) = build_request(git, repo, request)?;
     let messages = [
         ChatMessage {
@@ -800,6 +1005,43 @@ mod tests {
         assert!(m[1].content.contains("Branch: main"));
         assert!(m[1].content.contains("- pnpm-lock.yaml (lock file)"));
         assert!(m[1].content.contains("+++ b/a.rs"));
+    }
+
+    #[test]
+    fn echoed_context_is_dropped() {
+        let v = |s: &[&str]| s.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+        let before = v(&["fn a() {", "  let x = 1;"]);
+        let after = v(&["}", ""]);
+        assert_eq!(
+            drop_echoed_context(" fn a() {\n  let x = 1;\n  let y = 2;\n}", &before, &after),
+            "  let y = 2;"
+        );
+        assert_eq!(
+            drop_echoed_context("  let y = 2;", &before, &after),
+            "  let y = 2;"
+        );
+        let sides = v(&["  a();", "    b();"]);
+        assert_eq!(
+            fix_first_indent("   a();\n  c();".into(), &[&sides]),
+            "  a();\n  c();"
+        );
+        assert_eq!(fix_first_indent("    b();".into(), &[&sides]), "    b();");
+        assert_eq!(fix_first_indent(" x".into(), &[&sides]), " x");
+        // A merged line equal to a context line in the middle is kept.
+        assert_eq!(
+            drop_echoed_context("}\n  z();", &before, &after),
+            "}\n  z();"
+        );
+    }
+
+    #[test]
+    fn merged_lines_keep_indentation_and_refuse_markers() {
+        assert_eq!(
+            read_merged_lines("<think>x</think>\n```js\n    summary: 1,\n  b();\n```\n").unwrap(),
+            "    summary: 1,\n  b();"
+        );
+        assert_eq!(read_merged_lines("  a\n").unwrap(), "  a");
+        assert!(read_merged_lines("<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs").is_err());
     }
 
     #[test]

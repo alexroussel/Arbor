@@ -496,3 +496,17 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: on very large changes the message may miss details of cut files; the
   user is told which ones. Commit style follows the repository: Conventional Commits types
   and scopes are read from the 20 latest subjects.
+
+## ADR-037 — AI conflict suggestions fill the result, the user marks resolved
+
+- **Context**: Phase 4 asks for a suggested resolution per conflict. Local models tend to
+  repeat the surrounding lines, add a leading space or wrap code in a fence.
+- **Decision**: one conflict at a time, from the merge tool's conflict header. The prompt
+  holds 20 lines before and after, then base, ours and theirs, and asks for the replacement
+  lines only. The answer loses a wrapping fence, any context lines it repeats at its start
+  or end, and one leading space when that breaks the indentation of the conflict's lines;
+  an answer with conflict markers is refused. The lines replace that conflict's part of the
+  editable result (undoable with Ctrl+Z), the conflict shows an "AI suggestion" badge, and
+  nothing is staged until the user presses "Mark resolved".
+- **Consequences**: the user always reviews the merged file before it is staged. Other
+  conflicts in the context are shown from our side only, so the prompt stays small.

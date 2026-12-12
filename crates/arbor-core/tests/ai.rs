@@ -532,3 +532,69 @@ fn pull_request_text_covers_the_branch_only() {
     .unwrap_err();
     assert!(matches!(e, Error::InvalidInput(_)), "{e}");
 }
+
+#[test]
+fn conflict_hunk_suggestion_sees_both_sides_and_context() {
+    let f = Fixture::new();
+    let mut base = String::new();
+    for i in 0..60 {
+        base.push_str(&format!("line {i}\n"));
+    }
+    f.commit("app.txt", &base, "Base");
+    f.git(&["checkout", "-q", "-b", "other"]);
+    f.commit(
+        "app.txt",
+        &base.replace("line 30\n", "line 30 theirs\n"),
+        "Theirs",
+    );
+    f.git(&["checkout", "-q", "main"]);
+    f.commit(
+        "app.txt",
+        &base.replace("line 30\n", "line 30 ours\n"),
+        "Ours",
+    );
+    let _ = git().command(["merge", "other"]).cwd(f.path()).run();
+
+    let (answer, prompt) = write(
+        &f,
+        ai_text::AiRequest::ConflictHunk {
+            path: "app.txt".into(),
+            index: 0,
+        },
+        "```\nline 30 ours and theirs\n```",
+    );
+    assert_eq!(answer.text, "line 30 ours and theirs");
+    assert!(
+        prompt.contains("--- ours (current branch) ---\nline 30 ours\n"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("--- base ---\nline 30\n"), "{prompt}");
+    assert!(
+        prompt.contains("--- theirs (incoming) ---\nline 30 theirs\n"),
+        "{prompt}"
+    );
+    // 20 lines of context on each side, not the whole file.
+    assert!(
+        prompt.contains("\nline 10\n") && !prompt.contains("\nline 9\n"),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("\nline 50\n") && !prompt.contains("\nline 51\n"),
+        "{prompt}"
+    );
+
+    let e = ai_text::write(
+        &git(),
+        f.path(),
+        &ollama(1),
+        "m",
+        &ai_text::AiRequest::ConflictHunk {
+            path: "app.txt".into(),
+            index: 3,
+        },
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, Error::InvalidInput(_)), "{e}");
+}
