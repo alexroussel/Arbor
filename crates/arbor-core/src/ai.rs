@@ -459,6 +459,121 @@ pub fn pull(
     }
 }
 
+/// One message of a chat with the model.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatMessage {
+    /// "system", "user" or "assistant".
+    pub role: &'static str,
+    pub content: String,
+}
+
+/// Generation settings shared by every AI feature.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChatOptions {
+    /// Longest answer, in tokens.
+    pub max_tokens: u32,
+    pub temperature: f32,
+    /// Context window asked from Ollama (its default is small and silently cuts prompts).
+    pub context: u32,
+}
+
+/// Streams the model's answer: `on_text` gets each new piece; returns the whole answer.
+pub fn chat(
+    provider: &AiProvider,
+    model: &str,
+    messages: &[ChatMessage],
+    options: ChatOptions,
+    cancel: &CancelToken,
+    mut on_text: impl FnMut(&str),
+) -> Result<String> {
+    if model.trim().is_empty() {
+        return Err(Error::InvalidInput("no AI model chosen".into()));
+    }
+    let messages: Vec<Value> = messages
+        .iter()
+        .map(|m| serde_json::json!({ "role": m.role, "content": m.content }))
+        .collect();
+    let mut answer = String::new();
+    // Loading a large model from disk can take a few minutes.
+    let per_read = Duration::from_secs(300);
+    match provider.kind {
+        AiProviderKind::Ollama => {
+            let ep = endpoint(&provider.url)?;
+            post_lines(
+                &ep,
+                "/api/chat",
+                &serde_json::json!({
+                    "model": model,
+                    "messages": messages,
+                    "stream": true,
+                    "options": {
+                        "num_predict": options.max_tokens,
+                        "temperature": options.temperature,
+                        "num_ctx": options.context,
+                    },
+                }),
+                per_read,
+                cancel,
+                |line| {
+                    if let Some(msg) = server_error(line) {
+                        return Err(Error::Http(msg));
+                    }
+                    let v: Value = serde_json::from_str(line)
+                        .map_err(|e| Error::Http(format!("/api/chat: invalid JSON: {e}")))?;
+                    if let Some(text) = v.pointer("/message/content").and_then(Value::as_str) {
+                        if !text.is_empty() {
+                            answer.push_str(text);
+                            on_text(text);
+                        }
+                    }
+                    Ok(v.get("done").and_then(Value::as_bool) != Some(true))
+                },
+            )?;
+        }
+        AiProviderKind::OpenAiCompatible => {
+            let ep = endpoint(&openai_base(&provider.url))?;
+            post_lines(
+                &ep,
+                "/chat/completions",
+                &serde_json::json!({
+                    "model": model,
+                    "messages": messages,
+                    "stream": true,
+                    "max_tokens": options.max_tokens,
+                    "temperature": options.temperature,
+                }),
+                per_read,
+                cancel,
+                |line| {
+                    let Some(data) = line.strip_prefix("data:").map(str::trim) else {
+                        return Ok(true);
+                    };
+                    if data == "[DONE]" {
+                        return Ok(false);
+                    }
+                    if let Some(msg) = server_error(data) {
+                        return Err(Error::Http(msg));
+                    }
+                    let v: Value = serde_json::from_str(data).map_err(|e| {
+                        Error::Http(format!("/chat/completions: invalid JSON: {e}"))
+                    })?;
+                    if let Some(text) = v
+                        .pointer("/choices/0/delta/content")
+                        .and_then(Value::as_str)
+                    {
+                        if !text.is_empty() {
+                            answer.push_str(text);
+                            on_text(text);
+                        }
+                    }
+                    Ok(true)
+                },
+            )?;
+        }
+    }
+    Ok(answer)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]

@@ -479,3 +479,20 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   OpenAI-compatible servers load models themselves: no install there.
 - **Consequences**: the catalog is updated by hand when better small models appear. Any
   other Ollama model still works: everything installed is listed and selectable.
+
+## ADR-036 — What the AI model sees of a diff
+
+- **Context**: local models have small context windows and slow prompt processing. Lock files
+  and generated files are long and tell nothing about intent; one huge file can crowd out
+  every other change.
+- **Decision**: lock files (`Cargo.lock`, `pnpm-lock.yaml`, …), generated files (`*.min.js`,
+  `*.map`, `node_modules/`, …) and binary files are only named in the prompt. The rest shares
+  a fixed budget of 24 000 characters: small patches are sent whole, the largest ones get
+  equal shares cut at line boundaries, with a "N more lines not shown" marker. This is the
+  chunking strategy: one request, no summarise-then-merge passes, which would multiply the
+  wait on a local model. The answer streams into the fields (`ai-text` events) and can be
+  stopped; stopping or failing puts back what the user had written, and a finished answer
+  can be undone from its toast. The toast names files the model did not fully see.
+- **Consequences**: on very large changes the message may miss details of cut files; the
+  user is told which ones. Commit style follows the repository: Conventional Commits types
+  and scopes are read from the 20 latest subjects.

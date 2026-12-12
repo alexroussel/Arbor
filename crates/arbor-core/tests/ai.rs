@@ -7,9 +7,13 @@ use std::thread;
 
 use arbor_core::ai::{self, AiProvider, AiProviderKind};
 use arbor_core::git_exec::CancelToken;
+use arbor_core::{ai_text, error::Error};
+use common::{git, Fixture};
+
+mod common;
 
 /// Serves `routes` (path → JSON body) for `requests` requests and reports each request line
-/// with its `Host` header.
+/// with its `Host` header, followed by the request body when there is one.
 fn serve(
     routes: &'static [(&'static str, &'static str)],
     requests: usize,
@@ -44,7 +48,13 @@ fn serve(
             let mut body = vec![0; length];
             std::io::Read::read_exact(&mut reader, &mut body).unwrap();
             let path = first.split_whitespace().nth(1).unwrap_or("").to_string();
-            tx.send(format!("{path} {host}")).unwrap();
+            let body = String::from_utf8_lossy(&body);
+            let report = if body.is_empty() {
+                format!("{path} {host}")
+            } else {
+                format!("{path} {host}\n{body}")
+            };
+            tx.send(report).unwrap();
             let (status, body) = routes
                 .iter()
                 .find(|(p, _)| *p == path)
@@ -261,4 +271,110 @@ fn endless_lines_are_cut_off() {
     )
     .unwrap_err();
     assert!(e.to_string().contains("line too long"), "{e}");
+}
+
+const CHAT: &str = concat!(
+    "{\"message\":{\"role\":\"assistant\",\"content\":\"<think>hm</think>feat(core): \"},\"done\":false}\n",
+    "{\"message\":{\"role\":\"assistant\",\"content\":\"add greeting\\n\\nSays hello.\"},\"done\":false}\n",
+    "{\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true}\n",
+);
+
+#[test]
+fn commit_message_from_the_staged_diff() {
+    let f = Fixture::new();
+    f.commit("a.txt", "one\n", "feat(core): start");
+    f.commit("b.txt", "two\n", "fix(ui): tweak");
+    f.write("hello.rs", "fn hello() {}\n");
+    f.write("Cargo.lock", "# lock\n");
+    f.write("unstaged.txt", "not staged\n");
+    f.git(&["add", "hello.rs", "Cargo.lock"]);
+
+    let (port, rx) = serve(&[("/api/chat", CHAT)], 1);
+    let mut streamed = String::new();
+    let m = ai_text::commit_message(
+        &git(),
+        f.path(),
+        &ollama(port),
+        "qwen2.5-coder:3b",
+        false,
+        &CancelToken::new(),
+        |t| streamed.push_str(t),
+    )
+    .unwrap();
+    assert_eq!(m.summary, "feat(core): add greeting");
+    assert_eq!(m.description, "Says hello.");
+    assert_eq!(m.omitted.len(), 1);
+    assert_eq!(m.omitted[0].path, "Cargo.lock");
+    assert!(streamed.ends_with("Says hello."));
+
+    let request = rx.recv().unwrap();
+    assert!(
+        request.starts_with(&format!("/api/chat 127.0.0.1:{port}")),
+        "{request}"
+    );
+    let body: serde_json::Value =
+        serde_json::from_str(request.split_once('\n').unwrap().1).unwrap();
+    assert_eq!(body["model"], "qwen2.5-coder:3b");
+    let prompt = body["messages"][1]["content"].as_str().unwrap();
+    assert!(prompt.contains("+fn hello() {}"));
+    assert!(prompt.contains("- Cargo.lock (lock file)"));
+    assert!(!prompt.contains("not staged"));
+    assert!(!prompt.contains("# lock"));
+    assert!(body["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .contains("Conventional Commits"));
+}
+
+#[test]
+fn commit_message_needs_staged_changes_and_amend_sees_the_last_commit() {
+    let f = Fixture::new();
+    f.commit("a.txt", "one\n", "Add a");
+    f.commit("b.txt", "two\n", "Add b");
+    let e = ai_text::commit_message(
+        &git(),
+        f.path(),
+        &ollama(1),
+        "m",
+        false,
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap_err();
+    assert!(matches!(e, Error::InvalidInput(_)), "{e}");
+
+    // Amend: the diff covers the last commit plus what is staged.
+    let diff = ai_text::staged_diff(&git(), f.path(), true).unwrap();
+    assert!(diff.contains("+++ b/b.txt"), "{diff}");
+    assert!(!diff.contains("a.txt"));
+    // Root commit: shown whole.
+    let root = Fixture::new();
+    root.commit("only.txt", "x\n", "Root");
+    let diff = ai_text::staged_diff(&git(), root.path(), true).unwrap();
+    assert!(diff.contains("+++ b/only.txt"), "{diff}");
+}
+
+#[test]
+fn chat_errors_and_cancel() {
+    let (port, _rx) = serve(&[("/api/chat", "{\"error\":\"model 'x' not found\"}\n")], 1);
+    let msg = [ai::ChatMessage {
+        role: "user",
+        content: "hi".into(),
+    }];
+    let opts = ai::ChatOptions {
+        max_tokens: 8,
+        temperature: 0.0,
+        context: 2048,
+    };
+    let e = ai::chat(&ollama(port), "x", &msg, opts, &CancelToken::new(), |_| {}).unwrap_err();
+    assert!(e.to_string().contains("not found"), "{e}");
+
+    let (port, _rx) = serve(&[("/api/chat", CHAT)], 1);
+    let token = CancelToken::new();
+    token.cancel();
+    let e = ai::chat(&ollama(port), "x", &msg, opts, &token, |_| {}).unwrap_err();
+    assert!(matches!(e, Error::Cancelled), "{e}");
+
+    let e = ai::chat(&ollama(1), " ", &msg, opts, &CancelToken::new(), |_| {}).unwrap_err();
+    assert!(matches!(e, Error::InvalidInput(_)), "{e}");
 }
