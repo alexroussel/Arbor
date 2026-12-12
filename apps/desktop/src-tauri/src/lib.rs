@@ -109,6 +109,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::inbox,
             commands::repo_summaries,
             commands::team_activity,
+            commands::ai_host_scope,
+            commands::ai_status,
             commands::snap_overlay,
             commands::issue_links,
             commands::delete_remote_branch,

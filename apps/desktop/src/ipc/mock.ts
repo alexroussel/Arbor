@@ -9,6 +9,8 @@ import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
 import type {
+  AiStatus,
+  HostScope,
   InboxItem,
   RepoSummary,
   Issue,
@@ -71,6 +73,50 @@ function ignoredBy(pattern: string): (path: string) => boolean {
 }
 
 const ok = <T>(data: T): Result<T, never> => ({ status: "ok", data });
+
+/** Same rules as `arbor_core::ai::host_scope`, close enough for the mock. */
+function mockHostScope(url: string): HostScope {
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return "invalid";
+  }
+  if ((u.protocol !== "http:" && u.protocol !== "https:") || !u.hostname) return "invalid";
+  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") || host === "::1") return "loopback";
+  const v4 = host.match(/^(\d+)\.(\d+)\.\d+\.\d+$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    if (a === 127) return "loopback";
+    const local =
+      a === 10 ||
+      (a === 172 && b >= 16 && b < 32) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b < 128);
+    return local ? "private" : "public";
+  }
+  if (host.includes(":")) return /^(fc|fd|fe[89ab])/.test(host) ? "private" : "public";
+  return "name";
+}
+
+const mockOllama: AiStatus = {
+  version: "0.40.1",
+  models: [
+    { name: "gemma3:4b", size: 3338801804, parameterSize: "4.3B", family: "gemma3" },
+    { name: "llama3.2:3b", size: 2019393189, parameterSize: "3.2B", family: "llama" },
+    { name: "qwen2.5-coder:7b", size: 4683087332, parameterSize: "7.6B", family: "qwen2" },
+  ],
+};
+
+const mockOpenAi: AiStatus = {
+  version: null,
+  models: [
+    { name: "gemma-3-4b-it", size: null, parameterSize: null, family: null },
+    { name: "qwen2.5-coder-7b-instruct", size: null, parameterSize: null, family: null },
+  ],
+};
 const err = (code: string, message: string) =>
   ({ status: "error", error: { code, message } }) as const;
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -819,6 +865,23 @@ export function createMockBackend(
     async workingStatus() {
       await delay(latency / 4);
       return ok(status());
+    },
+    async aiHostScope(url: string) {
+      return mockHostScope(url);
+    },
+    async aiStatus(provider) {
+      await delay(latency * 2);
+      const scope = mockHostScope(provider.url);
+      if (scope === "invalid") return err("invalid_input", `not an http(s) URL: ${provider.url}`);
+      if (scope === "public")
+        return err(
+          "host_not_local",
+          `${new URL(provider.url).hostname} is not a local or private address`,
+        );
+      // Only the default ports answer, so a typo shows the "not running" state.
+      const port = new URL(provider.url).port;
+      if (port !== "11434" && port !== "1234") return err("http_failed", "connection refused");
+      return ok<AiStatus>(provider.kind === "ollama" ? mockOllama : mockOpenAi);
     },
     async teamActivity() {
       await delay(latency);

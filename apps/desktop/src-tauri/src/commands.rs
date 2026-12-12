@@ -1498,6 +1498,22 @@ pub async fn team_activity(
     .await
 }
 
+/// What an AI server URL points at, judged without any network access (ADR-034).
+#[tauri::command]
+#[specta::specta]
+pub fn ai_host_scope(url: String) -> arbor_core::ai::HostScope {
+    arbor_core::ai::host_scope(&url)
+}
+
+/// Checks a local AI server and lists its models. Refused unless the host is local.
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_status(
+    provider: arbor_core::ai::AiProvider,
+) -> IpcResult<arbor_core::ai::AiStatus> {
+    blocking(move || arbor_core::ai::status(&provider)).await
+}
+
 /// Editors, terminals and diff tools installed on this machine.
 #[tauri::command]
 #[specta::specta]

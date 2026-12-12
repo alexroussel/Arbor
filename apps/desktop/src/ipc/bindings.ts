@@ -937,6 +937,23 @@ async teamActivity(path: string) : Promise<Result<TeamActivity, IpcError>> {
 }
 },
 /**
+ * What an AI server URL points at, judged without any network access (ADR-034).
+ */
+async aiHostScope(url: string) : Promise<HostScope> {
+    return await TAURI_INVOKE("ai_host_scope", { url });
+},
+/**
+ * Checks a local AI server and lists its models. Refused unless the host is local.
+ */
+async aiStatus(provider: AiProvider) : Promise<Result<AiStatus, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ai_status", { provider }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Keeps the native snap layouts overlay over the app-drawn maximize button (Windows 11),
  * or hides it when `rect` is `None`.
  */
@@ -1591,6 +1608,30 @@ branch: string;
  * Create `branch` at `start` (default HEAD) instead of checking out an existing one.
  */
 create: boolean; start: string | null }
+export type AiModel = { name: string; 
+/**
+ * Bytes on disk, when the server tells.
+ */
+size: number | null; 
+/**
+ * "7.6B", when the server tells.
+ */
+parameterSize: string | null; family: string | null }
+export type AiProvider = { kind: AiProviderKind; 
+/**
+ * Base URL: `http://127.0.0.1:11434`, `http://192.168.1.20:1234/v1`…
+ */
+url: string }
+export type AiProviderKind = "ollama" | "openAiCompatible"
+export type AiStatus = { 
+/**
+ * Server version (Ollama only).
+ */
+version: string | null; 
+/**
+ * Installed models, sorted by name.
+ */
+models: AiModel[] }
 export type ApplyOutcome = { 
 /**
  * Files the patch touched.
@@ -1910,6 +1951,30 @@ files: HistoryFile[] }
  * A file a history entry touched: its name in that commit, and the name before for a rename.
  */
 export type HistoryFile = { path: string; oldPath: string | null; status: FileStatus }
+/**
+ * What a URL points at, judged without any network access (for the settings screen).
+ */
+export type HostScope = 
+/**
+ * This machine (`localhost`, `127.0.0.1`, `::1`).
+ */
+"loopback" | 
+/**
+ * An address of the local network.
+ */
+"private" | 
+/**
+ * A host name: its addresses are checked when connecting.
+ */
+"name" | 
+/**
+ * A public address: always refused.
+ */
+"public" | 
+/**
+ * Not an `http://` or `https://` URL with a host.
+ */
+"invalid"
 /**
  * A repository on a provider, as named by one of the local remotes.
  */
