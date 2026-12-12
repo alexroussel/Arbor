@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FileWarning,
   GitMerge,
+  Sparkles,
   X,
 } from "lucide-react";
 import { Button, Skeleton } from "@arbor/ui";
@@ -22,6 +23,8 @@ import { useErrorMessage } from "../welcome/useRepoActions";
 import { openConflictInTool, useDefaultTool } from "../tools/useExternalTools";
 import type { RepoOps } from "../repo/useRepoOps";
 import { applyTheme, languageFor, monaco } from "../diff/monaco";
+import { AiWriteButton } from "../ai/AiWriteButton";
+import { useAiWriter } from "../ai/useAiWriter";
 import {
   buildOutput,
   conflictOutput,
@@ -253,6 +256,10 @@ function Resolver({
   const [active, setActive] = useState(0);
   const [showBase, setShowBase] = useState(false);
   const [saving, setSaving] = useState(false);
+  const writer = useAiWriter("conflict");
+  const [suggesting, setSuggesting] = useState<number | null>(null);
+  /** Conflicts whose output is the AI suggestion, until they are changed again. */
+  const [suggested, setSuggested] = useState<boolean[]>(() => conflicts.map(() => false));
   const host = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -319,12 +326,35 @@ function Resolver({
   /** Replaces conflict `k`'s part of the result with the lines `choice` picks. */
   const setChoice = (k: number, choice: Choice) => {
     const region = conflicts[k];
+    setChoices((prev) => prev.map((c, j) => (j === k ? choice : c)));
+    setSuggested((prev) => prev.map((v, j) => v && j !== k));
+    setActive(k);
+    if (region) replaceOutput(k, conflictOutput(region, choice));
+  };
+
+  /** Asks the local model for merged lines of conflict `k` and puts them in the result. */
+  const suggest = async (k: number) => {
+    setSuggesting(k);
+    setActive(k);
+    const answer = await writer.run(
+      repoPath,
+      { kind: "conflictHunk", path: file, index: k },
+      () => {},
+    );
+    setSuggesting(null);
+    if (!answer) return;
+    replaceOutput(k, answer.text === "" ? [] : answer.text.split("\n"));
+    setEdited((prev) => prev.map((v, j) => v || j === k));
+    setSuggested((prev) => prev.map((v, j) => v || j === k));
+    toast.success(t("mergeTool.suggestionApplied", { n: k + 1 }));
+  };
+
+  /** Writes `lines` as conflict `k`'s part of the result (undoable in the editor). */
+  const replaceOutput = (k: number, lines: string[]) => {
     const editor = editorRef.current;
     const model = editor?.getModel();
     const id = ids.current[k];
-    setChoices((prev) => prev.map((c, j) => (j === k ? choice : c)));
-    setActive(k);
-    if (!region || !editor || !model || !id) return;
+    if (!editor || !model || !id) return;
     const range = model.getDecorationRange(id);
     if (!range) return;
     const empty = range.isEmpty();
@@ -332,7 +362,6 @@ function Resolver({
     const replace = empty
       ? new monaco.Range(start, 1, start, 1)
       : new monaco.Range(start, 1, range.endLineNumber + 1, 1);
-    const lines = conflictOutput(region, choice);
     programmatic.current = true;
     editor.executeEdits("merge-tool", [{ range: replace, text: linesText(lines) }]);
     programmatic.current = false;
@@ -499,6 +528,21 @@ function Resolver({
                   labels={labels}
                   onChange={(c) => setChoice(index, c)}
                   onFocus={() => setActive(index)}
+                  suggested={!!suggested[index]}
+                  ai={
+                    writer.available ? (
+                      <AiWriteButton
+                        running={suggesting === index}
+                        onRun={() => void suggest(index)}
+                        onStop={writer.stop}
+                        disabled={suggesting !== null}
+                        label={t("mergeTool.suggest")}
+                        hint={t("mergeTool.suggestHint", { model: writer.model })}
+                        className="h-6 text-[0.846rem]"
+                        testId={`ai-suggest-${index}`}
+                      />
+                    ) : null
+                  }
                 />
               );
             })}
@@ -571,7 +615,11 @@ function ConflictRows({
   labels,
   onChange,
   onFocus,
+  suggested,
+  ai,
 }: {
+  suggested: boolean;
+  ai: React.ReactNode;
   labels: SideLabels;
   index: number;
   region: ConflictRegion;
@@ -608,7 +656,14 @@ function ConflictRows({
           <CircleAlert size={13} className="text-warning" />
         )}
         <span className="font-medium">{t("mergeTool.conflict", { n: index + 1 })}</span>
+        {suggested && (
+          <span className="flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] px-1.5 text-[0.769rem] text-accent">
+            <Sparkles size={10} />
+            {t("mergeTool.suggested")}
+          </span>
+        )}
         <span className="flex-1" />
+        {ai}
         {both && (
           <Button
             size="sm"

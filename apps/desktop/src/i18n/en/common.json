@@ -906,7 +906,11 @@
     "incoming": "Incoming",
     "rebaseOnto": "Base (rebased onto)",
     "commit": "Commit {{sha}}",
-    "revertOf": "Revert of {{sha}}"
+    "revertOf": "Revert of {{sha}}",
+    "suggest": "Suggest",
+    "suggestHint": "Asks {{model}}, on this computer, for a merge of both sides",
+    "suggested": "AI suggestion",
+    "suggestionApplied": "Suggestion put in the result for conflict {{n}}. Check it: Ctrl+Z in the result undoes it."
   },
   "history": {
     "title": "File history",

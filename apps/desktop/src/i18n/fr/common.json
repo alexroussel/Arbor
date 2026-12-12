@@ -906,7 +906,11 @@
     "incoming": "Entrant",
     "rebaseOnto": "Base (cible du rebase)",
     "commit": "Commit {{sha}}",
-    "revertOf": "Annulation de {{sha}}"
+    "revertOf": "Annulation de {{sha}}",
+    "suggest": "Suggérer",
+    "suggestHint": "Demande à {{model}}, sur cet ordinateur, une fusion des deux côtés",
+    "suggested": "Suggestion IA",
+    "suggestionApplied": "Suggestion placée dans le résultat pour le conflit {{n}}. Vérifie-la : Ctrl+Z dans le résultat l'annule."
   },
   "history": {
     "title": "Historique du fichier",
