@@ -239,6 +239,8 @@ export function GraphView(props: Props) {
         scrollTop,
         headRow: meta.headRow,
         headLane: head?.lane ?? 0,
+        headKind: head?.kind ?? "commit",
+        headSelected: selected.has(meta.headRow),
         color: laneColor(head?.color ?? 0, theme),
       });
     }

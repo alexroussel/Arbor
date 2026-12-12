@@ -45,6 +45,17 @@ export interface DrawOptions {
 }
 
 /** Draws edges then nodes for rows `first..=last`. Pure apart from the canvas context. */
+/** Radius of a commit's avatar circle. */
+export const nodeRadius = (rowHeight: number) => Math.round(rowHeight * 0.36);
+
+/** How far a line ending at a node's centre must stop to end on its border. */
+export function nodeReach(kind: GraphRow["kind"], rowHeight: number, selected: boolean): number {
+  const radius = nodeRadius(rowHeight);
+  if (kind === "merge") return Math.max(3, radius * 0.42);
+  if (kind === "stash") return (radius * 1.5) / 2;
+  return radius + (selected ? 2 : 0);
+}
+
 export function drawGraph(ctx: CanvasRenderingContext2D, o: DrawOptions) {
   const g = o.geometry;
   const h = g.rowHeight;
@@ -79,7 +90,7 @@ export function drawGraph(ctx: CanvasRenderingContext2D, o: DrawOptions) {
   }
 
   // Nodes.
-  const radius = Math.round(h * 0.36);
+  const radius = nodeRadius(h);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `600 ${Math.round(radius * 0.85)}px "Inter Variable", system-ui, sans-serif`;
@@ -89,6 +100,18 @@ export function drawGraph(ctx: CanvasRenderingContext2D, o: DrawOptions) {
     const cx = laneX(r.lane, g);
     const cy = y(row);
     const c = o.color(r.color);
+    // An opaque backing first, so edges stop at the node's border even when the node is
+    // dimmed (translucent) by a hovered branch or the "dim merges" option.
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = o.background;
+    ctx.beginPath();
+    if (r.kind === "stash") {
+      const s = radius * 1.5;
+      ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 4);
+    } else {
+      ctx.arc(cx, cy, nodeReach(r.kind, h, o.selected.has(row)), 0, Math.PI * 2);
+    }
+    ctx.fill();
     ctx.globalAlpha = alphaFor(r.color) * (o.dimMerges && r.kind === "merge" ? 0.5 : 1);
     if (r.kind === "merge") {
       ctx.fillStyle = c;
@@ -132,6 +155,9 @@ export function drawWip(
     scrollTop: number;
     headRow: number;
     headLane: number;
+    /** HEAD's node, where the link stops (on its border, not across it). */
+    headKind: GraphRow["kind"];
+    headSelected: boolean;
     color: string;
   },
 ) {
@@ -140,16 +166,24 @@ export function drawWip(
   const x = laneX(o.headLane, g);
   const yWip = h / 2 - o.scrollTop;
   const yHead = (o.headRow + 1) * h + h / 2 - o.scrollTop;
+  const radius = nodeRadius(h) - 1;
   ctx.strokeStyle = o.color;
   ctx.lineWidth = 2;
   ctx.setLineDash([3, 3]);
+  // From the border of the WIP circle to the border of HEAD's node: the dashes never
+  // show inside either one. Butt caps so the ends stop exactly there.
+  const top = yWip + radius + 1;
+  const bottom = yHead - nodeReach(o.headKind, h, o.headSelected);
+  if (bottom > top) {
+    ctx.lineCap = "butt";
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom);
+    ctx.stroke();
+    ctx.lineCap = "round";
+  }
   ctx.beginPath();
-  ctx.moveTo(x, yWip);
-  ctx.lineTo(x, yHead);
-  ctx.stroke();
-  const radius = Math.round(h * 0.36);
-  ctx.beginPath();
-  ctx.arc(x, yWip, radius - 1, 0, Math.PI * 2);
+  ctx.arc(x, yWip, radius, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 }
