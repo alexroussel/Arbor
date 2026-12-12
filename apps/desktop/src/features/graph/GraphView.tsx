@@ -187,6 +187,17 @@ export function GraphView(props: Props) {
     Math.ceil((scrollTop + viewport.height) / rowHeight) - offset,
   );
 
+  // The canvas scrolls with the rows, so the browser moves both in the same frame (a
+  // canvas pinned to the viewport and redrawn after each scroll event trails the rows).
+  // It spans the viewport plus one band above and two below the band holding the top of
+  // the view, and is moved and redrawn only when the view enters another band: at least one
+  // band of drawn margin is always left on each side while the redraw catches up.
+  const band = Math.max(rowHeight, Math.ceil(viewport.height));
+  const canvasTop = Math.max(0, (Math.floor(scrollTop / band) - 1) * band);
+  const canvasHeight = band * 4;
+  const firstDrawn = Math.max(0, Math.floor(canvasTop / rowHeight) - offset);
+  const lastDrawn = Math.min(count - 1, Math.ceil((canvasTop + canvasHeight) / rowHeight) - offset);
+
   useEffect(() => {
     if (!rowMap) {
       ensure(firstVisible - 200, lastVisible + 300);
@@ -206,7 +217,7 @@ export function GraphView(props: Props) {
     if (!canvas || viewport.height === 0 || filtered) return;
     const dpr = (window.devicePixelRatio || 1) * zoom;
     const w = graphCol;
-    const h = viewport.height;
+    const h = canvasHeight;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -219,9 +230,9 @@ export function GraphView(props: Props) {
     const background = getComputedStyle(canvas).getPropertyValue("--bg-1").trim() || "#10151f";
     drawGraph(ctx, {
       geometry,
-      first: firstVisible,
-      last: lastVisible,
-      scrollTop: scrollTop - offset * rowHeight,
+      first: firstDrawn,
+      last: lastDrawn,
+      scrollTop: canvasTop - offset * rowHeight,
       width: w,
       height: h,
       color: (i) => laneColor(i, theme),
@@ -236,7 +247,7 @@ export function GraphView(props: Props) {
       const head = getRow(meta.headRow);
       drawWip(ctx, {
         geometry,
-        scrollTop,
+        scrollTop: canvasTop,
         headRow: meta.headRow,
         headLane: head?.lane ?? 0,
         headKind: head?.kind ?? "commit",
@@ -251,9 +262,10 @@ export function GraphView(props: Props) {
     geometry,
     graphCol,
     viewport.height,
-    scrollTop,
-    firstVisible,
-    lastVisible,
+    canvasTop,
+    canvasHeight,
+    firstDrawn,
+    lastDrawn,
     theme,
     uiTheme,
     selected,
@@ -560,15 +572,16 @@ export function GraphView(props: Props) {
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         onKeyDown={onKeyDown}
       >
-        <div style={{ height: totalRows * rowHeight }} className="relative">
+        {/* Clipped so the canvas, taller than the view, never adds scrollable height. */}
+        <div style={{ height: totalRows * rowHeight }} className="relative [overflow:clip]">
           {/* Same grid as the rows, so the canvas sits in the graph column wherever it is. */}
           <div
             aria-hidden
-            className="pointer-events-none sticky top-0 z-10 grid"
+            className="pointer-events-none absolute inset-x-0 z-10 grid"
             style={{
               gridTemplateColumns: template,
-              height: viewport.height,
-              marginBottom: -viewport.height,
+              top: canvasTop,
+              height: canvasHeight,
               display: filtered ? "none" : undefined,
             }}
           >
