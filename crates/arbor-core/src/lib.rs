@@ -7,6 +7,7 @@ pub mod ai;
 pub mod ai_text;
 pub mod branch;
 pub mod commit;
+pub mod compose;
 pub mod conflict;
 pub mod diff;
 pub mod error;

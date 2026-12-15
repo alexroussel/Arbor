@@ -89,6 +89,14 @@ pub enum Entry {
     StashCreated {
         sha: String,
     },
+    /// Several commits made from the uncommitted changes (commit composer): HEAD moved from
+    /// `before` to `after`; `index` is a commit whose tree is the index as it was before.
+    Composed {
+        count: u32,
+        before: String,
+        after: String,
+        index: String,
+    },
     StashDropped {
         sha: String,
         message: String,
@@ -146,6 +154,7 @@ impl Entry {
             Entry::Discarded { paths, .. } => ("discard", paths.join(", ")),
             Entry::LinesDiscarded { path, .. } => ("discardLines", path.clone()),
             Entry::StashCreated { .. } => ("stashCreated", String::new()),
+            Entry::Composed { count, .. } => ("composed", count.to_string()),
             Entry::StashDropped { message, .. } => ("stashDropped", message.clone()),
         };
         EntrySummary {
@@ -247,6 +256,18 @@ pub fn published_on(git: &Git, repo: &Path, entry: &Entry) -> Option<String> {
 /// Reverts `entry`.
 pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
     match entry {
+        Entry::Composed {
+            before,
+            after,
+            index,
+            ..
+        } => {
+            expect(head_sha(git, repo), after)?;
+            // The working tree was never touched: moving back and restoring the index gives
+            // the changes back exactly as they were staged.
+            run(git, repo, &["reset", "-q", "--soft", before])?;
+            run(git, repo, &["read-tree", &format!("{index}^{{tree}}")])?;
+        }
         Entry::Commit { before, after, .. } => {
             expect(head_sha(git, repo), after)?;
             match before {
@@ -379,6 +400,11 @@ pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
 /// Re-applies `entry` after an undo.
 pub fn redo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
     match entry {
+        Entry::Composed { before, after, .. } => {
+            expect(head_sha(git, repo), before)?;
+            run(git, repo, &["reset", "-q", "--soft", after])?;
+            run(git, repo, &["read-tree", "HEAD"])?;
+        }
         Entry::Commit { before, after, .. } => {
             if head_sha(git, repo) != *before {
                 return Err(changed());

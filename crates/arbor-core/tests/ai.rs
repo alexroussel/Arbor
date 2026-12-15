@@ -598,3 +598,42 @@ fn conflict_hunk_suggestion_sees_both_sides_and_context() {
     .unwrap_err();
     assert!(matches!(e, Error::InvalidInput(_)), "{e}");
 }
+
+#[test]
+fn compose_plan_from_the_model() {
+    use arbor_core::compose;
+    let f = Fixture::new();
+    f.commit("a.txt", "a\n", "feat(core): add a");
+    f.write("a.txt", "a2\n");
+    f.write("b.txt", "b\n");
+    let changes = compose::changes(&git(), f.path()).unwrap();
+    let reply =
+        "{\"commits\":[{\"summary\":\"feat(core): new b\",\"description\":\"\",\"hunks\":[1]},\
+                 {\"summary\":\"fix(core): a2\",\"hunks\":[0]}]}";
+    let (port, rx) = serve(chat_reply(reply), 1);
+    let plan = compose::propose(
+        &git(),
+        f.path(),
+        &ollama(port),
+        "m",
+        &changes,
+        &CancelToken::new(),
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(plan.len(), 2);
+    assert_eq!(plan[0].units, vec![1]);
+    let request = rx.recv().unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(request.split_once('\n').unwrap().1).unwrap();
+    let prompt = body["messages"][1]["content"].as_str().unwrap();
+    assert!(prompt.contains("[0] a.txt @@ -1 +1 @@"), "{prompt}");
+    assert!(
+        prompt.contains("[1] b.txt new file (+1 -0)\n+b\n"),
+        "{prompt}"
+    );
+    assert!(body["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .contains("Conventional Commits"));
+}
