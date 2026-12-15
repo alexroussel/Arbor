@@ -189,3 +189,29 @@ fn composing_needs_a_first_commit() {
     let e = compose::changes(&git(), f.path()).unwrap_err();
     assert!(matches!(e, Error::InvalidInput(_)), "{e}");
 }
+
+/// An untracked symlink shows its target, never the content of the file it points to.
+#[test]
+fn untracked_symlinks_are_not_followed() {
+    let f = Fixture::new();
+    f.write("a.txt", "a\n");
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-q", "-m", "Base"]);
+    let secret = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(secret.path(), "TOP SECRET\n").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(secret.path(), f.path().join("link")).unwrap();
+    #[cfg(windows)]
+    if std::os::windows::fs::symlink_file(secret.path(), f.path().join("link")).is_err() {
+        eprintln!("skipped: creating symlinks needs Developer Mode on Windows");
+        return;
+    }
+    f.git(&["config", "core.symlinks", "true"]);
+    let c = compose::changes(&git(), f.path()).unwrap();
+    let unit = c.units.iter().find(|u| u.path == "link").unwrap();
+    assert_eq!(
+        unit.lines,
+        vec![format!("+{}", secret.path().to_string_lossy())]
+    );
+    assert!(!unit.lines.iter().any(|l| l.contains("TOP SECRET")));
+}

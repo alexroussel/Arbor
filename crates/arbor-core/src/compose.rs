@@ -125,11 +125,26 @@ fn counts(lines: &[String]) -> (u32, u32) {
 }
 
 fn preview(repo: &Path, path: &str) -> (Vec<String>, u32) {
-    let file = repo.join(path);
-    let small = std::fs::metadata(&file)
-        .map(|m| m.len() <= PREVIEW_BYTES)
-        .unwrap_or(false);
-    let content = if small {
+    use std::path::Component;
+    // Paths come from `git ls-files`, so they stay inside the repository; refuse anything
+    // else rather than trusting that.
+    let rel = Path::new(path);
+    if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+        return (Vec::new(), 0);
+    }
+    let file = repo.join(rel);
+    // Never follow a link: an untracked symlink to a private file would otherwise end up
+    // on screen and in the model prompt. Show its target, as git does.
+    let Ok(meta) = std::fs::symlink_metadata(&file) else {
+        return (Vec::new(), 0);
+    };
+    if meta.file_type().is_symlink() {
+        return match std::fs::read_link(&file) {
+            Ok(target) => (vec![format!("+{}", target.to_string_lossy())], 1),
+            Err(_) => (Vec::new(), 0),
+        };
+    }
+    let content = if meta.is_file() && meta.len() <= PREVIEW_BYTES {
         std::fs::read(&file).ok()
     } else {
         None
