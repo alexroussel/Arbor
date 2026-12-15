@@ -515,7 +515,8 @@
       "stashCreated": "remise",
       "stashDropped": "suppression de la remise « {{detail}} »",
       "branchesDeleted": "suppression des branches {{detail}}",
-      "reset": "réinitialisation de {{detail}}"
+      "reset": "réinitialisation de {{detail}}",
+      "composed": "composition de {{detail}} commits"
     },
     "publishedTitle": "Annuler un commit déjà poussé ?",
     "publishedBody": "{{branch}} contient déjà ce commit. L’annuler ici ne change rien sur le dépôt distant : pousser ensuite demandera un push forcé, qui réécrit l’historique de tous ceux qui l’ont récupéré.",
@@ -1563,5 +1564,56 @@
     "explanation": "Explication",
     "thinking": "Lecture des modifications…",
     "writtenBy": "Écrit par {{model}} sur cet ordinateur. À vérifier avant de s'y fier."
+  },
+  "compose": {
+    "open": "Composer des commits : répartir ces changements en plusieurs commits",
+    "title": "Composer des commits",
+    "hint": "Glisse les changements d'un commit à l'autre ; ceux mis de côté restent non commités.",
+    "undo": "Annuler (Ctrl+Z)",
+    "redo": "Rétablir (Ctrl+Maj+Z)",
+    "propose": "Proposer avec l'IA",
+    "proposeHint": "Demande à {{model}}, sur cet ordinateur, de répartir les changements",
+    "proposing": "{{model}} regroupe les changements… ({{count}} caractères)",
+    "stop": "Arrêter",
+    "cancel": "Annuler",
+    "create_one": "Créer {{count}} commit",
+    "create_other": "Créer {{count}} commits",
+    "created_one": "{{count}} commit créé. Annuler remet les changements comme avant.",
+    "created_other": "{{count}} commits créés. Annuler remet les changements comme avant.",
+    "nothing": "Aucun changement à composer.",
+    "commitN": "Commit {{n}}",
+    "summary": "Résumé",
+    "summaryOf": "Résumé du commit {{n}}",
+    "description": "Description (facultative)",
+    "descriptionOf": "Description du commit {{n}}",
+    "moveUp": "Monter le commit",
+    "moveDown": "Descendre le commit",
+    "remove": "Retirer le commit (ses changements sont mis de côté)",
+    "dropHere": "Dépose des changements ici",
+    "add": "Nouveau commit",
+    "leftOut": "Mis de côté",
+    "leftOutHint": "reste non commité",
+    "allIn": "Tous les changements sont dans un commit",
+    "lines": "ligne {{line}}",
+    "keys": "Glisse-le, ou Alt+↑ / Alt+↓ pour le changer de commit",
+    "pick": "Choisis un changement pour le voir",
+    "blocked": {
+      "empty": "Mets des changements dans au moins un commit",
+      "summary": "Chaque commit avec des changements a besoin d'un résumé"
+    },
+    "status": {
+      "modified": "changement de mode",
+      "added": "nouveau fichier",
+      "deleted": "supprimé",
+      "renamed": "renommé",
+      "binary": "fichier binaire"
+    },
+    "noPreview": {
+      "modified": "Seul le mode du fichier change.",
+      "added": "Nouveau fichier sans aperçu texte.",
+      "deleted": "Le fichier est supprimé.",
+      "renamed": "Le fichier est renommé.",
+      "binary": "Fichier binaire : pas d'aperçu."
+    }
   }
 }

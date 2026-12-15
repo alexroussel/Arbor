@@ -10,6 +10,7 @@ import {
   Check,
   Copy,
   GitCommitHorizontal,
+  Layers,
   List,
   ListTree,
   Loader2,
@@ -42,6 +43,7 @@ import { useDrafts } from "./drafts";
 import type { DiffFile } from "../diff/DiffView";
 import { FileMenu } from "./FileMenu";
 import { CoAuthors } from "./CoAuthors";
+import { useComposer } from "../compose/store";
 import { useRepoOps } from "./useRepoOps";
 import { useAiCommitMessage } from "../ai/useAiCommitMessage";
 import { AiExplanation } from "../ai/AiExplanation";
@@ -322,6 +324,18 @@ export function WipPanel({
             {t("staging.onBranch", { branch: status.branch ?? "HEAD" })}
           </span>
         </span>
+        {total > 0 && status.conflicted.length === 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title={t("compose.open")}
+            aria-label={t("compose.open")}
+            data-testid="open-composer"
+            onClick={() => useComposer.getState().show(path)}
+          >
+            <Layers size={14} />
+          </Button>
+        )}
         <FileViewToggle />
       </div>
       <OverlapBanner path={path} status={status} />

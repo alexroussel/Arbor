@@ -515,7 +515,8 @@
       "stashCreated": "stash",
       "stashDropped": "deletion of stash “{{detail}}”",
       "branchesDeleted": "deletion of branches {{detail}}",
-      "reset": "reset of {{detail}}"
+      "reset": "reset of {{detail}}",
+      "composed": "composing of {{detail}} commits"
     },
     "publishedTitle": "Undo a commit that was already pushed?",
     "publishedBody": "{{branch}} already has this commit. Undoing it here leaves the remote unchanged: pushing afterwards needs a force push, which rewrites history for everyone who pulled it.",
@@ -1563,5 +1564,56 @@
     "explanation": "Explanation",
     "thinking": "Reading the changes…",
     "writtenBy": "Written by {{model}} on this computer. Check it before relying on it."
+  },
+  "compose": {
+    "open": "Compose commits: split these changes into several commits",
+    "title": "Compose commits",
+    "hint": "Drag changes between commits; changes left out stay uncommitted.",
+    "undo": "Undo (Ctrl+Z)",
+    "redo": "Redo (Ctrl+Shift+Z)",
+    "propose": "Propose with AI",
+    "proposeHint": "Asks {{model}}, on this computer, to split the changes",
+    "proposing": "{{model}} is grouping the changes… ({{count}} characters)",
+    "stop": "Stop",
+    "cancel": "Cancel",
+    "create_one": "Create {{count}} commit",
+    "create_other": "Create {{count}} commits",
+    "created_one": "{{count}} commit created. Undo puts the changes back as they were.",
+    "created_other": "{{count}} commits created. Undo puts the changes back as they were.",
+    "nothing": "No changes to compose.",
+    "commitN": "Commit {{n}}",
+    "summary": "Summary",
+    "summaryOf": "Summary of commit {{n}}",
+    "description": "Description (optional)",
+    "descriptionOf": "Description of commit {{n}}",
+    "moveUp": "Move the commit up",
+    "moveDown": "Move the commit down",
+    "remove": "Remove the commit (its changes are left out)",
+    "dropHere": "Drop changes here",
+    "add": "New commit",
+    "leftOut": "Left out",
+    "leftOutHint": "stays uncommitted",
+    "allIn": "Every change is in a commit",
+    "lines": "line {{line}}",
+    "keys": "Drag it, or Alt+↑ / Alt+↓ to move it to another commit",
+    "pick": "Pick a change to see it",
+    "blocked": {
+      "empty": "Put changes in at least one commit",
+      "summary": "Every commit with changes needs a summary"
+    },
+    "status": {
+      "modified": "mode change",
+      "added": "new file",
+      "deleted": "deleted",
+      "renamed": "renamed",
+      "binary": "binary file"
+    },
+    "noPreview": {
+      "modified": "Only the file mode changes.",
+      "added": "New file without a text preview.",
+      "deleted": "The file is deleted.",
+      "renamed": "The file is renamed.",
+      "binary": "Binary file: no preview."
+    }
   }
 }

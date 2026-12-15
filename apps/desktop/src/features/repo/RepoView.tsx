@@ -36,6 +36,7 @@ import { GraphView, type WorktreeWip } from "../graph/GraphView";
 import { PausedBanner } from "./PausedBanner";
 import { LfsBanner } from "../lfs/LfsBanner";
 import { RebaseEditor } from "../rebase/RebaseEditor";
+import { useComposer } from "../compose/store";
 import { useConflictSession } from "../merge/useConflictSession";
 import { sideLabels } from "../merge/labels";
 import { dropActions } from "./dropActions";
@@ -43,6 +44,7 @@ import type { DiffFile } from "../diff/DiffView";
 
 const DiffView = lazy(() => import("../diff/DiffView"));
 const MergeTool = lazy(() => import("../merge/MergeTool"));
+const ComposeView = lazy(() => import("../compose/ComposeView"));
 const HistoryView = lazy(() => import("../history/HistoryView"));
 const TerminalPanel = lazy(() => import("../terminal/TerminalPanel"));
 
@@ -365,6 +367,8 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
   const historyView = useHistoryView((s) => s.views[repo.path]);
+  const composing = useComposer((s) => !!s.open[repo.path]);
+  const closeComposer = useComposer((s) => s.close);
   const setHistoryView = useHistoryView((s) => s.open);
   const closeHistory = useHistoryView((s) => s.close);
   /** Opens a file's diff, in place of the history view if one is open. */
@@ -757,6 +761,10 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                 <div className="flex h-full items-center justify-center text-danger">
                   {errorMessage(meta.error)}
                 </div>
+              ) : composing ? (
+                <Suspense fallback={<div className="h-full bg-bg-1" />}>
+                  <ComposeView path={repo.path} onClose={() => closeComposer(repo.path)} />
+                </Suspense>
               ) : rebase ? (
                 <RebaseEditor
                   key={rebase.onto}
