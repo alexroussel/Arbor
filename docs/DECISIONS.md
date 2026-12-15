@@ -522,3 +522,21 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   (same colour), the rule the graph already used. The "Work in progress" row never fades.
 - **Consequences**: hovering a commit message no longer changes the graph. Commits of the
   branch drawn on another lane (merged-in history) fade too.
+
+## ADR-039 — Commit Composer: hunks as units, one undo for the whole plan
+
+- **Context**: Phase 4 asks for a Commit Composer that splits uncommitted work into several
+  commits, with an AI proposal the user reshapes by dragging, and that can be undone.
+- **Decision**: the units are the diff hunks of modified files against HEAD, cut byte for
+  byte; added, deleted, renamed, binary and untracked files are one unit each. The plan is
+  checked against a fingerprint of the changes, so a stale plan is refused. Before writing,
+  the current index is saved as a tree under `refs/arbor/backup/compose-<millis>`; each
+  commit is built from an index reset to HEAD plus its units (`git apply --cached`), and the
+  working tree is never touched. A failure (hook, conflict) rolls back to the starting
+  HEAD and index. The whole plan is one journal entry: undo moves HEAD back with
+  `reset --soft` and restores the saved index, redo moves it forward again. Units left out
+  stay uncommitted. Dragging uses pointer events, not HTML5 drag and drop, which the
+  Windows webview hands to the window's file drop.
+- **Consequences**: hunks cannot be split further (no line-level selection in the
+  composer); the staging view is the place for that. The AI sees each unit trimmed to a
+  share of the diff budget, so very large changes get coarser proposals.
