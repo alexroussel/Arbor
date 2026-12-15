@@ -14,6 +14,8 @@ import type {
   ModelSuggestion,
   AiText,
   AiRequest,
+  ComposeUnit,
+  ComposedCommit,
   MergeRegion,
   InboxItem,
   RepoSummary,
@@ -144,6 +146,86 @@ const mockOpenAi: AiStatus = {
 const err = (code: string, message: string) =>
   ({ status: "error", error: { code, message } }) as const;
 /** The regions of every mock conflicted file (`name` is its base name). */
+/** The demo changes cut like the commit composer does: hunks of text files, whole files. */
+function composeUnits(): ComposeUnit[] {
+  const hunk = (path: string, header: string, lines: string[]) => ({
+    path,
+    oldPath: null,
+    status: "modified" as const,
+    hunk: true,
+    header,
+    lines,
+    added: lines.filter((l) => l.startsWith("+")).length,
+    removed: lines.filter((l) => l.startsWith("-")).length,
+  });
+  const file = (path: string, status: ComposeUnit["status"], lines: string[] = []) => ({
+    path,
+    oldPath: null,
+    status,
+    hunk: false,
+    header: "",
+    lines,
+    added: lines.length,
+    removed: 0,
+  });
+  const units = [
+    hunk("src/tasks.ts", "@@ -4,6 +4,7 @@ export interface Task {", [
+      " export interface Task {",
+      "   id: string;",
+      "   title: string;",
+      "   done: boolean;",
+      "+  due?: Date;",
+      " }",
+    ]),
+    hunk("src/tasks.ts", "@@ -10,7 +11,8 @@ export function addTask(", [
+      " export function addTask(tasks: Task[], title: string): Task[] {",
+      "-  const task = { id: crypto.randomUUID(), title, done: false };",
+      '+  if (!title.trim()) throw new Error("empty title");',
+      "+  const task = { id: crypto.randomUUID(), title: title.trim(), done: false };",
+      "   return [...tasks, task];",
+      " }",
+    ]),
+    hunk("src/tasks.ts", "@@ -19,5 +21,6 @@ export function remove(", [
+      " export function remove(tasks: Task[], id: string): Task[] {",
+      "-  return tasks.filter((t) => t.id !== id);",
+      "+  const next = tasks.filter((t) => t.id !== id);",
+      "+  saveTasks(next);",
+      "+  return next;",
+      " }",
+    ]),
+    hunk("src/app.ts", "@@ -28,6 +28,9 @@ function TaskRow({ task }: Props) {", [
+      "   return (",
+      '     <li className="task">',
+      "       <span>{task.title}</span>",
+      "+      {task.due && (",
+      '+        <time className="due">{formatDue(task.due)}</time>',
+      "+      )}",
+      "     </li>",
+    ]),
+    hunk("src/app.ts", "@@ -52,4 +55,6 @@ export function App() {", [
+      "   const [tasks, setTasks] = useState(loadTasks);",
+      "+  const [theme, setTheme] = useState(loadTheme);",
+      "+  useEffect(() => applyTheme(theme), [theme]);",
+      "   return (",
+    ]),
+    file("src/theme.ts", "added", [
+      '+export type Theme = "light" | "dark";',
+      "+",
+      "+export function loadTheme(): Theme {",
+      '+  return (localStorage.getItem("theme") as Theme) ?? "dark";',
+      "+}",
+      "+",
+      "+export function applyTheme(theme: Theme) {",
+      "+  document.documentElement.dataset.theme = theme;",
+      "+}",
+    ]),
+    file("docs/old-usage.md", "deleted"),
+    file("notes.txt", "added", ["+- ask Dana about the sync queue", "+- due dates: time zones?"]),
+    file("assets/logo.png", "binary"),
+  ];
+  return units.map((u, id) => ({ id, ...u }));
+}
+
 function conflictRegions(name: string): MergeRegion[] {
   return [
     {
@@ -1009,6 +1091,64 @@ export function createMockBackend(
         .filter((f) => /(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock|Cargo\.lock)$/.test(f))
         .map((path) => ({ path, reason: "lockfile" as const }));
       return ok({ summary, description, omitted, truncated: [] });
+    },
+    async composeChanges() {
+      await delay(latency / 2);
+      const units = composeUnits().filter((u) =>
+        [...wt.staged, ...wt.unstaged].some((f) => f.path === u.path),
+      );
+      return ok({ units, fingerprint: units.map((u) => u.id).join(",") });
+    },
+    async aiCompose(opId, _path, _provider, _model, fingerprint) {
+      const present = new Set(fingerprint.split(",").filter(Boolean).map(Number));
+      const plan: ComposedCommit[] = [
+        {
+          summary: "feat(tasks): add due dates",
+          description: "Tasks get an optional due date, shown next to their title.",
+          units: [0, 3],
+        },
+        { summary: "fix(tasks): reject empty titles", description: "", units: [1] },
+        {
+          summary: "feat(theme): remember the chosen theme",
+          description: "",
+          units: [5, 4],
+        },
+        { summary: "docs: remove the old usage guide", description: "", units: [6] },
+      ]
+        .map((c) => ({ ...c, units: c.units.filter((u) => present.has(u)) }))
+        .filter((c) => c.units.length > 0);
+      const streamed = await streamAi(opId, "propose commits", JSON.stringify({ commits: plan }));
+      if (streamed) return streamed;
+      if (plan.length === 0) return err("http", "the model did not answer with a plan");
+      return ok(plan);
+    },
+    async composeCommits(_path, fingerprint, plan) {
+      await delay(latency);
+      const units = composeUnits();
+      const listed = fingerprint.split(",").filter(Boolean).map(Number);
+      const used = plan.flatMap((c) => c.units);
+      if (plan.some((c) => c.units.length > 0 && !c.summary.trim()))
+        return err("invalid_input", "a commit of the plan has no summary");
+      if (used.some((u) => !listed.includes(u)) || new Set(used).size !== used.length)
+        return err("invalid_input", "invalid unit in the plan");
+      const commits = plan.filter((c) => c.units.length > 0);
+      if (commits.length === 0) return err("invalid_input", "the plan has no commit with changes");
+      // A file leaves the changes once every one of its units is committed.
+      const done = (path: string) =>
+        units
+          .filter((u) => u.path === path && listed.includes(u.id))
+          .every((u) => used.includes(u.id));
+      wt.unstaged = [...wt.staged, ...wt.unstaged]
+        .filter((f) => !done(f.path))
+        .map((f) => ({ ...f, status: f.status === "added" ? "untracked" : f.status }));
+      wt.staged = [];
+      journaled("composed", String(commits.length));
+      return ok({
+        before: demoRows[0]?.sha ?? "",
+        after: "c".repeat(40),
+        commits: commits.map((_, i) => String(i + 1).repeat(40)),
+        backup: "b".repeat(40),
+      });
     },
     async aiWrite(opId, _path, _provider, _model, request) {
       const answers: Record<

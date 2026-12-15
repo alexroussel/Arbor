@@ -1676,6 +1676,85 @@ pub async fn ai_write(
     .await
 }
 
+/// The uncommitted changes cut into units for the commit composer.
+#[tauri::command]
+#[specta::specta]
+pub async fn compose_changes(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<arbor_core::compose::ComposeChanges> {
+    let git = state.git.clone();
+    blocking(move || arbor_core::compose::changes(&git, Path::new(&path))).await
+}
+
+/// Asks the model how to split the changes `fingerprint` names into commits (streamed as
+/// `ai-text`).
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_compose(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    path: String,
+    provider: arbor_core::ai::AiProvider,
+    model: String,
+    fingerprint: String,
+) -> IpcResult<Vec<arbor_core::compose::ComposedCommit>> {
+    let git = state.git.clone();
+    let events = app.clone();
+    let id = op_id.clone();
+    run_tracked_op(
+        &app,
+        &state,
+        op_id,
+        "propose commits".into(),
+        move |token, _| {
+            let repo = PathBuf::from(path);
+            let changes = arbor_core::compose::changes(&git, &repo)?;
+            if changes.fingerprint != fingerprint {
+                return Err(arbor_core::Error::InvalidInput(
+                    "the changes have changed since they were listed: reload them".into(),
+                ));
+            }
+            arbor_core::compose::propose(&git, &repo, &provider, &model, &changes, token, |text| {
+                let _ = AiText {
+                    op_id: id.clone(),
+                    text: text.to_string(),
+                }
+                .emit(&events);
+            })
+        },
+    )
+    .await
+}
+
+/// Creates the commits of a composer plan; undoable as one step.
+#[tauri::command]
+#[specta::specta]
+pub async fn compose_commits(
+    state: State<'_, AppState>,
+    path: String,
+    fingerprint: String,
+    plan: Vec<arbor_core::compose::ComposedCommit>,
+) -> IpcResult<arbor_core::compose::ComposeOutcome> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let out = arbor_core::compose::apply(git, repo, &fingerprint, &plan)?;
+        record(
+            &journals,
+            repo,
+            Entry::Composed {
+                count: out.commits.len() as u32,
+                before: out.before.clone(),
+                after: out.after.clone(),
+                index: out.backup.clone(),
+            },
+        );
+        Ok(out)
+    })
+    .await
+}
+
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AiSuggestions {

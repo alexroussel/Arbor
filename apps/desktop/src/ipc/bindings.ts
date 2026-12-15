@@ -998,6 +998,40 @@ async aiWrite(opId: string, path: string, provider: AiProvider, model: string, r
 }
 },
 /**
+ * The uncommitted changes cut into units for the commit composer.
+ */
+async composeChanges(path: string) : Promise<Result<ComposeChanges, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("compose_changes", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Asks the model how to split the changes `fingerprint` names into commits (streamed as
+ * `ai-text`).
+ */
+async aiCompose(opId: string, path: string, provider: AiProvider, model: string, fingerprint: string) : Promise<Result<ComposedCommit[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ai_compose", { opId, path, provider, model, fingerprint }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Creates the commits of a composer plan; undoable as one step.
+ */
+async composeCommits(path: string, fingerprint: string, plan: ComposedCommit[]) : Promise<Result<ComposeOutcome, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("compose_commits", { path, fingerprint, plan }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Models to install, sized for this computer's memory. No network access.
  */
 async aiSuggestions() : Promise<AiSuggestions> {
@@ -1873,6 +1907,36 @@ coAuthors: string[] }
  * Size of a commit's change against its first parent, for the graph's Changes column.
  */
 export type CommitStats = { sha: string; files: number; additions: number; deletions: number }
+export type ComposeChanges = { units: ComposeUnit[]; 
+/**
+ * Identifies these exact changes: applying a plan made for other changes is refused.
+ */
+fingerprint: string }
+export type ComposeOutcome = { before: string; after: string; commits: string[]; 
+/**
+ * Commit holding the index as it was (`refs/arbor/backup/compose-*`).
+ */
+backup: string }
+/**
+ * One piece of the changes that can go into a commit.
+ */
+export type ComposeUnit = { id: number; path: string; oldPath: string | null; status: UnitStatus; 
+/**
+ * `true`: one hunk of the file; `false`: the whole file.
+ */
+hunk: boolean; 
+/**
+ * The `@@ … @@` line of a hunk (empty for a whole file).
+ */
+header: string; 
+/**
+ * Lines with their `+`, `-` or ` ` prefix (a preview for whole files).
+ */
+lines: string[]; added: number; removed: number }
+/**
+ * One commit of a plan, oldest first.
+ */
+export type ComposedCommit = { summary: string; description: string; units: number[] }
 export type ConfigScope = 
 /**
  * The user's global configuration.
@@ -2843,6 +2907,7 @@ export type ToolKind = "editor" | "terminal" |
  * Compares two files side by side.
  */
 "diff"
+export type UnitStatus = "modified" | "added" | "deleted" | "renamed" | "binary"
 export type WorkingStatus = { 
 /**
  * `None` on an unborn branch.
