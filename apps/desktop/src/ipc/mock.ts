@@ -999,6 +999,14 @@ export function createMockBackend(
       await delay(latency);
       return ok({ ...identity });
     },
+    async removeIndexLock() {
+      await delay(latency / 2);
+      return ok(false);
+    },
+    async trustDirectory() {
+      await delay(latency / 2);
+      return ok(null);
+    },
     async setGlobalIdentity(name, email) {
       await delay(latency);
       if (!name.trim() || !/^[^<>\s]+@[^<>\s]+$/.test(email.trim()))

@@ -16,6 +16,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::git_info,
             commands::global_identity,
             commands::set_global_identity,
+            commands::remove_index_lock,
+            commands::trust_directory,
             commands::open_demo_repository,
             commands::list_recent_repos,
             commands::remove_recent_repo,

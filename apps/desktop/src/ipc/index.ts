@@ -1,3 +1,4 @@
+import type { Problem } from "./bindings";
 import type { Backend } from "./types";
 import { createMockBackend } from "./mock";
 
@@ -54,6 +55,8 @@ export class IpcFailure extends Error {
   constructor(
     public readonly code: string,
     message: string,
+    /** A common git failure the backend recognized, with a human explanation and maybe a fix. */
+    public readonly problem?: Problem,
   ) {
     super(message);
     this.name = "IpcFailure";
@@ -61,10 +64,12 @@ export class IpcFailure extends Error {
 }
 
 export function unwrap<T>(
-  result: { status: "ok"; data: T } | { status: "error"; error: { code: string; message: string } },
+  result:
+    | { status: "ok"; data: T }
+    | { status: "error"; error: { code: string; message: string; problem?: Problem | null } },
 ): T {
   if (result.status === "ok") return result.data;
-  throw new IpcFailure(result.error.code, result.error.message);
+  throw new IpcFailure(result.error.code, result.error.message, result.error.problem ?? undefined);
 }
 
 /** Test hook: replace the backend. */

@@ -40,13 +40,22 @@ use crate::state::AppState;
 pub struct IpcError {
     pub code: String,
     pub message: String,
+    /// A common git failure recognized in git's output, explained and fixable in the UI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub problem: Option<arbor_core::diagnose::Problem>,
 }
 
 impl From<arbor_core::Error> for IpcError {
     fn from(e: arbor_core::Error) -> Self {
+        let problem = match &e {
+            arbor_core::Error::GitFailed { stderr, .. } => arbor_core::diagnose::diagnose(stderr),
+            _ => None,
+        };
         Self {
             code: e.code().to_string(),
             message: e.to_string(),
+            problem,
         }
     }
 }
@@ -506,6 +515,7 @@ pub async fn clone_repository(
     .map_err(|e| IpcError {
         code: "internal".into(),
         message: e.to_string(),
+        problem: None,
     })?;
 
     state.ops.lock().expect("ops poisoned").remove(&op_id);
@@ -689,6 +699,7 @@ fn ssh_dir(app: &AppHandle) -> IpcResult<PathBuf> {
     let home = app.path().home_dir().map_err(|e| IpcError {
         code: "io".into(),
         message: e.to_string(),
+        problem: None,
     })?;
     Ok(home.join(".ssh"))
 }
@@ -829,6 +840,7 @@ fn internal(e: impl std::fmt::Display) -> IpcError {
     IpcError {
         code: "internal".into(),
         message: e.to_string(),
+        problem: None,
     }
 }
 
@@ -918,6 +930,7 @@ pub async fn graph_rows(
         .ok_or_else(|| IpcError {
             code: "graph_not_loaded".into(),
             message: format!("graph not loaded for {path}"),
+            problem: None,
         })?;
     if start == 0 {
         if let Some(started) = crate::STARTED.get() {
@@ -1058,6 +1071,31 @@ pub async fn set_global_identity(
         arbor_core::onboarding::global_identity(&git, None)
     })
     .await
+}
+
+/// Removes `index.lock` left in the repository by a git that stopped. Refuses a lock
+/// changed in the last seconds, which a running git may still hold. Returns whether one
+/// was there.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_index_lock(state: State<'_, AppState>, repo: String) -> IpcResult<bool> {
+    let repo_path = PathBuf::from(repo);
+    let lock = state.write_lock(&repo_path);
+    let git = state.git.clone();
+    blocking(move || {
+        let _guard = lock.lock().expect("write lock poisoned");
+        arbor_core::diagnose::remove_stale_index_lock(&git, &repo_path)
+    })
+    .await
+}
+
+/// Marks a folder as safe for git (`safe.directory` in the global configuration), so a
+/// repository owned by another user opens.
+#[tauri::command]
+#[specta::specta]
+pub async fn trust_directory(state: State<'_, AppState>, path: String) -> IpcResult<()> {
+    let git = state.git.clone();
+    blocking(move || arbor_core::diagnose::trust_directory(&git, None, &path)).await
 }
 
 /// Builds (or finds) the guided tour's demo repository in the app data folder and opens it.
@@ -2650,6 +2688,7 @@ pub async fn search_graph(
         .ok_or_else(|| IpcError {
             code: "graph_not_loaded".into(),
             message: format!("graph not loaded for {path}"),
+            problem: None,
         })?;
     let git = state.git.clone();
     blocking(move || {
@@ -3832,4 +3871,34 @@ pub async fn issue_links(
 #[specta::specta]
 pub fn snap_overlay(window: tauri::WebviewWindow, rect: Option<crate::snap::ButtonRect>) {
     crate::snap::place(&window, rect);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::IpcError;
+
+    #[test]
+    fn a_recognized_git_failure_carries_its_problem() {
+        let e: IpcError = arbor_core::Error::GitFailed {
+            code: Some(1),
+            stderr: "error: Your local changes to the following files would be overwritten by checkout:\n\ta.txt\nAborting".into(),
+        }
+        .into();
+        let json = serde_json::to_value(&e).unwrap();
+        assert_eq!(json["code"], "git_failed");
+        assert_eq!(
+            json["problem"],
+            serde_json::json!({ "kind": "localChangesOverwritten", "files": ["a.txt"] })
+        );
+
+        let other: IpcError = arbor_core::Error::GitFailed {
+            code: Some(1),
+            stderr: "fatal: something new".into(),
+        }
+        .into();
+        assert!(serde_json::to_value(&other)
+            .unwrap()
+            .get("problem")
+            .is_none());
+    }
 }

@@ -33,6 +33,31 @@ async setGlobalIdentity(name: string, email: string) : Promise<Result<GitIdentit
 }
 },
 /**
+ * Removes `index.lock` left in the repository by a git that stopped. Refuses a lock
+ * changed in the last seconds, which a running git may still hold. Returns whether one
+ * was there.
+ */
+async removeIndexLock(repo: string) : Promise<Result<boolean, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_index_lock", { repo }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Marks a folder as safe for git (`safe.directory` in the global configuration), so a
+ * repository owned by another user opens.
+ */
+async trustDirectory(path: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("trust_directory", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Builds (or finds) the guided tour's demo repository in the app data folder and opens it.
  */
 async openDemoRepository() : Promise<Result<RepoInfo, IpcError>> {
@@ -2446,7 +2471,11 @@ export type InitRequest = { path: string; initialBranch: string | null; gitignor
 /**
  * Error returned to the frontend. `code` is stable and maps to a translated message.
  */
-export type IpcError = { code: string; message: string }
+export type IpcError = { code: string; message: string; 
+/**
+ * A common git failure recognized in git's output, explained and fixable in the UI.
+ */
+problem?: Problem | null }
 export type Issue = { 
 /**
  * `28` on GitHub and GitLab (`iid`), `ORC-12` on Jira.
@@ -2654,6 +2683,66 @@ export type PlanCommit = { sha: string; summary: string;
  * Full message (subject and body).
  */
 message: string; author: string }
+/**
+ * A failure git reported that Arbor knows how to explain.
+ */
+export type Problem = 
+/**
+ * Checkout, merge, pull… would overwrite uncommitted changes to tracked files.
+ */
+{ kind: "localChangesOverwritten"; files: string[] } | 
+/**
+ * The operation would overwrite files git does not track yet.
+ */
+{ kind: "untrackedOverwritten"; files: string[] } | 
+/**
+ * `.git/index.lock` exists: another git is running, or one crashed and left it.
+ */
+{ kind: "indexLocked" } | 
+/**
+ * A merge, rebase or cherry-pick stopped on conflicts that are not resolved yet.
+ */
+{ kind: "unmergedFiles" } | 
+/**
+ * Committing needs `user.name` and `user.email`, and git has none.
+ */
+{ kind: "identityUnknown" } | 
+/**
+ * A branch of that name exists already.
+ */
+{ kind: "branchExists"; branch: string } | 
+/**
+ * HEAD is not on a branch, so there is nothing to push or pull.
+ */
+{ kind: "detachedHead" } | 
+/**
+ * Nothing is staged.
+ */
+{ kind: "nothingToCommit" } | 
+/**
+ * SSH does not know the server's key yet, or it changed.
+ */
+{ kind: "hostKeyFailed" } | 
+/**
+ * The server could not be reached.
+ */
+{ kind: "networkUnreachable"; host: string | null } | 
+/**
+ * The remote URL points to no repository, or one the account cannot see.
+ */
+{ kind: "repositoryNotFound" } | 
+/**
+ * The repository uses Git LFS and `git-lfs` is not installed.
+ */
+{ kind: "lfsMissing" } | 
+/**
+ * Git refuses a repository owned by another user until it is marked as safe.
+ */
+{ kind: "dubiousOwnership"; path: string } | 
+/**
+ * A path or pattern matched no file git knows.
+ */
+{ kind: "pathspecNoMatch"; pathspec: string }
 /**
  * An identity Arbor commits with, chosen from the profile menu. It overrides git's
  * `user.name`, `user.email` and, when set, `user.signingkey`, for Arbor only.
