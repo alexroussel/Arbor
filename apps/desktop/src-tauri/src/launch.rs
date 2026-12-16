@@ -57,12 +57,10 @@ pub fn parse_link(url: &Url) -> Option<OpenRequest> {
     match url.host_str()? {
         "open" => {
             let path = param("path")?;
-            (!is_network_path(&path) && Path::new(&path).is_absolute()).then_some(
-                OpenRequest::Open {
-                    path,
-                    from_link: true,
-                },
-            )
+            is_local_path(Path::new(&path)).then_some(OpenRequest::Open {
+                path,
+                from_link: true,
+            })
         }
         "clone" => {
             let remote = param("url")?;
@@ -78,12 +76,26 @@ pub fn parse_link(url: &Url) -> Option<OpenRequest> {
     }
 }
 
-/// Two leading separators: a UNC or device path (`\\server\share`, `//server`, `\\?\…`).
-/// Checking such a path makes Windows sign in to that server, so it is refused unread.
-fn is_network_path(path: &str) -> bool {
-    let mut chars = path.chars();
-    let sep = |c: Option<char>| matches!(c, Some('/' | '\\'));
-    sep(chars.next()) && sep(chars.next())
+/// Whether `path` is an absolute path on this machine's own disks, checked without touching
+/// it. Anything else is refused: looking at a UNC path (`\\server\share`), or at a device
+/// or NT path (`\\?\…`, `\\.\…`, `\??\…`), can make Windows sign in to another server.
+fn is_local_path(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        // Deny by default: only a plain drive letter (`C:\…`) followed by a root.
+        let mut components = path.components();
+        matches!(
+            components.next(),
+            Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_))
+        ) && matches!(components.next(), Some(Component::RootDir))
+    }
+    #[cfg(not(windows))]
+    {
+        // `//host/…` may name a network location on some systems.
+        let text = path.to_string_lossy();
+        path.is_absolute() && !text.starts_with("//")
+    }
 }
 
 /// Reads the arguments Arbor was started with (the first one is the program).
@@ -102,14 +114,14 @@ pub fn parse_args(args: &[String], cwd: &Path) -> Vec<OpenRequest> {
             .collect();
     }
     args.iter()
-        .filter(|a| !a.starts_with('-') && !a.trim().is_empty() && !is_network_path(a))
+        .filter(|a| !a.starts_with('-') && !a.trim().is_empty())
         .filter_map(|arg| {
             if arg.starts_with("file:") {
                 return Url::parse(arg).ok().and_then(|u| from_url(&u));
             }
             // `components()` drops `.` parts, so `arbor .` gives the folder itself.
             let path: std::path::PathBuf = cwd.join(arg).components().collect();
-            path.is_dir().then(|| OpenRequest::Open {
+            (is_local_path(&path) && path.is_dir()).then(|| OpenRequest::Open {
                 path: path.to_string_lossy().into_owned(),
                 from_link: false,
             })
@@ -128,10 +140,7 @@ pub fn from_url(url: &Url) -> Option<OpenRequest> {
             return None;
         }
         let path = url.to_file_path().ok()?;
-        if is_network_path(&path.to_string_lossy()) {
-            return None;
-        }
-        return path.is_dir().then(|| OpenRequest::Open {
+        return (is_local_path(&path) && path.is_dir()).then(|| OpenRequest::Open {
             path: path.to_string_lossy().into_owned(),
             from_link: false,
         });
@@ -199,6 +208,9 @@ mod tests {
             "\\\\attacker\\share\\repo",
             "//attacker/share/repo",
             "\\\\?\\UNC\\attacker\\share",
+            "\\??\\UNC\\attacker\\share",
+            "\\\\.\\UNC\\attacker\\share",
+            "\\attacker\\share",
             "\\/attacker/share",
         ] {
             assert_eq!(with("arbor://open", "path", network), None, "{network}");
