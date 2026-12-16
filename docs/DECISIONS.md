@@ -649,3 +649,24 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   is a description that starts with the visible message, which is what a screen reader
   user needs, so it is accepted. Toolbar buttons are named by their visible word, with
   the tooltip's detail read after it.
+
+## ADR-045 — Performance budgets checked in CI
+
+- **Context**: Phase 5 asks for performance budgets enforced in CI: open time, memory
+  under 400 MB on a 100k-commit repository, binary under 40 MB.
+- **Decision**: a `Performance budgets` CI job on Linux, built in release as users get it.
+  The `perf_budget` example opens the generated 100k-commit fixture the way a repository
+  tab does (discover, lay out the whole history, serialize the first 500 rows, read the
+  working tree) and fails above 1.5 s for the best of three opens, or above 150 MB of
+  peak backend heap. Memory is counted by a counting allocator rather than the resident
+  set size: it gives the same number on every machine and leaves out memory-mapped pack
+  files, which the OS can drop. 150 MB is the backend's share of the 400 MB app budget;
+  the web view keeps only the rows it has fetched (500 at a time), so its share does not
+  grow with history. The job then builds the app (`tauri build --no-bundle`) and fails
+  if the binary reaches 40 MB. The fixture is opened without git's commit-graph file,
+  which the app writes after a first large open (ADR-012): the worst case is measured.
+- **Consequences**: on a developer machine the open takes about 0.7 s and 64 MB, so the
+  budgets leave room for slower CI runners; they catch large regressions, not small
+  ones. The web
+  view's own memory is not measured in CI. The job costs a release build per push,
+  shortened by the Rust cache.
