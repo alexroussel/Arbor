@@ -15,6 +15,12 @@ export interface TermSession {
   repo: string;
   /** Shown in the tab: "1", "2"… */
   index: number;
+  /** Shown in the tab instead of the number (an agent session's title). */
+  label: string | null;
+  /** Folder the shell started in. */
+  cwd: string;
+  /** When the shell last printed something (ms), 0 before. */
+  lastOutput: number;
   /** Shell program asked for ("" for the system default). */
   shell: string;
   /** Backend id, once the shell started. */
@@ -76,6 +82,7 @@ function wire() {
     await b.onTerminalOutput(({ id, data }) => {
       const s = sessions.find((x) => x.id === id);
       if (!s) return early.addOutput(id, data);
+      s.lastOutput = Date.now();
       s.term.write(data);
       s.output();
     });
@@ -109,6 +116,7 @@ export async function createSession(
   repo: string,
   cwd: string,
   shell: string | null,
+  label: string | null = null,
 ): Promise<TermSession> {
   await wire();
   const host = document.createElement("div");
@@ -132,6 +140,9 @@ export async function createSession(
     key: `${repo}#${index}#${Date.now()}`,
     repo,
     index,
+    label,
+    cwd,
+    lastOutput: 0,
     shell: shell ?? "",
     id: null,
     term,
@@ -196,6 +207,18 @@ export function closeSession(key: string) {
   if (id !== null && !s.exited) void getBackend().then((b) => b.commands.terminalClose(id));
   s.term.dispose();
   changed();
+}
+
+export const sessionByKey = (key: string): TermSession | undefined =>
+  sessions.find((s) => s.key === key);
+
+/** Sends `text` to a session's shell as if typed (commands end with "\r"). */
+export function typeInto(key: string, text: string): boolean {
+  const s = sessions.find((x) => x.key === key);
+  if (!s || s.id === null || s.exited) return false;
+  const id = s.id;
+  void getBackend().then((b) => b.commands.terminalWrite(id, text));
+  return true;
 }
 
 /** Types `text` into the shown session of `repo` (a dropped file path). */

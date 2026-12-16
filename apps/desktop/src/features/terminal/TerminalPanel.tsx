@@ -139,7 +139,9 @@ export default function TerminalPanel({ repo, onGitCommand, branches }: Terminal
               onClick={() => setActive(repo, s.key)}
               onAuxClick={(e) => e.button === 1 && close(s.key)}
             >
-              <span>{t("terminal.tab", { n: s.index })}</span>
+              <span className="max-w-48 truncate" title={s.label ?? undefined}>
+                {s.label ?? t("terminal.tab", { n: s.index })}
+              </span>
               <button
                 aria-label={t("terminal.closeTab")}
                 className="rounded p-0.5 opacity-0 group-hover:opacity-100 hover:bg-bg-4 focus-visible:opacity-100"
