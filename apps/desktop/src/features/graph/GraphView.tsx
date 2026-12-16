@@ -2,6 +2,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -21,6 +22,11 @@ import { drawGraph, drawWip, graphWidth, type GraphGeometry } from "./drawGraph"
 import { RefPills, groupRefs } from "./RefPills";
 import { useCommitStats } from "./useCommitStats";
 import { GhostBranch } from "./GhostBranch";
+import { describeRow } from "./describeRow";
+
+/** The keyboard's row, outlined while the graph has keyboard focus. */
+const ACTIVE =
+  "in-focus-visible:outline-2 in-focus-visible:-outline-offset-2 in-focus-visible:outline-[var(--focus)]";
 import {
   DragGhost,
   DropMenu,
@@ -292,6 +298,9 @@ export function GraphView(props: Props) {
   }, [scrollToRow, offset, rowHeight, scrollRef, visibleOf]);
 
   const lastClicked = useRef<number | null>(null);
+  // The row the keyboard is on, announced through `aria-activedescendant`.
+  const [activeRow, setActiveRow] = useState<number | null>(null);
+  const idBase = useId();
 
   const rowOf = (el: Element) => {
     const r = el.closest<HTMLElement>("[data-row]");
@@ -361,10 +370,33 @@ export function GraphView(props: Props) {
       if (e.key === "End") nextV = count - 1;
       if (e.key === "PageDown") nextV = Math.min(count - 1, current + 20);
       if (e.key === "PageUp") nextV = Math.max(min, current - 20);
+      if (nextV === null && last !== null) {
+        const el = scrollRef.current?.querySelector<HTMLElement>(
+          last === -1 ? "[data-wip]" : `[data-row="${last}"]`,
+        );
+        if (e.key === "Enter" && last >= 0) {
+          e.preventDefault();
+          el?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+        } else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+          // The commit menu opens on `contextmenu`; from the keyboard, at the active row.
+          e.preventDefault();
+          const r = el?.getBoundingClientRect();
+          if (el && r)
+            el.dispatchEvent(
+              new MouseEvent("contextmenu", {
+                bubbles: true,
+                clientX: r.left + 24,
+                clientY: r.top + r.height / 2,
+              }),
+            );
+        }
+        return;
+      }
       if (nextV === null) return;
       e.preventDefault();
       const next = nextV === -1 ? -1 : actualOf(nextV);
       lastClicked.current = next;
+      setActiveRow(next);
       onSelect(next, e.shiftKey ? "range" : "single");
       const el = scrollRef.current;
       if (el) {
@@ -391,6 +423,16 @@ export function GraphView(props: Props) {
 
   const rows: number[] = [];
   for (let i = firstVisible; i <= lastVisible; i++) rows.push(i);
+
+  const activeShown =
+    activeRow === -1
+      ? Boolean(wip && !filtered)
+      : activeRow !== null && rows.includes(visibleOf(activeRow));
+  const activeId = !activeShown
+    ? undefined
+    : activeRow === -1
+      ? `${idBase}-wip`
+      : `${idBase}-${activeRow}`;
 
   const showChanges = columns.includes("changes");
   const visibleShas = useMemo(
@@ -564,11 +606,12 @@ export function GraphView(props: Props) {
       </ContextMenu.Root>
       <div
         ref={scrollRef}
-        role="grid"
-        aria-rowcount={totalRows}
+        role="listbox"
+        aria-multiselectable
         aria-label={t("graph.label")}
+        aria-activedescendant={activeId}
         tabIndex={0}
-        className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none"
+        className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]"
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         onKeyDown={onKeyDown}
       >
@@ -595,12 +638,16 @@ export function GraphView(props: Props) {
           </div>
           {wip && !filtered && (
             <div
-              role="row"
+              role="option"
+              id={`${idBase}-wip`}
+              aria-label={`${t("graph.wip")}, ${t("graph.wipFiles", { count: wip.files })}`}
+              aria-posinset={1}
+              aria-setsize={totalRows}
               data-wip
               aria-selected={wipSelected}
               className={`absolute inset-x-0 grid cursor-default items-center ${
                 wipSelected ? "bg-accent-soft" : "hover:bg-bg-3"
-              }`}
+              } ${activeRow === -1 ? ACTIVE : ""}`}
               style={{
                 top: 0,
                 height: rowHeight,
@@ -609,6 +656,8 @@ export function GraphView(props: Props) {
               }}
               onClick={() => {
                 lastClicked.current = -1;
+                setActiveRow(-1);
+                scrollRef.current?.focus({ preventScroll: true });
                 onSelect(-1, "single");
               }}
             >
@@ -640,13 +689,16 @@ export function GraphView(props: Props) {
             const element = (
               <div
                 key={i}
-                role="row"
-                aria-rowindex={v + offset + 1}
+                role="option"
+                id={`${idBase}-${i}`}
+                aria-label={row ? describeRow(t, row, refs, dateFormat) : t("graph.a11y.loading")}
+                aria-posinset={v + offset + 1}
+                aria-setsize={totalRows}
                 aria-selected={isSelected}
                 data-row={i}
                 className={`absolute inset-x-0 grid cursor-default items-center ${
                   isSelected ? "" : "hover:bg-bg-3"
-                }`}
+                } ${activeRow === i ? ACTIVE : ""}`}
                 style={{
                   top: (v + offset) * rowHeight,
                   height: rowHeight,
@@ -665,7 +717,11 @@ export function GraphView(props: Props) {
                   if (drag.shouldIgnoreClick()) return;
                   const mode = e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "single";
                   lastClicked.current = i;
+                  setActiveRow(i);
                   onSelect(i, mode);
+                  // Dragging prevents the default focus on press: give it, so the arrows
+                  // carry on from the clicked commit.
+                  scrollRef.current?.focus({ preventScroll: true });
                 }}
                 onDoubleClick={() => onActivate?.(i, flatRefs)}
                 onMouseEnter={() => setHoverRow(i)}

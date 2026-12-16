@@ -36,6 +36,9 @@ export function GhostBranch({
           onEdit();
         }}
         onDoubleClick={(e) => e.stopPropagation()}
+        // A pointer shortcut inside a list option; the keyboard creates branches from the
+        // commit menu (Shift+F10) or the toolbar.
+        tabIndex={-1}
         aria-label={t("graph.ghostBranch")}
         title={t("graph.ghostBranch")}
       >
