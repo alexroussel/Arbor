@@ -32,6 +32,7 @@ export function MainViewSwitch({ path }: { path: string }) {
   return (
     <div
       role="tablist"
+      data-tour="views"
       aria-label={t("agents.viewHint")}
       title={t("agents.viewHint")}
       className="mx-2 flex shrink-0 rounded-ui bg-bg-2 p-0.5"

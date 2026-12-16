@@ -125,3 +125,13 @@ describe("ui store", () => {
     expect(useUi.getState().zoom).toBe(1.75);
   });
 });
+
+describe("first-run flag", () => {
+  const merge = useUi.persist.getOptions().merge;
+  const current = useUi.getState();
+  it("is off for a fresh install, on for settings saved before it existed", () => {
+    expect(merge?.(undefined, current).onboarded).toBe(false);
+    expect(merge?.({ theme: "light" }, current).onboarded).toBe(true);
+    expect(merge?.({ theme: "light", onboarded: false }, current).onboarded).toBe(false);
+  });
+});

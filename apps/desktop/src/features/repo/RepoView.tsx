@@ -502,52 +502,56 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           </div>
           <MainViewSwitch path={repo.path} />
           <div className="flex flex-1 items-center justify-center gap-0.5">
-            <ToolButton
-              icon={<Undo2 size={16} />}
-              label={t("toolbar.undo")}
-              hint={keysUndo ? `${history.undoLabel} (${keysUndo})` : history.undoLabel}
-              onClick={history.undo}
-              disabled={!history.canUndo}
-            />
-            <ToolButton
-              icon={<Redo2 size={16} />}
-              label={t("toolbar.redo")}
-              hint={keysRedo ? `${history.redoLabel} (${keysRedo})` : history.redoLabel}
-              onClick={history.redo}
-              disabled={!history.canRedo}
-            />
+            <span data-tour="undo" className="flex gap-0.5">
+              <ToolButton
+                icon={<Undo2 size={16} />}
+                label={t("toolbar.undo")}
+                hint={keysUndo ? `${history.undoLabel} (${keysUndo})` : history.undoLabel}
+                onClick={history.undo}
+                disabled={!history.canUndo}
+              />
+              <ToolButton
+                icon={<Redo2 size={16} />}
+                label={t("toolbar.redo")}
+                hint={keysRedo ? `${history.redoLabel} (${keysRedo})` : history.redoLabel}
+                onClick={history.redo}
+                disabled={!history.canRedo}
+              />
+            </span>
             <span className="mx-1.5 h-7 w-px bg-border" />
-            <PullButton ops={ops} />
-            <ToolButton
-              icon={<ArrowUp size={16} />}
-              label={t("toolbar.push")}
-              hint={
-                status.data?.ahead
-                  ? t("toolbar.pushAhead", { count: status.data.ahead })
-                  : t("toolbar.push")
-              }
-              badge={status.data?.ahead || undefined}
-              onClick={() => void ops.push({ hasUpstream, branch })}
-              disabled={!status.data?.head}
-            />
-            <ToolButton
-              icon={<GitBranchPlus size={16} />}
-              label={t("toolbar.branchAction")}
-              onClick={() => void ops.createBranch(singleRow?.sha ?? null)}
-              disabled={!status.data?.head}
-            />
-            <ToolButton
-              icon={<Archive size={16} />}
-              label={t("toolbar.stash")}
-              onClick={() => void ops.stash()}
-              disabled={!wip}
-            />
-            <ToolButton
-              icon={<ArchiveRestore size={16} />}
-              label={t("toolbar.pop")}
-              onClick={() => void ops.applyStash(0, true)}
-              disabled={stashCount === 0}
-            />
+            <span data-tour="sync" className="flex gap-0.5">
+              <PullButton ops={ops} />
+              <ToolButton
+                icon={<ArrowUp size={16} />}
+                label={t("toolbar.push")}
+                hint={
+                  status.data?.ahead
+                    ? t("toolbar.pushAhead", { count: status.data.ahead })
+                    : t("toolbar.push")
+                }
+                badge={status.data?.ahead || undefined}
+                onClick={() => void ops.push({ hasUpstream, branch })}
+                disabled={!status.data?.head}
+              />
+              <ToolButton
+                icon={<GitBranchPlus size={16} />}
+                label={t("toolbar.branchAction")}
+                onClick={() => void ops.createBranch(singleRow?.sha ?? null)}
+                disabled={!status.data?.head}
+              />
+              <ToolButton
+                icon={<Archive size={16} />}
+                label={t("toolbar.stash")}
+                onClick={() => void ops.stash()}
+                disabled={!wip}
+              />
+              <ToolButton
+                icon={<ArchiveRestore size={16} />}
+                label={t("toolbar.pop")}
+                onClick={() => void ops.applyStash(0, true)}
+                disabled={stashCount === 0}
+              />
+            </span>
           </div>
           <ToolButton
             icon={<Crosshair size={16} />}
@@ -574,6 +578,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                   diffs keep at least ~40 % of the width. A diff needs more: below 960 px the
                   branch list steps aside while one is open. */}
               <div
+                data-tour="sidebar"
                 style={{ width: left.width, maxWidth: "25%" }}
                 className={`shrink-0 ${narrowDiff}`}
               >
@@ -758,7 +763,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
               <Splitter side="left" className={narrowDiff} />
             </>
           )}
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div data-tour="graph" className="flex min-w-0 flex-1 flex-col">
             <PausedBanner path={repo.path} ops={ops} onOpenFile={openFile} />
             {lfs.data?.ready && lfs.data.missing > 0 && (
               <LfsBanner missing={lfs.data.missing} onPull={() => void ops.lfsPull()} />
@@ -937,7 +942,11 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
           {right.open && (
             <>
               <Splitter side="right" />
-              <div style={{ width: right.width, maxWidth: "33%" }} className="shrink-0 bg-bg-1">
+              <div
+                data-tour="details"
+                style={{ width: right.width, maxWidth: "33%" }}
+                className="shrink-0 bg-bg-1"
+              >
                 {effective.includes(-1) && status.data ? (
                   <WipPanel
                     path={repo.path}

@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { bindCommandKeys, registerCommand } from "../lib/commands";
 import { useUi } from "./store";
+import { takeTour } from "../features/onboarding/tourSteps";
+import { toast } from "../components/Toaster";
+import i18n from "../i18n";
 
 /** App-wide commands. Feature-specific commands are registered by their feature. */
 export function useGlobalCommands() {
@@ -35,6 +38,19 @@ export function useGlobalCommands() {
           },
         }),
       ),
+      registerCommand({
+        id: "onboarding.show",
+        titleKey: "commands.showSetup",
+        run: () => ui().setOnboarded(false),
+      }),
+      registerCommand({
+        id: "tour.start",
+        titleKey: "commands.takeTour",
+        run: () =>
+          void takeTour().catch((e: unknown) =>
+            toast.error(`${i18n.t("errors.unknown")} ${e instanceof Error ? e.message : ""}`),
+          ),
+      }),
       registerCommand({
         id: "prefs.open",
         titleKey: "commands.openPreferences",

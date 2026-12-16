@@ -151,7 +151,9 @@
     "openPreferences": "Open preferences",
     "shortcuts": "Keyboard shortcuts",
     "manageRepositories": "Manage repositories",
-    "openInbox": "Open the inbox"
+    "openInbox": "Open the inbox",
+    "showSetup": "Show the first-run setup",
+    "takeTour": "Take the guided tour"
   },
   "graph": {
     "label": "Commit graph",
@@ -1692,5 +1694,105 @@
     "resume": "Resume",
     "resumeHint": "Start the agent again in its worktree, continuing its last conversation when it can",
     "startFromIssue": "Start an agent session"
+  },
+  "onboarding": {
+    "progress": "Setup progress",
+    "skip": "Skip setup",
+    "back": "Back",
+    "next": "Next",
+    "steps": {
+      "welcome": "Welcome",
+      "appearance": "Appearance",
+      "git": "Git",
+      "ssh": "SSH key",
+      "accounts": "Accounts",
+      "finish": "Finish"
+    },
+    "welcome": {
+      "title": "Welcome to {{app}}",
+      "body": "A few choices and you are ready. Everything here can be changed later in Preferences.",
+      "language": "Language"
+    },
+    "appearance": {
+      "title": "Make it yours",
+      "body": "Pick a theme and how dense the commit graph should be.",
+      "density": "Graph density",
+      "densities": {
+        "comfortable": "Comfortable",
+        "compact": "Compact"
+      }
+    },
+    "git": {
+      "title": "Git on this computer",
+      "body": "Arbor runs the git installed on your computer and signs your commits with its identity.",
+      "found": "Git {{version}} found",
+      "tooOld": "Git {{version}} is too old: Arbor needs {{minimum}} or newer.",
+      "missing": "Git was not found. Install it, then come back.",
+      "identity": "Your identity in commits",
+      "name": "Name",
+      "namePlaceholder": "Ada Lovegood",
+      "email": "Email",
+      "identityHint": "Saved in your global git configuration, shared with every git tool.",
+      "willSave": "Next saves this with git config --global.",
+      "saved": "Git identity saved"
+    },
+    "ssh": {
+      "title": "SSH key",
+      "body": "An SSH key lets you push and pull without typing a password. HTTPS works too.",
+      "none": "No SSH key found in your .ssh folder.",
+      "create": "Create an SSH key",
+      "optional": "Optional: you can do this later from Preferences."
+    },
+    "accounts": {
+      "title": "Connect your accounts",
+      "body": "Connect GitHub, GitLab, Bitbucket or Azure DevOps to see pull requests and issues, and to clone your repositories.",
+      "connected_one": "{{count}} account connected",
+      "connected_other": "{{count}} accounts connected",
+      "connect": "Connect an account",
+      "optional": "Optional: Arbor works with any remote without an account."
+    },
+    "finish": {
+      "title": "You are all set",
+      "body": "Take a two-minute tour on a demo repository built on your computer, or start with your own.",
+      "tour": "Take the tour",
+      "preparing": "Preparing the demo repository…",
+      "start": "Start using {{app}}",
+      "later": "The tour stays in the command palette: “Take the guided tour”."
+    }
+  },
+  "tour": {
+    "progress": "{{step}} of {{total}}",
+    "end": "End the tour",
+    "done": "Finish",
+    "steps": {
+      "graph": {
+        "title": "The commit graph",
+        "body": "Each dot is a commit and each colored lane a branch. Click a commit to see what changed; drag a branch label onto another to merge or rebase."
+      },
+      "details": {
+        "title": "Details and staging",
+        "body": "The selected commit's files show here. Select the work-in-progress row at the top of the graph to stage changes and commit."
+      },
+      "sidebar": {
+        "title": "Branches, remotes and tags",
+        "body": "Everything the repository holds. Double-click a branch to check it out; right-click it for more."
+      },
+      "sync": {
+        "title": "Pull, push and more",
+        "body": "Pull brings in your teammates' work, push shares yours. Branch and stash are one click away."
+      },
+      "undo": {
+        "title": "Undo almost anything",
+        "body": "Commits, checkouts, merges and discards can be undone, and destructive actions keep a restore point first."
+      },
+      "views": {
+        "title": "Agents side by side",
+        "body": "Switch to Agents to run coding agents, each in a worktree of its own, and follow their status."
+      },
+      "palette": {
+        "title": "Everything from the keyboard",
+        "body": "Open the command palette to find any action, branch or file. This tour is in there too."
+      }
+    }
   }
 }

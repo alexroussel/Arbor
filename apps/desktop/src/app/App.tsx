@@ -25,6 +25,8 @@ import { setKeyOverrides } from "../lib/commands";
 import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 import { InboxView } from "../features/inbox/InboxView";
 import { WorkspaceView } from "../features/workspace/WorkspaceView";
+import { Onboarding } from "../features/onboarding/Onboarding";
+import { Tour } from "../features/onboarding/Tour";
 
 export function useGitInfo() {
   return useQuery({
@@ -135,6 +137,8 @@ export function App() {
         <PreferencesDialog />
         <FolderDrop />
         <RepoManager />
+        <Onboarding />
+        <Tour />
       </div>
     </TooltipProvider>
   );

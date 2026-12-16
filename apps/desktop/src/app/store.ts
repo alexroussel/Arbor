@@ -148,6 +148,9 @@ interface UiState extends DiffPrefs {
   setExternalTool: (kind: ToolKind, id: string | null) => void;
   language: LanguagePref;
   setLanguage: (l: LanguagePref) => void;
+  /** The first-run setup was finished or skipped. */
+  onboarded: boolean;
+  setOnboarded: (done: boolean) => void;
   /** Open preferences section, or null when the screen is closed. */
   prefs: PrefsSection | null;
   openPrefs: (section?: PrefsSection) => void;
@@ -303,6 +306,8 @@ export const useUi = create<UiState>()(
         ),
       language: "system",
       setLanguage: (language) => set({ language }),
+      onboarded: false,
+      setOnboarded: (onboarded) => set({ onboarded }),
       prefs: null,
       openPrefs: (section = "general") => set({ prefs: section }),
       closePrefs: () => set({ prefs: null }),
@@ -488,6 +493,12 @@ export const useUi = create<UiState>()(
     {
       name: "arbor-ui",
       storage: createJSONStorage(() => localStorage),
+      // Settings saved before the first-run screen existed belong to someone who already
+      // set Arbor up: only a fresh install sees it.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? null) as Partial<UiState> | null;
+        return { ...current, ...saved, onboarded: saved ? (saved.onboarded ?? true) : false };
+      },
       // Tabs are restored from SQLite in phase 1; only appearance is kept here for now.
       partialize: (s) => ({
         theme: s.theme,
@@ -499,6 +510,7 @@ export const useUi = create<UiState>()(
         fileView: s.fileView,
         autoFetchMinutes: s.autoFetchMinutes,
         language: s.language,
+        onboarded: s.onboarded,
         keyOverrides: s.keyOverrides,
         externalEditor: s.externalEditor,
         collapsedRefs: s.collapsedRefs,

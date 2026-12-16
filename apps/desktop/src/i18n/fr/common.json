@@ -151,7 +151,9 @@
     "openPreferences": "Ouvrir les préférences",
     "shortcuts": "Raccourcis clavier",
     "manageRepositories": "Gérer les dépôts",
-    "openInbox": "Ouvrir la boîte de réception"
+    "openInbox": "Ouvrir la boîte de réception",
+    "showSetup": "Revoir la configuration de départ",
+    "takeTour": "Faire la visite guidée"
   },
   "graph": {
     "label": "Graphe des commits",
@@ -1692,5 +1694,105 @@
     "resume": "Reprendre",
     "resumeHint": "Relancer l'agent dans son worktree, en reprenant sa dernière conversation si possible",
     "startFromIssue": "Démarrer une session d'agent"
+  },
+  "onboarding": {
+    "progress": "Progression de la configuration",
+    "skip": "Passer",
+    "back": "Retour",
+    "next": "Suivant",
+    "steps": {
+      "welcome": "Bienvenue",
+      "appearance": "Apparence",
+      "git": "Git",
+      "ssh": "Clé SSH",
+      "accounts": "Comptes",
+      "finish": "Terminé"
+    },
+    "welcome": {
+      "title": "Bienvenue dans {{app}}",
+      "body": "Quelques choix et c'est prêt. Tout reste modifiable ensuite dans les Préférences.",
+      "language": "Langue"
+    },
+    "appearance": {
+      "title": "À votre goût",
+      "body": "Choisissez un thème et la densité du graphe des commits.",
+      "density": "Densité du graphe",
+      "densities": {
+        "comfortable": "Confortable",
+        "compact": "Compacte"
+      }
+    },
+    "git": {
+      "title": "Git sur cet ordinateur",
+      "body": "Arbor utilise le git installé sur votre ordinateur et signe vos commits avec son identité.",
+      "found": "Git {{version}} trouvé",
+      "tooOld": "Git {{version}} est trop ancien : Arbor a besoin de la version {{minimum}} ou plus récente.",
+      "missing": "Git est introuvable. Installez-le, puis revenez.",
+      "identity": "Votre identité dans les commits",
+      "name": "Nom",
+      "namePlaceholder": "Ada Lovegood",
+      "email": "E-mail",
+      "identityHint": "Enregistrée dans votre configuration git globale, partagée avec tous les outils git.",
+      "willSave": "Suivant l'enregistre avec git config --global.",
+      "saved": "Identité git enregistrée"
+    },
+    "ssh": {
+      "title": "Clé SSH",
+      "body": "Une clé SSH permet de pousser et de tirer sans taper de mot de passe. HTTPS fonctionne aussi.",
+      "none": "Aucune clé SSH dans votre dossier .ssh.",
+      "create": "Créer une clé SSH",
+      "optional": "Facultatif : vous pourrez le faire plus tard depuis les Préférences."
+    },
+    "accounts": {
+      "title": "Connectez vos comptes",
+      "body": "Connectez GitHub, GitLab, Bitbucket ou Azure DevOps pour voir pull requests et issues, et cloner vos dépôts.",
+      "connected_one": "{{count}} compte connecté",
+      "connected_other": "{{count}} comptes connectés",
+      "connect": "Connecter un compte",
+      "optional": "Facultatif : Arbor fonctionne avec n'importe quel dépôt distant sans compte."
+    },
+    "finish": {
+      "title": "Tout est prêt",
+      "body": "Faites une visite de deux minutes sur un dépôt de démonstration créé sur votre ordinateur, ou commencez avec les vôtres.",
+      "tour": "Faire la visite",
+      "preparing": "Préparation du dépôt de démonstration…",
+      "start": "Commencer avec {{app}}",
+      "later": "La visite reste dans la palette de commandes : « Faire la visite guidée »."
+    }
+  },
+  "tour": {
+    "progress": "{{step}} sur {{total}}",
+    "end": "Terminer la visite",
+    "done": "Terminer",
+    "steps": {
+      "graph": {
+        "title": "Le graphe des commits",
+        "body": "Chaque point est un commit et chaque couloir de couleur une branche. Cliquez sur un commit pour voir ses changements ; glissez l'étiquette d'une branche sur une autre pour fusionner ou rebaser."
+      },
+      "details": {
+        "title": "Détails et indexation",
+        "body": "Les fichiers du commit sélectionné s'affichent ici. Sélectionnez la ligne du travail en cours, en haut du graphe, pour indexer vos changements et commiter."
+      },
+      "sidebar": {
+        "title": "Branches, dépôts distants et tags",
+        "body": "Tout ce que contient le dépôt. Double-cliquez sur une branche pour l'extraire ; clic droit pour le reste."
+      },
+      "sync": {
+        "title": "Tirer, pousser et plus",
+        "body": "Tirer récupère le travail de vos collègues, pousser partage le vôtre. Branche et remisage sont à un clic."
+      },
+      "undo": {
+        "title": "Presque tout s'annule",
+        "body": "Commits, extractions, fusions et abandons de changements s'annulent, et les actions destructrices gardent d'abord un point de restauration."
+      },
+      "views": {
+        "title": "Des agents côte à côte",
+        "body": "Passez sur Agents pour lancer des agents de code, chacun dans son propre worktree, et suivre leur état."
+      },
+      "palette": {
+        "title": "Tout au clavier",
+        "body": "Ouvrez la palette de commandes pour trouver une action, une branche ou un fichier. Cette visite s'y trouve aussi."
+      }
+    }
   }
 }

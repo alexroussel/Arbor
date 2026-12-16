@@ -19,7 +19,17 @@ function renderApp() {
 describe("welcome screen", () => {
   beforeEach(() => {
     setBackendForTests(createMockBackend({ latencyMs: 0 }));
-    useUi.setState({ tabs: [{ id: "w", kind: "welcome" }], activeTabId: "w" });
+    useUi.setState({ tabs: [{ id: "w", kind: "welcome" }], activeTabId: "w", onboarded: true });
+  });
+
+  it("starts with the first-run setup on a fresh install, until it is skipped", async () => {
+    const user = userEvent.setup();
+    useUi.setState({ onboarded: false });
+    renderApp();
+    expect(screen.getByTestId("onboarding")).toBeInTheDocument();
+    await user.click(screen.getByTestId("onboarding-skip"));
+    await waitFor(() => expect(screen.queryByTestId("onboarding")).not.toBeInTheDocument());
+    expect(useUi.getState().onboarded).toBe(true);
   });
 
   it("shows actions and recent repositories", async () => {
