@@ -262,7 +262,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Accessibility: full keyboard nav, visible focus, screen-reader panels (parallel
       accessible list for the graph), AA contrast
 - [x] Performance budgets enforced in CI (open time, memory < 400 MB on 100k, binary < 40 MB)
-- [ ] Native OS menus, per-OS shortcuts, custom title bar with correct drag regions
+- [x] Native OS menus, per-OS shortcuts, custom title bar with correct drag regions
 
 ---
 

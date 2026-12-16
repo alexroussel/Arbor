@@ -670,3 +670,26 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   ones. The web
   view's own memory is not measured in CI. The job costs a release build per push,
   shortened by the Rust cache.
+
+## ADR-046 — Native menus built from the command registry; shortcuts that follow each OS
+
+- **Context**: Phase 5 asks for native OS menus, per-OS shortcuts and a custom title bar
+  with correct drag regions. The title bar is done (ADR-032); the app had no menu.
+- **Decision**: one menu model (`app/menuModel.ts`), built from the command registry so a
+  command, its title and its shortcut are declared once, and turned into a native menu
+  with Tauri's menu API from the page. macOS gets a full menu bar: the app menu (About,
+  Preferences, Services, Hide, Quit), File, Edit with the native text-editing entries,
+  View, Repository, Window and Help; it is rebuilt when commands, shortcuts or the
+  language change. Windows and Linux keep the window free of a menu bar row: a menu
+  button at the left of the tab bar opens the same menu as a native pop-up, with
+  Preferences and Exit under File. Entries show their shortcut, including the user's
+  rebinding; a command that is not available (no repository open) is shown disabled.
+  Shortcuts follow the platform where conventions differ: redo is ⌘⇧Z on macOS and
+  Ctrl+Y (or Ctrl+Shift+Z) elsewhere, refresh is ⌘R on macOS and F5 elsewhere, Ctrl+F4
+  also closes a tab on Windows and Linux. On macOS ⌘Z belongs to Edit > Undo so text
+  fields keep their undo; the page sees the key first and undoes the last repository
+  action outside a text field. The webview may only create menus, pop them up and set
+  the app menu (`core:menu` permissions).
+- **Consequences**: the pop-up was checked on Windows; the macOS menu bar and Linux were
+  not tried on a machine yet. Menu entries are a fixed selection; commands that only make
+  sense in context stay in context menus and the command palette.
