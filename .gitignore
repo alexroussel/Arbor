@@ -14,3 +14,8 @@ apps/desktop/src-tauri/gen/schemas/
 
 # Updater configuration written by the release workflow
 apps/desktop/src-tauri/tauri.updater.conf.json
+apps/desktop/src-tauri/tauri.windows-sign.conf.json
+# Never commit signing keys
+*.key
+*.p12
+*.pfx
