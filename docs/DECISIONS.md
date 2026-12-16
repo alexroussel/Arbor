@@ -717,3 +717,19 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: users who keep the startup check off must ask for updates themselves.
   Losing the private key means existing installs can no longer be updated; the key
   setup is documented in `docs/signing.md`.
+
+## ADR-048 — Optional code signing from repository secrets
+
+- **Context**: Phase 6 asks for documented Apple notarization and Windows signing driven
+  by CI secrets, while unsigned development builds keep working. Both need paid
+  certificates the project may not have.
+- **Decision**: every kind of signing is switched on by the presence of its secrets and
+  skipped otherwise. macOS uses the bundler's built-in signing and notarization
+  (`APPLE_*` secrets, Developer ID certificate, app-specific password). Windows imports a
+  base64 PFX (`WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`) into the runner's
+  user store, deletes the file, and passes the thumbprint to the bundler through a
+  generated `--config` file, with SHA-256 and a DigiCert timestamp. Cloud signing services
+  are documented as a variant (`signCommand`) rather than built in. `docs/signing.md`
+  lists every secret and what users see from an unsigned build.
+- **Consequences**: until certificates are bought, installers show Gatekeeper and
+  SmartScreen warnings; `docs/signing.md` says how to open them anyway.
