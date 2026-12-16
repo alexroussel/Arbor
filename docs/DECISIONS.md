@@ -580,3 +580,25 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: the tour depends on those anchors staying on the layout; a stop
   whose anchor is missing shows its card in the middle of the window. The demo folder
   stays in the app data folder until the user deletes it.
+
+## ADR-042 — Learning mode: a lesson card after each operation
+
+- **Context**: Phase 5 asks for a learning mode with richer explanations, animated
+  diagrams and the equivalent git command.
+- **Decision**: learning mode is a persisted UI preference, off by default, offered on
+  the first screen of the setup, in Preferences and in the command palette. When it is on,
+  each operation that changed something (commit, amend, branch, checkout, merge,
+  fast-forward, squash, rebase, cherry-pick, revert, reset, stash, stash apply, fetch,
+  pull, push, force push, tag) shows a card at the bottom left: a short explanation, a
+  small diagram that plays the "before" state into the "after" one, and the git command a
+  user would type for the same result, with a copy button. The card never blocks: it
+  stays until closed or replaced by the next lesson. Diagrams are fixed illustrations of
+  the concept, not the user's own graph, so they stay readable at any repository size.
+  The commands are built in the frontend from the operation's arguments and mirror the
+  porcelain Arbor runs (`git switch`, `git merge --squash`, `git push --force-with-lease`…),
+  with values shell-quoted. Every lesson is also in the palette ("Learn: …") with the
+  general form of its command.
+- **Consequences**: a new operation needs its lesson added by hand; the test checks that
+  every diagram is consistent, not that every operation has a lesson. Commands are
+  equivalents, not a log: options Arbor adds for its own needs (`--progress`, `-q`) are
+  left out.
