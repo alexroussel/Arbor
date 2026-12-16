@@ -223,12 +223,24 @@ pub fn trust_directory(git: &Git, file: Option<&Path>, dir: &str) -> Result<()> 
         .command(["rev-parse", "--git-dir"])
         .cwd(Path::new(dir))
         .run_unchecked()?;
-    if !probe.stderr.contains("detected dubious ownership") {
+    let refused = match diagnose(&probe.stderr) {
+        Some(Problem::DubiousOwnership { path }) => same_folder(&path, dir),
+        _ => false,
+    };
+    if !refused {
         return Err(Error::InvalidInput(
             "git does not refuse this folder: nothing to trust".into(),
         ));
     }
     add_safe_directory(git, file, dir)
+}
+
+/// Whether two spellings of a path name the same existing folder.
+fn same_folder(a: &str, b: &str) -> bool {
+    match (dunce::canonicalize(a), dunce::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
 }
 
 /// Adds `dir` to `safe.directory` in `file` or the global configuration, once. Callers
