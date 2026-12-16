@@ -164,7 +164,13 @@ export function menuModel(
   }
   sections.push({
     text: t("appMenu.help"),
-    items: [cmd("tour.start"), cmd("onboarding.show"), sep, cmd("app.checkUpdates")],
+    items: [
+      cmd("tour.start"),
+      cmd("onboarding.show"),
+      sep,
+      cmd("app.checkUpdates"),
+      cmd("app.licenses"),
+    ],
   });
   return sections;
 }

@@ -1962,5 +1962,10 @@
     "openTitle": "Ouvrir ce dossier dans Arbor ?",
     "openBody": "Un lien demande à Arbor d'ouvrir ce dossier. Ne l'ouvrez que si vous faites confiance à la provenance du lien.",
     "open": "Ouvrir"
+  },
+  "licenses": {
+    "open": "Licences tierces",
+    "title": "Licences tierces",
+    "missing": "Cette liste est écrite quand Arbor est compilé pour une release. Dans une copie de développement, lancez pnpm licenses pour la créer."
   }
 }

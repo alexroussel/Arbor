@@ -124,6 +124,8 @@ jobs:
           node scripts/fixtures/generate.mjs commits-100k --force
           cargo run --release -p arbor-core --example perf_budget -- \
             target/fixtures/commits-100k --runs 3 --max-open-ms 1500 --max-heap-mb 150
+      - name: Third-party licenses allow shipping (ADR-050)
+        run: pnpm licenses --check
       - name: Build the app binary
         run: pnpm tauri build --no-bundle
       - name: App binary < 40 MB

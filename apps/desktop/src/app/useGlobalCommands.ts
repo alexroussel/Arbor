@@ -1,6 +1,7 @@
 import { isMac, perOs } from "../lib/keys";
 import { inTauri } from "./nativeMenu";
 import { checkForUpdates } from "../features/updates/useUpdates";
+import { useLicenses } from "../features/licenses/LicensesDialog";
 import { useEffect } from "react";
 import { bindCommandKeys, registerCommand } from "../lib/commands";
 import { useUi } from "./store";
@@ -107,6 +108,11 @@ export function useGlobalCommands() {
         id: "app.checkUpdates",
         titleKey: "updates.check",
         run: () => void checkForUpdates(),
+      }),
+      registerCommand({
+        id: "app.licenses",
+        titleKey: "licenses.open",
+        run: () => useLicenses.getState().setOpen(true),
       }),
       registerCommand({
         id: "view.cycleTheme",

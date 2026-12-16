@@ -7,6 +7,7 @@ import { TabBar, tabLabel } from "./TabBar";
 import { syncMacMenuBar } from "./nativeMenu";
 import { UpdateDialog } from "../features/updates/UpdateDialog";
 import { OpenRequests } from "../features/launch/OpenRequests";
+import { LicensesDialog } from "../features/licenses/LicensesDialog";
 import { APP_NAME } from "./brand";
 import { StatusBar } from "./StatusBar";
 import { Toaster } from "../components/Toaster";
@@ -145,6 +146,7 @@ export function App() {
         <CommandPalette />
         <UpdateDialog />
         <OpenRequests />
+        <LicensesDialog />
         <AuthHelpDialog />
         <IgnoreDialog />
         <SshKeyDialog />

@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "node ../../scripts/licenses.mjs && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -31,7 +31,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob: https:",
         "font-src": "'self' data:",
-        "connect-src": "ipc: http://ipc.localhost",
+        "connect-src": "'self' ipc: http://ipc.localhost",
         "worker-src": "'self' blob:",
         "object-src": "'none'",
         "base-uri": "'none'",

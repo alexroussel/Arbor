@@ -1962,5 +1962,10 @@
     "openTitle": "Open this folder in Arbor?",
     "openBody": "A link asks Arbor to open this folder. Open it only if you trust where the link came from.",
     "open": "Open"
+  },
+  "licenses": {
+    "open": "Third-party licenses",
+    "title": "Third-party licenses",
+    "missing": "This list is written when Arbor is built for release. In a development checkout, run pnpm licenses to create it."
   }
 }
