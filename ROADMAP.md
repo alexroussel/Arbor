@@ -273,7 +273,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Auto-update via Tauri updater + GitHub Releases, signed updates
 - [x] Code-signing docs (Apple notarization, Windows signing) with CI secrets; unsigned dev builds still work
 - [x] `arbor://` URL scheme; "Open with Arbor" in file explorers
-- [ ] `CONTRIBUTING.md`, MIT license, third-party license list (`cargo about` + `license-checker`)
+- [x] `CONTRIBUTING.md`, MIT license, third-party license list (`cargo about` + `license-checker`)
 - [ ] Showcase README: logo, tagline, badges, hero GIF, per-OS download buttons, package
       manager commands, feature grid with GIFs/screenshots, Why Arbor?, honest comparison,
       quick start, shortcuts, build from source, contributing, license

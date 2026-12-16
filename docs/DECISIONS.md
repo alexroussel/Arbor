@@ -757,3 +757,20 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   desktops would then open every folder in Arbor; the command line covers it.
 - **Consequences**: only one Arbor window runs at a time. The Explorer entry is in
   English on every system.
+
+## ADR-050 — Third-party licenses from cargo metadata and pnpm, checked in CI
+
+- **Context**: Phase 6 asks for a contributing guide and a list of the third-party
+  software Arbor ships, suggesting `cargo about` and `license-checker`.
+- **Decision**: one script, `scripts/licenses.mjs`, reads what the toolchains already
+  know: `cargo metadata` for the crates the workspace depends on (normal dependencies, on
+  every platform; build and dev dependencies are not shipped) and
+  `pnpm licenses list --prod` for the npm packages. It needs no extra tool to install;
+  `license-checker` is no longer maintained. Each license expression must be satisfiable
+  with an allow-list of permissive licenses (plus MPL-2.0, used unmodified, and OFL-1.1
+  for the fonts); anything else fails `pnpm licenses --check` in CI. The release build
+  writes `third-party-licenses.txt` (each distinct license text once, after the packages
+  it covers) into the app, shown in Help > Third-party licenses. The file is generated,
+  not committed, so it never goes stale.
+- **Consequences**: a dependency under a copyleft or unknown license blocks the build
+  until it is replaced or the allow-list is consciously extended here.
