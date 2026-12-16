@@ -44,6 +44,19 @@ const MIGRATIONS: &[&str] = &[
         client_id  TEXT,
         UNIQUE (kind, host, login)
     );",
+    // v6: agent sessions, each a coding agent working in a worktree of its own.
+    "CREATE TABLE agent_sessions (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        repo         TEXT NOT NULL,
+        worktree     TEXT NOT NULL,
+        branch       TEXT NOT NULL,
+        base         TEXT NOT NULL,
+        title        TEXT NOT NULL,
+        agent        TEXT NOT NULL,
+        issue        TEXT,
+        status_hooks INTEGER NOT NULL DEFAULT 0,
+        created      INTEGER NOT NULL
+    );",
 ];
 
 const ACTIVE_PROFILE: &str = "active_profile";
@@ -177,6 +190,79 @@ impl Store {
             conn.pragma_update(None, "user_version", (i + 1) as i64)?;
         }
         Ok(Self { conn })
+    }
+
+    /// Remembers a new agent session; `id` and `created` are filled in.
+    pub fn add_agent_session(
+        &self,
+        session: &crate::agents::AgentSession,
+    ) -> Result<crate::agents::AgentSession> {
+        let created = now_ms();
+        self.conn.execute(
+            "INSERT INTO agent_sessions
+                (repo, worktree, branch, base, title, agent, issue, status_hooks, created)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                session.repo,
+                session.worktree,
+                session.branch,
+                session.base,
+                session.title,
+                session.agent,
+                session.issue,
+                session.status_hooks as i64,
+                created
+            ],
+        )?;
+        Ok(crate::agents::AgentSession {
+            id: self.conn.last_insert_rowid() as u32,
+            created,
+            ..session.clone()
+        })
+    }
+
+    /// The agent sessions started from `repo`, newest first.
+    pub fn agent_sessions(&self, repo: &str) -> Result<Vec<crate::agents::AgentSession>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, repo, worktree, branch, base, title, agent, issue, status_hooks, created
+             FROM agent_sessions WHERE repo = ?1 ORDER BY created DESC, id DESC",
+        )?;
+        let rows = stmt.query_map(params![repo], |r| {
+            Ok(crate::agents::AgentSession {
+                id: r.get(0)?,
+                repo: r.get(1)?,
+                worktree: r.get(2)?,
+                branch: r.get(3)?,
+                base: r.get(4)?,
+                title: r.get(5)?,
+                agent: r.get(6)?,
+                issue: r.get(7)?,
+                status_hooks: r.get::<_, i64>(8)? != 0,
+                created: r.get(9)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn agent_session(&self, id: u32) -> Result<Option<crate::agents::AgentSession>> {
+        let repo: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT repo FROM agent_sessions WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(match repo {
+            Some(repo) => self.agent_sessions(&repo)?.into_iter().find(|s| s.id == id),
+            None => None,
+        })
+    }
+
+    pub fn delete_agent_session(&self, id: u32) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM agent_sessions WHERE id = ?1", params![id])?;
+        Ok(())
     }
 
     /// Stores a setting (a JSON document, opaque to the store).
