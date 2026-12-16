@@ -91,3 +91,34 @@ export function bindingFromEvent(
   if (!standalone && !mods.some((m) => m !== "Shift")) return null;
   return [...mods, e.code].join("+");
 }
+
+/** Picks the bindings that follow the platform's conventions. */
+export function perOs(mac: string[], other: string[], onMac = isMac()): string[] {
+  return onMac ? mac : other;
+}
+
+const ACCELERATOR_MODIFIERS: Record<string, string> = {
+  $mod: "CmdOrCtrl",
+  Control: "Ctrl",
+  Alt: "Alt",
+  Shift: "Shift",
+  Meta: "Super",
+};
+
+/**
+ * A binding as a native menu accelerator (`$mod+Shift+KeyZ` → `CmdOrCtrl+Shift+Z`), or
+ * undefined when the key has no accelerator name.
+ */
+export function toAccelerator(binding: string): string | undefined {
+  const parts = binding.split("+");
+  const key = parts.pop() ?? "";
+  const mods = parts.map((p) => ACCELERATOR_MODIFIERS[p]);
+  if (mods.some((m) => m === undefined)) return undefined;
+  let name: string;
+  if (/^Key[A-Z]$/.test(key)) name = key.slice(3);
+  else if (/^Digit\d$/.test(key)) name = key.slice(5);
+  else if (/^F\d{1,2}$/.test(key)) name = key;
+  else if (["Equal", "Minus", "Comma", "Slash", "Enter", "Escape", "Tab"].includes(key)) name = key;
+  else return undefined;
+  return [...mods, name].join("+");
+}

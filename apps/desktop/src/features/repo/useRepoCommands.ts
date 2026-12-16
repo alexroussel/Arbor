@@ -1,3 +1,4 @@
+import { perOs } from "../../lib/keys";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { FlowConfig, GraphRef, LfsStatus, WorkingStatus } from "../../ipc";
@@ -167,7 +168,7 @@ export function useRepoCommands(inputs: Inputs) {
       registerCommand({
         id: "repo.refresh",
         titleKey: "toolbar.refresh",
-        keys: ["F5"],
+        keys: perOs(["$mod+KeyR"], ["F5"]),
         run: () => cur().refresh(),
       }),
       registerPaletteSource("branches", () =>

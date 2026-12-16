@@ -1,3 +1,4 @@
+import { perOs } from "../../lib/keys";
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -73,7 +74,7 @@ export function useUndo(path: string, active: boolean) {
       registerCommand({
         id: "repo.redo",
         titleKey: "toolbar.redo",
-        keys: ["$mod+Shift+KeyZ", "Control+KeyY"],
+        keys: perOs(["$mod+Shift+KeyZ"], ["$mod+KeyY", "$mod+Shift+KeyZ"]),
         enabled: () => redoEntry !== null && !insideEditor(),
         run: () => void run("redo"),
       }),

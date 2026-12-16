@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bindingFromEvent, formatKeys, normalizeBinding } from "./keys";
+import { bindingFromEvent, formatKeys, normalizeBinding, perOs, toAccelerator } from "./keys";
 
 describe("formatKeys", () => {
   it("formats for Windows/Linux", () => {
@@ -47,5 +47,27 @@ describe("bindings from events", () => {
     expect(normalizeBinding("Control+KeyZ", false)).toBe("$mod+KeyZ");
     expect(normalizeBinding("Meta+KeyZ", true)).toBe("$mod+KeyZ");
     expect(normalizeBinding("Control+KeyZ", true)).toBe("Control+KeyZ");
+  });
+});
+
+describe("toAccelerator", () => {
+  it("names keys the way native menus do", () => {
+    expect(toAccelerator("$mod+Shift+KeyZ")).toBe("CmdOrCtrl+Shift+Z");
+    expect(toAccelerator("$mod+Digit0")).toBe("CmdOrCtrl+0");
+    expect(toAccelerator("$mod+Comma")).toBe("CmdOrCtrl+Comma");
+    expect(toAccelerator("Alt+KeyT")).toBe("Alt+T");
+    expect(toAccelerator("F5")).toBe("F5");
+    expect(toAccelerator("Control+F4")).toBe("Ctrl+F4");
+  });
+
+  it("leaves out keys a menu cannot show", () => {
+    expect(toAccelerator("$mod+NumpadAdd")).toBeUndefined();
+  });
+});
+
+describe("perOs", () => {
+  it("follows each platform's conventions", () => {
+    expect(perOs(["$mod+KeyR"], ["F5"], true)).toEqual(["$mod+KeyR"]);
+    expect(perOs(["$mod+KeyR"], ["F5"], false)).toEqual(["F5"]);
   });
 });
