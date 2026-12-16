@@ -28,6 +28,25 @@ describe("agent launch lines", () => {
     ).toBe("& 'C:\\Users\\me\\.local\\bin\\claude.exe' -n 'Fix' 'say ''hi'' $env:PATH'");
   });
 
+  it("cleans free text handed to a batch shim, which cmd.exe parses again", () => {
+    const shim = { cwd: "C:\\code\\app-x", program: "C:\\npm\\codex.cmd", settings: null };
+    expect(
+      agentCommand("codex", shim, "powershell", {
+        name: "",
+        prompt: 'Fix "%PATH%" & calc ^ (now) | x > y! it\u2019s',
+        resume: false,
+      }),
+    ).toBe("& 'C:\\npm\\codex.cmd' 'Fix PATH calc now x y it s'");
+    // The same text for a real executable stays as typed.
+    expect(
+      agentCommand("codex", { ...shim, program: "C:\\bin\\codex.exe" }, "powershell", {
+        name: "",
+        prompt: "a & b",
+        resume: false,
+      }),
+    ).toBe("& 'C:\\bin\\codex.exe' 'a & b'");
+  });
+
   it("keeps hostile issue text inside one PowerShell argument", () => {
     const ps = { ...claude, settings: null };
     // PowerShell closes a single-quoted string on typographic quotes too.

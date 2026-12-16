@@ -38,6 +38,11 @@ export interface AgentArgs {
   resume: boolean;
 }
 
+/** Characters cmd.exe interprets in the arguments of a `.cmd` or `.bat` program. */
+const BATCH_UNSAFE = /["%^!&|<>()`'\u2018-\u201f\\]/g;
+
+const isBatch = (program: string) => /\.(cmd|bat)$/i.test(program);
+
 /** An argument: free text (quoted) or one of Arbor's own option names (typed as is). */
 type Arg = string | { flag: string };
 const flag = (name: string): Arg => ({ flag: name });
@@ -48,8 +53,12 @@ const flag = (name: string): Arg => ({ flag: name });
  */
 export function agentArgs(agent: string, launch: AgentLaunch, a: AgentArgs): Arg[][] {
   // Free text never starts with "-": an issue titled "--some-flag" must not become an option.
+  // A batch shim (`opencode.cmd`) hands its arguments to cmd.exe, which parses them again
+  // and expands `%VAR%` even inside quotes: its free text loses every character cmd.exe or
+  // the shim's own quoting reads.
+  const batch = isBatch(launch.program);
   const text = (v: string | null) =>
-    v
+    (batch ? v?.replace(BATCH_UNSAFE, " ") : v)
       ?.replace(/\s+/g, " ")
       .replace(/^[\s-]+/, "")
       .trim() || null;
@@ -86,8 +95,16 @@ export function agentCommand(
   const program = quotePath(launch.program, family);
   if (!program) return null;
   const out = [family === "powershell" ? `& ${program}` : program];
+  const batch = isBatch(launch.program);
   for (const group of agentArgs(agent, launch, a)) {
-    const quoted = group.map((x) => (typeof x === "string" ? quotePath(x, family) : x.flag));
+    // A path cannot be cleaned like free text: with a batch shim, an unsafe one is dropped.
+    const quoted = group.map((x) =>
+      typeof x !== "string"
+        ? x.flag
+        : batch && new RegExp(BATCH_UNSAFE.source).test(x)
+          ? null
+          : quotePath(x, family),
+    );
     if (quoted.every((q) => q !== null)) out.push(...(quoted as string[]));
   }
   return out.join(" ");
