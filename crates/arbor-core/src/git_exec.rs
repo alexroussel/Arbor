@@ -302,9 +302,16 @@ impl GitCommand {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+        // Its own process group, so that cancelling also stops what git started.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
 
         tracing::debug!(program = ?self.program, args = ?self.args, "git_exec");
         let mut child = cmd.spawn()?;
+        let tree = ProcessTree::new(&child);
 
         let mut stdout = child.stdout.take().expect("piped stdout");
         let stdout_handle = thread::spawn(move || {
@@ -355,13 +362,11 @@ impl GitCommand {
                 break status;
             }
             if cancel.is_cancelled() {
-                let _ = child.kill();
-                let _ = child.wait();
+                tree.kill(&mut child);
                 return Err(Error::Cancelled);
             }
             if self.timeout.is_some_and(|t| started.elapsed() > t) {
-                let _ = child.kill();
-                let _ = child.wait();
+                tree.kill(&mut child);
                 return Err(Error::TimedOut);
             }
             thread::sleep(Duration::from_millis(15));
@@ -383,6 +388,91 @@ impl GitCommand {
             status.code().filter(|&c| c != 0).or(Some(-1))
         };
         Ok((code, stdout, stderr))
+    }
+}
+
+/// The processes a git command started: git itself and what it runs in turn (a shell
+/// for an alias, `ssh`, `git-remote-https`, hooks, credential helpers). Killing git alone
+/// would leave those running, holding its output open, after a cancel or a timeout.
+struct ProcessTree {
+    #[cfg(windows)]
+    job: Option<windows_job::Job>,
+}
+
+impl ProcessTree {
+    fn new(child: &std::process::Child) -> Self {
+        #[cfg(windows)]
+        {
+            Self {
+                job: windows_job::Job::holding(child),
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = child;
+            Self {}
+        }
+    }
+
+    /// Stops git and everything it started, then reaps git.
+    fn kill(&self, child: &mut std::process::Child) {
+        #[cfg(windows)]
+        if let Some(job) = &self.job {
+            job.terminate();
+        }
+        #[cfg(unix)]
+        if let Ok(pid) = libc::pid_t::try_from(child.id()) {
+            // SAFETY: plain syscall; a negative pid names the process group git leads.
+            unsafe {
+                libc::kill(-pid, libc::SIGKILL);
+            }
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+#[cfg(windows)]
+mod windows_job {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject,
+    };
+
+    /// A job object that git was put in; processes git starts join it too. It is not set
+    /// to kill on close, so helpers git leaves running on purpose (fsmonitor) survive a
+    /// command that ends normally.
+    pub struct Job(HANDLE);
+
+    impl Job {
+        pub fn holding(child: &std::process::Child) -> Option<Self> {
+            // SAFETY: a fresh anonymous job; the handle is owned by `Job` and closed on drop.
+            let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+            if job.is_null() {
+                return None;
+            }
+            let job = Job(job);
+            // SAFETY: both handles are valid for the duration of the call.
+            let ok = unsafe { AssignProcessToJobObject(job.0, child.as_raw_handle() as HANDLE) };
+            (ok != 0).then_some(job)
+        }
+
+        pub fn terminate(&self) {
+            // SAFETY: the handle is a live job object.
+            unsafe {
+                TerminateJobObject(self.0, 1);
+            }
+        }
+    }
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            // SAFETY: closed once, here.
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
     }
 }
 

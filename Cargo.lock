@@ -102,6 +102,7 @@ dependencies = [
  "dunce",
  "gix",
  "keyring",
+ "libc",
  "notify",
  "portable-pty",
  "rusqlite",

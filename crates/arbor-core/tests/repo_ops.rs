@@ -188,6 +188,30 @@ fn cancelled_command_stops_quickly() {
 }
 
 #[test]
+fn cancelling_also_stops_what_git_started() {
+    let tmp = tempfile::tempdir().unwrap();
+    let marker = tmp.path().join("late");
+    let token = CancelToken::new();
+    let t = token.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        t.cancel();
+    });
+    // The alias runs in a shell that git starts: killing git alone would let it finish.
+    let err = git()
+        .command(["-c", "alias.late=!sleep 1 && echo late > late", "late"])
+        .cwd(tmp.path())
+        .run_with(&token, |_| {})
+        .unwrap_err();
+    assert!(matches!(err, Error::Cancelled), "{err:?}");
+    std::thread::sleep(std::time::Duration::from_millis(2000));
+    assert!(
+        !marker.exists(),
+        "the shell git started outlived the cancel"
+    );
+}
+
+#[test]
 fn timeout_is_enforced() {
     let err = git()
         .command(["-c", "alias.nap=!sleep 5", "nap"])
