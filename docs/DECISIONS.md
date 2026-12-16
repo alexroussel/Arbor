@@ -745,7 +745,8 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   dialog; nothing is downloaded until the user picks a folder and confirms, and only
   `https://`, `ssh://` and `user@host:path` remotes are accepted (no `file://`, no `ext::`,
   nothing starting with `-`). Any other link is ignored. Folders and links also work as
-  command-line arguments (`arbor .`). A single-instance plugin hands a second launch's
+  command-line arguments (`arbor .`); a launch carrying an `arbor:` link reads only its
+  links, and network paths are refused in every form. A single-instance plugin hands a second launch's
   arguments to the running window. The scheme is declared through the deep-link
   configuration, which the bundler turns into the Info.plist URL type, the Windows
   registry key and the Linux `x-scheme-handler`; the app reads links itself (arguments, or

@@ -57,14 +57,12 @@ pub fn parse_link(url: &Url) -> Option<OpenRequest> {
     match url.host_str()? {
         "open" => {
             let path = param("path")?;
-            // Two leading separators: a UNC or device path (`\\server\share`, `//server`).
-            let mut chars = path.chars();
-            let sep = |c: Option<char>| matches!(c, Some('/' | '\\'));
-            let network = sep(chars.next()) && sep(chars.next());
-            (!network && Path::new(&path).is_absolute()).then_some(OpenRequest::Open {
-                path,
-                from_link: true,
-            })
+            (!is_network_path(&path) && Path::new(&path).is_absolute()).then_some(
+                OpenRequest::Open {
+                    path,
+                    from_link: true,
+                },
+            )
         }
         "clone" => {
             let remote = param("url")?;
@@ -80,14 +78,33 @@ pub fn parse_link(url: &Url) -> Option<OpenRequest> {
     }
 }
 
+/// Two leading separators: a UNC or device path (`\\server\share`, `//server`, `\\?\…`).
+/// Checking such a path makes Windows sign in to that server, so it is refused unread.
+fn is_network_path(path: &str) -> bool {
+    let mut chars = path.chars();
+    let sep = |c: Option<char>| matches!(c, Some('/' | '\\'));
+    sep(chars.next()) && sep(chars.next())
+}
+
 /// Reads the arguments Arbor was started with (the first one is the program).
 /// Options (`-…`) are skipped; relative folders are taken from `cwd`.
+///
+/// A launch that carries an `arbor:` link was started by the link handler, so only its
+/// links are read: anything else on that command line could have been slipped into the
+/// link. Network paths are refused before they are touched.
 pub fn parse_args(args: &[String], cwd: &Path) -> Vec<OpenRequest> {
+    let args = args.get(1..).unwrap_or_default();
+    if args.iter().any(|a| a.starts_with("arbor:")) {
+        return args
+            .iter()
+            .filter(|a| a.starts_with("arbor:"))
+            .filter_map(|a| Url::parse(a).ok().and_then(|u| parse_link(&u)))
+            .collect();
+    }
     args.iter()
-        .skip(1)
-        .filter(|a| !a.starts_with('-') && !a.trim().is_empty())
+        .filter(|a| !a.starts_with('-') && !a.trim().is_empty() && !is_network_path(a))
         .filter_map(|arg| {
-            if arg.starts_with("arbor:") || arg.starts_with("file:") {
+            if arg.starts_with("file:") {
                 return Url::parse(arg).ok().and_then(|u| from_url(&u));
             }
             // `components()` drops `.` parts, so `arbor .` gives the folder itself.
@@ -103,7 +120,17 @@ pub fn parse_args(args: &[String], cwd: &Path) -> Vec<OpenRequest> {
 /// Reads an `arbor://` link or a `file://` folder (macOS and Linux file managers send those).
 pub fn from_url(url: &Url) -> Option<OpenRequest> {
     if url.scheme() == "file" {
+        // `file://server/share` is a network path.
+        if url
+            .host_str()
+            .is_some_and(|h| !h.is_empty() && h != "localhost")
+        {
+            return None;
+        }
         let path = url.to_file_path().ok()?;
+        if is_network_path(&path.to_string_lossy()) {
+            return None;
+        }
         return path.is_dir().then(|| OpenRequest::Open {
             path: path.to_string_lossy().into_owned(),
             from_link: false,
@@ -218,24 +245,39 @@ mod tests {
             "--flag".into(),
             ".".into(),
             "no-such-folder-here".into(),
-            "arbor://clone?url=https%3A%2F%2Fexample.com%2Fr.git".into(),
         ];
         assert_eq!(
             parse_args(&args, &dir),
-            vec![
-                OpenRequest::Open {
-                    path: dir
-                        .components()
-                        .collect::<std::path::PathBuf>()
-                        .to_string_lossy()
-                        .into_owned(),
-                    from_link: false,
-                },
-                OpenRequest::Clone {
-                    url: "https://example.com/r.git".into()
-                },
-            ]
+            vec![OpenRequest::Open {
+                path: dir
+                    .components()
+                    .collect::<std::path::PathBuf>()
+                    .to_string_lossy()
+                    .into_owned(),
+                from_link: false,
+            },]
         );
+        // A link launch reads only its links.
+        let link_launch = vec![
+            "arbor".to_string(),
+            "arbor://clone?url=https%3A%2F%2Fexample.com%2Fr.git".into(),
+            ".".into(),
+            "--other".into(),
+        ];
+        assert_eq!(
+            parse_args(&link_launch, &dir),
+            vec![OpenRequest::Clone {
+                url: "https://example.com/r.git".into()
+            }]
+        );
+        // Network paths are refused unread.
+        let network = vec![
+            "arbor".to_string(),
+            "\\\\attacker\\share".into(),
+            "//attacker/share".into(),
+            "file://attacker/share/repo".into(),
+        ];
+        assert_eq!(parse_args(&network, &dir), vec![]);
         let folder = Url::from_directory_path(&dir).unwrap();
         assert!(matches!(from_url(&folder), Some(OpenRequest::Open { .. })));
     }
