@@ -20,8 +20,8 @@ export function liveState(card: AgentCard, term: TermInfo | null, now: number): 
   if (!card.exists) return "missing";
   const hook = card.status;
   if (!term?.alive) {
-    const running = hook && ["ready", "working", "waiting"].includes(hook.state);
-    return running && now - hook.at < HOOK_FRESH_MS ? hook.state : "stopped";
+    if (!hook || hook.state === "done" || hook.state === "ended") return "stopped";
+    return now - hook.at < HOOK_FRESH_MS ? hook.state : "stopped";
   }
   if (hook && hook.state !== "ended") return hook.state;
   return now - term.lastOutput < QUIET_MS ? "working" : "idle";
