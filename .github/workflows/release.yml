@@ -66,6 +66,29 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Signed updates (ADR-047, docs/signing.md). When the repository holds the updater key
+      # (secret TAURI_SIGNING_PRIVATE_KEY) and its public half (variable UPDATER_PUBKEY), the
+      # build gets the updater's configuration and signs its update bundles; tauri-action
+      # then attaches `latest.json` to the release. Without them, builds do not update.
+      - name: Updater available
+        id: updater
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$UPDATER_PUBKEY" ]; then
+            node -e '
+              const config = {
+                bundle: { createUpdaterArtifacts: true },
+                plugins: { updater: { pubkey: process.env.UPDATER_PUBKEY, endpoints: [process.env.ENDPOINT] } },
+              };
+              require("fs").writeFileSync("apps/desktop/src-tauri/tauri.updater.conf.json", JSON.stringify(config, null, 2));
+            '
+            echo "args=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_OUTPUT"
+          fi
+
       # Optional macOS signing (see docs/signing.md, phase 6). A missing secret expands to an
       # empty string, which the bundler takes as a certificate to import, so the signing
       # secrets are only given to a separate build step, run when a certificate is set. They
@@ -94,9 +117,11 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} ${{ steps.updater.outputs.args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Arbor {0}', github.ref_name) || '' }}
           releaseDraft: true
@@ -108,9 +133,11 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} ${{ steps.updater.outputs.args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Arbor {0}', github.ref_name) || '' }}
           releaseDraft: true

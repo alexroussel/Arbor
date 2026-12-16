@@ -11,3 +11,6 @@ apps/desktop/src-tauri/gen/schemas/
 .env
 .env.*
 !.env.example
+
+# Updater configuration written by the release workflow
+apps/desktop/src-tauri/tauri.updater.conf.json
