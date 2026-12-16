@@ -28,6 +28,25 @@ describe("agent launch lines", () => {
     ).toBe("& 'C:\\Users\\me\\.local\\bin\\claude.exe' -n 'Fix' 'say ''hi'' $env:PATH'");
   });
 
+  it("keeps hostile issue text inside one PowerShell argument", () => {
+    const ps = { ...claude, settings: null };
+    // PowerShell closes a single-quoted string on typographic quotes too.
+    expect(
+      agentCommand("claude", ps, "powershell", {
+        name: "x",
+        prompt: "Fix \u2019; calc; \u2018 \u201a \u201b",
+        resume: false,
+      }),
+    ).toBe(
+      "& '/usr/local/bin/claude' -n 'x' 'Fix \u2019\u2019; calc; \u2018\u2018 \u201a\u201a \u201b\u201b'",
+    );
+    // Control characters (escape sequences, C1 controls) drop the text altogether.
+    for (const bad of ["a\u001b[2Jb", "a\u0085b", "a\u009bb"])
+      expect(
+        agentCommand("claude", ps, "powershell", { name: "x", prompt: bad, resume: false }),
+      ).toBe("& '/usr/local/bin/claude' -n 'x'");
+  });
+
   it("drops what cmd.exe cannot quote, and resumes", () => {
     expect(
       agentCommand("claude", { ...claude, settings: null }, "cmd", {
