@@ -540,3 +540,23 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: hunks cannot be split further (no line-level selection in the
   composer); the staging view is the place for that. The AI sees each unit trimmed to a
   share of the diff budget, so very large changes get coarser proposals.
+
+## ADR-040 — Agent sessions: one worktree each, status through opt-in hooks
+
+- **Context**: Phase 4 asks for an Agents view where several coding agents work side by
+  side, started from a title or an issue, with a live status for each.
+- **Decision**: a session is a new branch in its own worktree next to the repository
+  (`<repo>-<branch>`), remembered in SQLite under the repository's canonical path. Setup
+  commands and the agent CLI are typed into a terminal tab opened in the worktree; the CLI
+  is found on the absolute PATH folders only, and the launch line quotes every value for
+  the tab's shell, with leading dashes stripped from free text so a title or prompt never
+  becomes an option. Status hooks are opt-in and only for Claude Code: Arbor writes a
+  settings file into the worktree's git folder (`.git/worktrees/<name>`) and passes it
+  with `--settings`; its hooks `echo` the state into a file next to it, a command that
+  reads the same in sh and cmd. Nothing is added to the worktree itself. Without hooks,
+  a card shows "working" while the terminal printed something in the last seconds, "idle"
+  otherwise, and "stopped" without a terminal. Removing a session never deletes its
+  branch; removing its worktree goes through git, which refuses one with unsaved work.
+- **Consequences**: other agents get no precise state until they offer hooks. A session
+  whose terminal was closed shows its last hook state for ten minutes, then "stopped";
+  "Resume" starts the agent again with its continue option where it has one.
