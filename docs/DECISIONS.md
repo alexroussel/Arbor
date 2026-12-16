@@ -733,3 +733,26 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   lists every secret and what users see from an unsigned build.
 - **Consequences**: until certificates are bought, installers show Gatekeeper and
   SmartScreen warnings; `docs/signing.md` says how to open them anyway.
+
+## ADR-049 — `arbor://` links and "Open with Arbor"
+
+- **Context**: Phase 6 asks for an `arbor://` URL scheme and "Open with Arbor" in file
+  explorers. Links can come from any web page, so what they may do must stay harmless.
+- **Decision**: two links only. `arbor://open?path=<absolute folder>` asks the user, showing
+  the full path, then opens that repository in a tab like File > Open; network paths
+  (`\\server\share`, `//server`) are refused before anything touches the disk, since
+  Windows would sign in to that server. `arbor://clone?url=<remote>` only fills the clone
+  dialog; nothing is downloaded until the user picks a folder and confirms, and only
+  `https://`, `ssh://` and `user@host:path` remotes are accepted (no `file://`, no `ext::`,
+  nothing starting with `-`). Any other link is ignored. Folders and links also work as
+  command-line arguments (`arbor .`). A single-instance plugin hands a second launch's
+  arguments to the running window. The scheme is declared through the deep-link
+  configuration, which the bundler turns into the Info.plist URL type, the Windows
+  registry key and the Linux `x-scheme-handler`; the app reads links itself (arguments, or
+  `RunEvent::Opened` on macOS), so the deep-link crate is not needed. File explorers:
+  Windows installers (NSIS hook, MSI fragment) add "Open with Arbor" to folders and folder
+  backgrounds, removed on uninstall; macOS declares folders (`public.folder`) so Finder's
+  Open With and the Dock icon accept them. Linux gets no folder MIME type, because some
+  desktops would then open every folder in Arbor; the command line covers it.
+- **Consequences**: only one Arbor window runs at a time. The Explorer entry is in
+  English on every system.
