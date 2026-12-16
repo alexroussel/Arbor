@@ -1931,5 +1931,17 @@
         "body": "Un tag est une étiquette fixe posée sur un commit, souvent une version comme v1.0. Contrairement à une branche, il ne bouge jamais."
       }
     }
+  },
+  "appMenu": {
+    "file": "Fichier",
+    "edit": "Édition",
+    "view": "Affichage",
+    "repository": "Dépôt",
+    "window": "Fenêtre",
+    "help": "Aide",
+    "preferences": "Préférences…",
+    "quit": "Quitter",
+    "about": "À propos de {{name}}",
+    "button": "Menu de l'application"
   }
 }

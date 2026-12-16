@@ -1931,5 +1931,17 @@
         "body": "A tag is a fixed label on a commit, often a release like v1.0. Unlike a branch it never moves."
       }
     }
+  },
+  "appMenu": {
+    "file": "File",
+    "edit": "Edit",
+    "view": "View",
+    "repository": "Repository",
+    "window": "Window",
+    "help": "Help",
+    "preferences": "Preferences…",
+    "quit": "Exit",
+    "about": "About {{name}}",
+    "button": "Application menu"
   }
 }

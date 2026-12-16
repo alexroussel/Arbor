@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { selectActiveTab, useUi } from "./store";
 import { TabBar, tabLabel } from "./TabBar";
+import { syncMacMenuBar } from "./nativeMenu";
 import { APP_NAME } from "./brand";
 import { StatusBar } from "./StatusBar";
 import { Toaster } from "../components/Toaster";
@@ -63,6 +64,9 @@ export function App() {
 
   const keyOverrides = useUi((s) => s.keyOverrides);
   useEffect(() => setKeyOverrides(keyOverrides), [keyOverrides]);
+
+  // macOS: the menu bar follows the commands, their shortcuts and the language.
+  useEffect(() => syncMacMenuBar(), []);
 
   const language = useUi((s) => s.language);
   useEffect(() => {

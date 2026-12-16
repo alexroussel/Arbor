@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { trafficLights, WindowControls } from "./WindowControls";
+import { inTauri, popupAppMenu } from "./nativeMenu";
+import { isMac } from "../lib/keys";
 import {
   Inbox,
+  Menu as MenuIcon,
   LayoutGrid,
   ChevronDown,
   ChevronLeft,
@@ -234,6 +237,23 @@ export function TabBar() {
       data-tauri-drag-region
       className={`flex h-[40px] shrink-0 items-stretch gap-1 bg-bg-0 pr-2 select-none [app-region:drag] [&_[role=tab]]:[app-region:no-drag] [&_button]:[app-region:no-drag] ${trafficLights ? "pl-[78px]" : "pl-1.5"}`}
     >
+      {/* Windows and Linux: the application menu, opened as a native pop-up (no menu bar row
+          above the tabs). macOS shows the same menu in its menu bar. */}
+      {inTauri && !isMac() && (
+        <Tip label={t("appMenu.button")}>
+          <button
+            className="my-1.5 flex items-center rounded-ui px-1.5 text-fg-2 hover:bg-bg-3 hover:text-fg-0"
+            aria-label={t("appMenu.button")}
+            aria-haspopup="menu"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              void popupAppMenu(r.left, r.bottom + 2);
+            }}
+          >
+            <MenuIcon size={15} />
+          </button>
+        </Tip>
+      )}
       <Menu.Root>
         <Menu.Trigger asChild>
           <button

@@ -1,3 +1,5 @@
+import { isMac, perOs } from "../lib/keys";
+import { inTauri } from "./nativeMenu";
 import { useEffect } from "react";
 import { bindCommandKeys, registerCommand } from "../lib/commands";
 import { useUi } from "./store";
@@ -20,7 +22,7 @@ export function useGlobalCommands() {
       registerCommand({
         id: "tab.close",
         titleKey: "commands.closeTab",
-        keys: ["$mod+KeyW"],
+        keys: perOs(["$mod+KeyW"], ["$mod+KeyW", "Control+F4"]),
         allowInInput: true,
         run: () => ui().closeTab(ui().activeTabId),
       }),
@@ -106,6 +108,21 @@ export function useGlobalCommands() {
         run: () => ui().cycleTheme(),
       }),
     ];
+    // macOS quits from its app menu (⌘Q); elsewhere the menu offers Exit, which closes the
+    // window like its close button.
+    if (inTauri && !isMac()) {
+      offs.push(
+        registerCommand({
+          id: "app.quit",
+          titleKey: "appMenu.quit",
+          hidden: true,
+          run: () =>
+            void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
+              getCurrentWindow().close(),
+            ),
+        }),
+      );
+    }
     const unbind = bindCommandKeys(window);
     return () => {
       unbind();
