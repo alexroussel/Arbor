@@ -30,19 +30,37 @@ const contrast = (a: number[], b: number[]) => {
 const tint = (fg: number[], bg: number[], alpha: number) =>
   fg.map((v, i) => v * alpha + (bg[i] ?? 0) * (1 - alpha));
 
-describe.each(["dark", "light"])("%s theme tokens", (theme) => {
+// WCAG 2.1 AA: 4.5:1 for text, 3:1 for the focus ring. Every text level holds on every
+// surface up to hover (bg-3); the main levels also on the selected surface (bg-4).
+const TEXT_ON_ALL = ["fg-0", "fg-1", "fg-2"];
+const TEXT_UP_TO_HOVER = ["fg-3", "accent", "success", "warning", "danger", "file-renamed"];
+
+describe.each(["dark", "light", "high-contrast"])("%s theme tokens", (theme) => {
   const t = tokens(theme);
   it("are found in the stylesheet", () => {
     expect(Object.keys(t).length).toBeGreaterThan(10);
   });
-  const surfaces = ["bg-0", "bg-1", "bg-2", "bg-3"].map((k) => rgb(t[k] ?? ""));
+  const surface = (k: string) => rgb(t[k] ?? "");
+  const all = ["bg-0", "bg-1", "bg-2", "bg-3", "bg-4"];
 
-  it("keeps every text level readable on every surface up to hover", () => {
-    for (const fg of ["fg-0", "fg-1", "fg-2", "fg-3"]) {
-      for (const bg of surfaces) {
-        expect(contrast(rgb(t[fg] ?? ""), bg), `${fg}`).toBeGreaterThanOrEqual(3);
-      }
-    }
+  it("keeps every text level at AA (4.5:1) on the surfaces it is drawn on", () => {
+    const check = (fg: string, bgs: string[]) => {
+      for (const bg of bgs)
+        expect(contrast(rgb(t[fg] ?? ""), surface(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(
+          4.5,
+        );
+    };
+    for (const fg of TEXT_ON_ALL) check(fg, all);
+    for (const fg of TEXT_UP_TO_HOVER) check(fg, all.slice(0, 4));
+    expect(
+      contrast(rgb(t["accent-fg"] ?? ""), surface("accent")),
+      "accent-fg",
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the focus ring visible (3:1) on every surface", () => {
+    for (const bg of all)
+      expect(contrast(rgb(t.focus ?? ""), surface(bg)), `focus on ${bg}`).toBeGreaterThanOrEqual(3);
   });
 
   it("keeps file status letters readable on their tinted badge", () => {
