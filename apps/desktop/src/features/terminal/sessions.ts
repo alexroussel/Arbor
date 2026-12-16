@@ -128,6 +128,9 @@ export async function createSession(
     scrollback: 5000,
     allowProposedApi: false,
     theme: terminalTheme(),
+    // Programs pick their own ANSI colours; xterm lightens any that would fall under AA
+    // (4.5:1) on this background, as dark blue on a dark theme does.
+    minimumContrastRatio: 4.5,
   });
   const fit = new FitAddon();
   term.loadAddon(fit);

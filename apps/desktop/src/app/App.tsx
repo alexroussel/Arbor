@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { selectActiveTab, useUi } from "./store";
-import { TabBar } from "./TabBar";
+import { TabBar, tabLabel } from "./TabBar";
+import { APP_NAME } from "./brand";
 import { StatusBar } from "./StatusBar";
 import { Toaster } from "../components/Toaster";
 import { useGlobalCommands } from "./useGlobalCommands";
@@ -52,7 +53,7 @@ useUi.subscribe(applyRootStyle);
 export function App() {
   const activeTab = useUi(selectActiveTab);
   const setOp = useUi((s) => s.setOp);
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const git = useGitInfo();
 
   useGlobalCommands();
@@ -116,6 +117,10 @@ export function App() {
       <div className="flex h-full flex-col bg-bg-0 text-fg-0">
         <TabBar />
         <main className="relative min-h-0 flex-1 overflow-hidden bg-bg-1">
+          {/* The page title for screen readers: the app and the open tab. */}
+          <h1 className="sr-only">
+            {activeTab ? `${APP_NAME} — ${tabLabel(activeTab, t)}` : APP_NAME}
+          </h1>
           {git.data && !git.data.supported ? (
             <GitMissingScreen info={git.data} onRetry={() => void git.refetch()} />
           ) : activeTab?.kind === "repo" ? (

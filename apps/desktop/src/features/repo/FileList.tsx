@@ -63,7 +63,7 @@ export function FileRow({
       role="row"
       aria-selected={selected}
       tabIndex={-1}
-      className={`group flex h-6 cursor-default items-center gap-2 rounded-[4px] pr-1 ${
+      className={`group flex h-6 cursor-default items-center gap-2 rounded-[4px] pr-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)] ${
         selected ? "bg-bg-4" : "hover:bg-bg-3"
       }`}
       style={{ paddingLeft: 8 + (depth ?? 0) * 14 + (depth !== undefined ? 15 : 0) }}
@@ -72,7 +72,7 @@ export function FileRow({
       title={oldPath ? `${oldPath} → ${path}` : path}
     >
       <StatusBadge status={status} />
-      <span className="min-w-0 flex-1 truncate">
+      <span role="gridcell" className="min-w-0 flex-1 truncate">
         <span className={status === "deleted" ? "text-fg-1 line-through" : "text-fg-0"}>
           {name}
         </span>
@@ -120,7 +120,8 @@ export function FileTree<T extends { path: string }>({
               <div
                 role="row"
                 aria-expanded={open}
-                className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3"
+                tabIndex={-1}
+                className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]"
                 style={{ paddingLeft: 4 + depth * 14 }}
                 onClick={() => toggle(n.path)}
                 title={n.path}
@@ -131,7 +132,9 @@ export function FileTree<T extends { path: string }>({
                   <ChevronRight size={13} className="shrink-0 text-fg-2" />
                 )}
                 <Folder size={13} className="shrink-0 text-fg-2" />
-                <span className="ml-1 min-w-0 flex-1 truncate">{n.name}</span>
+                <span role="gridcell" className="ml-1 min-w-0 flex-1 truncate">
+                  {n.name}
+                </span>
                 <span className="shrink-0 text-[0.846rem] tabular-nums text-fg-3 group-hover:hidden">
                   {n.count}
                 </span>
@@ -146,7 +149,8 @@ export function FileTree<T extends { path: string }>({
             <div
               role="row"
               aria-expanded={open}
-              className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3"
+              tabIndex={-1}
+              className="group flex h-6 cursor-default items-center gap-1 rounded-[4px] pr-1 text-fg-1 hover:bg-bg-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]"
               style={{ paddingLeft: 4 + depth * 14 }}
               onClick={() => toggle(n.path)}
               title={n.path}
@@ -157,7 +161,9 @@ export function FileTree<T extends { path: string }>({
                 <ChevronRight size={13} className="shrink-0 text-fg-2" />
               )}
               <Folder size={13} className="shrink-0 text-fg-2" />
-              <span className="ml-1 min-w-0 flex-1 truncate">{n.name}</span>
+              <span role="gridcell" className="ml-1 min-w-0 flex-1 truncate">
+                {n.name}
+              </span>
               <span className="shrink-0 text-[0.846rem] tabular-nums text-fg-3 group-hover:hidden">
                 {n.count}
               </span>

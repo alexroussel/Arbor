@@ -127,12 +127,38 @@ export default function TerminalPanel({ repo, onGitCommand, branches }: Terminal
       />
       <div className="flex h-8 shrink-0 items-center gap-1 border-b border-line px-2">
         <SquareTerminal size={14} className="mr-1 text-fg-2" />
-        <div role="tablist" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
-          {list.map((s) => (
+        <div
+          role="tablist"
+          aria-label={t("terminal.tabs")}
+          className="flex min-w-0 items-center gap-0.5 overflow-x-auto"
+        >
+          {list.map((s, index) => (
             <div
               key={s.key}
               role="tab"
               aria-selected={s === current}
+              // One tab stop; the arrows move between terminals, Delete closes one.
+              tabIndex={s === current ? 0 : -1}
+              data-term-tab={index}
+              onKeyDown={(e) => {
+                const to =
+                  e.key === "ArrowRight"
+                    ? (index + 1) % list.length
+                    : e.key === "ArrowLeft"
+                      ? (index - 1 + list.length) % list.length
+                      : null;
+                const next = to === null ? undefined : list[to];
+                if (next) {
+                  e.preventDefault();
+                  setActive(repo, next.key);
+                  e.currentTarget.parentElement
+                    ?.querySelector<HTMLElement>(`[data-term-tab="${to}"]`)
+                    ?.focus();
+                } else if (e.key === "Delete") {
+                  e.preventDefault();
+                  close(s.key);
+                }
+              }}
               className={`group flex h-6 shrink-0 cursor-default items-center gap-1 rounded-ui pr-1 pl-2 ${
                 s === current ? "bg-bg-3 text-fg-0" : "text-fg-2 hover:bg-bg-2"
               } ${s.exited ? "italic" : ""}`}
@@ -142,18 +168,22 @@ export default function TerminalPanel({ repo, onGitCommand, branches }: Terminal
               <span className="max-w-48 truncate" title={s.label ?? undefined}>
                 {s.label ?? t("terminal.tab", { n: s.index })}
               </span>
-              <button
-                aria-label={t("terminal.closeTab")}
-                className="rounded p-0.5 opacity-0 group-hover:opacity-100 hover:bg-bg-4 focus-visible:opacity-100"
+              {/* A pointer target inside the tab; the keyboard closes with Delete. */}
+              <span
+                aria-hidden
+                title={t("terminal.closeTab")}
+                className="rounded p-0.5 opacity-0 group-hover:opacity-100 hover:bg-bg-4"
                 onClick={(e) => {
                   e.stopPropagation();
                   close(s.key);
                 }}
               >
                 <X size={12} />
-              </button>
+              </span>
             </div>
           ))}
+        </div>
+        <div className="flex min-w-0 flex-1 items-center">
           <Tip label={t("terminal.new")}>
             <button
               aria-label={t("terminal.new")}
@@ -177,8 +207,10 @@ export default function TerminalPanel({ repo, onGitCommand, branches }: Terminal
       <div
         ref={body}
         data-terminal-drop
-        className={`min-h-0 flex-1 py-1 pl-2 ring-accent ring-inset data-[drop-over]:ring-2 transition-opacity duration-150 motion-reduce:transition-none ${
-          focused ? "" : "opacity-60"
+        // Focus shows as a bar on the left: dimming the unfocused terminal would take its
+        // text under AA contrast.
+        className={`min-h-0 flex-1 py-1 pl-2 ring-accent ring-inset data-[drop-over]:ring-2 ${
+          focused ? "shadow-[inset_2px_0_0_var(--focus)]" : ""
         }`}
       />
     </div>

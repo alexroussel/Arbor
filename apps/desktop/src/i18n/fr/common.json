@@ -20,7 +20,8 @@
     "scrollLeft_one": "Onglets précédents ({{count}} masqué)",
     "scrollLeft_other": "Onglets précédents ({{count}} masqués)",
     "scrollRight_one": "Onglets suivants ({{count}} masqué)",
-    "scrollRight_other": "Onglets suivants ({{count}} masqués)"
+    "scrollRight_other": "Onglets suivants ({{count}} masqués)",
+    "label": "Onglets ouverts"
   },
   "welcome": {
     "title": "Bienvenue dans Arbor",
@@ -213,7 +214,19 @@
     "ghostBranch": "Créer une branche sur ce commit",
     "ghostLabel": "Branche",
     "ghostPlaceholder": "nouvelle-branche",
-    "ghostHint": "Entrée pour créer, Échap pour annuler"
+    "ghostHint": "Entrée pour créer, Échap pour annuler",
+    "a11y": {
+      "stash": "Remise : {{message}}",
+      "merge": "commit de fusion",
+      "meta": "Par {{author}}, {{date}}, {{sha}}",
+      "local": "locale",
+      "head": "{{name}}, active",
+      "branches_one": "Branche {{names}}",
+      "branches_other": "Branches {{names}}",
+      "tags_one": "Tag {{names}}",
+      "tags_other": "Tags {{names}}",
+      "loading": "Chargement…"
+    }
   },
   "panel": {
     "label": "Branches et tags",
@@ -1178,7 +1191,8 @@
     "shellHint": "Utilisé pour les nouveaux terminaux.",
     "shellDefault": "Celui du système",
     "dropHint": "Déposer pour insérer le chemin",
-    "unsafePath": "Ce nom de fichier contient des caractères qu'on ne peut pas insérer sans risque"
+    "unsafePath": "Ce nom de fichier contient des caractères qu'on ne peut pas insérer sans risque",
+    "tabs": "Terminaux"
   },
   "integrations": {
     "accounts": "Comptes connectés",

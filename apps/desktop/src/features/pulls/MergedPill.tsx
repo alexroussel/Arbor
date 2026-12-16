@@ -5,9 +5,9 @@ import type { PullRequest } from "../../ipc";
 export function MergedPill({ pull, onClick }: { pull: PullRequest; onClick: () => void }) {
   const { t } = useTranslation();
   return (
+    // A pointer shortcut inside the branch's own button, so not a control of its own: the
+    // keyboard reaches the same action from the branch menu.
     <span
-      role="button"
-      tabIndex={-1}
       onClick={(e) => {
         e.stopPropagation();
         onClick();

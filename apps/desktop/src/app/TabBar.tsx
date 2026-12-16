@@ -32,7 +32,7 @@ import { PathText } from "../components/PathText";
 import { ProfileMenu } from "../features/profiles/ProfileMenu";
 import { openInTool, useDefaultTool } from "../features/tools/useExternalTools";
 
-function tabLabel(tab: Tab, t: (k: string) => string) {
+export function tabLabel(tab: Tab, t: (k: string) => string) {
   return tabTitle(tab) ?? t(tab.kind === "inbox" ? "inbox.title" : "tabs.newTab");
 }
 
@@ -233,7 +233,6 @@ export function TabBar() {
     <header
       data-tauri-drag-region
       className={`flex h-[40px] shrink-0 items-stretch gap-1 bg-bg-0 pr-2 select-none [app-region:drag] [&_[role=tab]]:[app-region:no-drag] [&_button]:[app-region:no-drag] ${trafficLights ? "pl-[78px]" : "pl-1.5"}`}
-      role="tablist"
     >
       <Menu.Root>
         <Menu.Trigger asChild>
@@ -294,6 +293,8 @@ export function TabBar() {
           out of view, and the active tab is kept in view. */}
       <div
         ref={stripRef}
+        role="tablist"
+        aria-label={t("tabs.label")}
         data-tauri-drag-region
         onWheel={(e) => {
           if (e.deltaX === 0 && e.deltaY !== 0) e.currentTarget.scrollLeft += e.deltaY;
@@ -317,10 +318,12 @@ export function TabBar() {
             <div
               role="tab"
               aria-selected={active}
-              tabIndex={0}
+              // One tab stop for the strip; the arrows move between tabs.
+              tabIndex={active ? 0 : -1}
               data-tab-index={index}
               onPointerDown={(e) => {
-                if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+                if (e.button !== 0 || (e.target as HTMLElement).closest("button, [data-close-tab]"))
+                  return;
                 drag.current = { id: tab.id, startX: e.clientX, moved: false, drop: null };
                 e.currentTarget.setPointerCapture(e.pointerId);
               }}
@@ -358,7 +361,29 @@ export function TabBar() {
                 e.preventDefault();
                 closeTab(tab.id);
               }}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && activateTab(tab.id)}
+              onKeyDown={(e) => {
+                const to =
+                  e.key === "ArrowRight"
+                    ? (index + 1) % tabs.length
+                    : e.key === "ArrowLeft"
+                      ? (index - 1 + tabs.length) % tabs.length
+                      : e.key === "Home"
+                        ? 0
+                        : e.key === "End"
+                          ? tabs.length - 1
+                          : null;
+                if (to !== null) {
+                  e.preventDefault();
+                  const next = tabs[to];
+                  if (next) activateTab(next.id);
+                  stripRef.current?.querySelector<HTMLElement>(`[data-tab-index="${to}"]`)?.focus();
+                } else if (e.key === "Delete") {
+                  e.preventDefault();
+                  closeTab(tab.id);
+                } else if (e.key === "Enter" || e.key === " ") {
+                  activateTab(tab.id);
+                }
+              }}
               className={`group relative flex h-[34px] max-w-[220px] min-w-[120px] cursor-default items-center gap-2 rounded-t-[8px] pr-1.5 pl-3 transition-colors duration-150 ${
                 active ? "bg-bg-1 text-fg-0" : "text-fg-2 hover:bg-bg-2 hover:text-fg-1"
               } ${dragging === tab.id ? "opacity-50" : ""}`}
@@ -394,16 +419,20 @@ export function TabBar() {
                 <House size={14} className="shrink-0" />
               )}
               <span className="flex-1 truncate">{tabLabel(tab, t)}</span>
-              <button
+              {/* A pointer target only: inside a tab, a button would be a second control in
+                  one; the keyboard closes the focused tab with Delete (or the close command). */}
+              <span
                 onClick={(e) => {
                   e.stopPropagation();
                   closeTab(tab.id);
                 }}
-                aria-label={t("tabs.close")}
-                className={`rounded-[4px] p-0.5 text-fg-2 hover:bg-bg-4 hover:text-fg-0 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                aria-hidden
+                data-close-tab
+                title={t("tabs.close")}
+                className={`rounded-[4px] p-0.5 text-fg-2 [app-region:no-drag] hover:bg-bg-4 hover:text-fg-0 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
               >
                 <X size={13} />
-              </button>
+              </span>
             </div>
           );
           return (

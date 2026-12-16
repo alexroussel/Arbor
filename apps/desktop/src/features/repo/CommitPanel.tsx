@@ -1,3 +1,4 @@
+import { rowGridProps } from "../../lib/rowNav";
 import { command, learn } from "../learning/lessons";
 import { copyText } from "../../lib/clipboard";
 import { HookOutput } from "../hooks/HookOutput";
@@ -359,8 +360,7 @@ export function WipPanel({
           }
         />
         <div
-          role="grid"
-          aria-label={t("staging.unstaged")}
+          {...rowGridProps(t("staging.unstaged"))}
           className="min-h-12 flex-1 overflow-y-auto px-1.5"
         >
           {status.conflicted.map((f) => (
@@ -406,8 +406,7 @@ export function WipPanel({
           }
         />
         <div
-          role="grid"
-          aria-label={t("staging.staged")}
+          {...rowGridProps(t("staging.staged"))}
           className="min-h-12 flex-1 overflow-y-auto px-1.5"
         >
           <Files
@@ -659,7 +658,7 @@ export function CommitInfoPanel({
             </>
           }
         />
-        <div className="px-1.5 pb-3">
+        <div className="px-1.5 pb-3" {...rowGridProps(t("commit.files"))}>
           {isLoading &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
           <Files
@@ -806,7 +805,12 @@ export function RangePanel({
           count={files.data?.length ?? 0}
           action={<FileViewToggle />}
         />
-        <div className="px-1.5 pb-3">
+        <div
+          className="px-1.5 pb-3"
+          {...rowGridProps(
+            compare || worktree ? t("commit.comparedFiles") : t("commit.combinedFiles"),
+          )}
+        >
           {files.isPending &&
             Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="mx-2 my-1.5 h-3" />)}
           <Files

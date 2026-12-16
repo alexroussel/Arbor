@@ -140,17 +140,22 @@ function ToolButton({
           className="flex h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-ui px-2 text-[0.846rem] text-fg-1 hover:bg-bg-3 hover:text-fg-0 disabled:pointer-events-none disabled:opacity-40"
           onClick={onClick}
           disabled={disabled}
-          aria-label={label}
         >
           <span className="relative">
             {icon}
             {badge !== undefined && (
-              <span className="absolute -top-1.5 -right-2.5 rounded-full bg-accent px-1 text-[0.692rem] leading-[1.3] font-semibold text-accent-fg tabular-nums">
+              <span
+                aria-hidden
+                className="absolute -top-1.5 -right-2.5 rounded-full bg-accent px-1 text-[0.692rem] leading-[1.3] font-semibold text-accent-fg tabular-nums"
+              >
                 {badge}
               </span>
             )}
           </span>
+          {/* The visible word is the name (voice control says what it sees); the tooltip's
+              detail, such as how many commits a push sends, follows for screen readers. */}
           <span>{label}</span>
+          {hint && hint !== label && <span className="sr-only">, {hint}</span>}
         </button>
       </span>
     </Tip>

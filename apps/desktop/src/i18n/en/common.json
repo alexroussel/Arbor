@@ -20,7 +20,8 @@
     "scrollLeft_one": "Show previous tabs ({{count}} hidden)",
     "scrollLeft_other": "Show previous tabs ({{count}} hidden)",
     "scrollRight_one": "Show next tabs ({{count}} hidden)",
-    "scrollRight_other": "Show next tabs ({{count}} hidden)"
+    "scrollRight_other": "Show next tabs ({{count}} hidden)",
+    "label": "Open tabs"
   },
   "welcome": {
     "title": "Welcome to Arbor",
@@ -213,7 +214,19 @@
     "ghostBranch": "Create a branch at this commit",
     "ghostLabel": "Branch",
     "ghostPlaceholder": "new-branch",
-    "ghostHint": "Enter to create, Esc to cancel"
+    "ghostHint": "Enter to create, Esc to cancel",
+    "a11y": {
+      "stash": "Stash: {{message}}",
+      "merge": "merge commit",
+      "meta": "By {{author}}, {{date}}, {{sha}}",
+      "local": "local",
+      "head": "{{name}}, checked out",
+      "branches_one": "Branch {{names}}",
+      "branches_other": "Branches {{names}}",
+      "tags_one": "Tag {{names}}",
+      "tags_other": "Tags {{names}}",
+      "loading": "Loading…"
+    }
   },
   "panel": {
     "label": "Branches and tags",
@@ -1178,7 +1191,8 @@
     "shellHint": "Used for new terminals.",
     "shellDefault": "System default",
     "dropHint": "Drop to insert the path",
-    "unsafePath": "This file name contains characters that cannot be inserted safely"
+    "unsafePath": "This file name contains characters that cannot be inserted safely",
+    "tabs": "Terminals"
   },
   "integrations": {
     "accounts": "Connected accounts",
