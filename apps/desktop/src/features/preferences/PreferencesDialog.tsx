@@ -36,6 +36,7 @@ import { pickTool, useExternalTools } from "../tools/useExternalTools";
 import { useTerminalShells } from "../terminal/useTerminalShells";
 import { useSigning } from "../signing/useSigning";
 import { ProfilesEditor } from "../profiles/ProfilesEditor";
+import { checkForUpdates } from "../updates/useUpdates";
 import { IntegrationsEditor } from "../integrations/IntegrationsEditor";
 import { useSshKeyDialog } from "../signing/SshKeyDialog";
 import { Button } from "@arbor/ui";
@@ -196,6 +197,24 @@ function useRows(): Row[] {
           checked={ui.learningMode}
           onChange={ui.setLearningMode}
         />
+      ),
+    },
+    {
+      id: "checkUpdates",
+      section: "general",
+      label: t("updates.atStartup"),
+      hint: t("updates.atStartupHint"),
+      control: (
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => void checkForUpdates()}>
+            {t("updates.check")}
+          </Button>
+          <Switch
+            label={t("updates.atStartup")}
+            checked={ui.checkUpdates}
+            onChange={ui.setCheckUpdates}
+          />
+        </div>
       ),
     },
     {

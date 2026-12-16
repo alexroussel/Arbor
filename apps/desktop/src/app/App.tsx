@@ -5,6 +5,7 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { selectActiveTab, useUi } from "./store";
 import { TabBar, tabLabel } from "./TabBar";
 import { syncMacMenuBar } from "./nativeMenu";
+import { UpdateDialog } from "../features/updates/UpdateDialog";
 import { APP_NAME } from "./brand";
 import { StatusBar } from "./StatusBar";
 import { Toaster } from "../components/Toaster";
@@ -141,6 +142,7 @@ export function App() {
         <Toaster />
         <DialogHost />
         <CommandPalette />
+        <UpdateDialog />
         <AuthHelpDialog />
         <IgnoreDialog />
         <SshKeyDialog />

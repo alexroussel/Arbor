@@ -3,6 +3,7 @@
 mod commands;
 mod snap;
 mod state;
+mod update;
 
 use tauri::Manager;
 use tauri_specta::{collect_commands, collect_events, Builder};
@@ -190,6 +191,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::cherry_pick_file,
             commands::revert_commit,
             commands::resume_operation,
+            update::updates_available,
+            update::check_for_update,
+            update::install_update,
         ])
         .events(collect_events![
             OpEvent,
@@ -235,6 +239,11 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            // Only builds given the update key carry the updater's configuration.
+            if update::configured(app.handle()) {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             let config_dir = app.path().app_config_dir()?;
             app.manage(state::AppState::new(&config_dir)?);
             Ok(())

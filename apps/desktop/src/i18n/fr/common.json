@@ -1943,5 +1943,19 @@
     "quit": "Quitter",
     "about": "À propos de {{name}}",
     "button": "Menu de l'application"
+  },
+  "updates": {
+    "check": "Rechercher les mises à jour…",
+    "atStartup": "Rechercher les mises à jour au démarrage",
+    "atStartupHint": "Demande à GitHub s'il existe une version plus récente à chaque lancement d'Arbor. Désactivé : Arbor ne vérifie que quand vous le demandez.",
+    "unsupported": "Cette version ne se met pas à jour toute seule. Téléchargez les nouvelles versions depuis la page des releases.",
+    "upToDate": "Arbor {{version}} est la dernière version.",
+    "checkFailed": "Impossible de rechercher les mises à jour. Vérifiez votre connexion et réessayez.",
+    "installFailed": "La mise à jour n'a pas pu être installée. Rien n'a été modifié.",
+    "title": "Arbor {{version}} est disponible",
+    "body": "La mise à jour est téléchargée, sa signature vérifiée, puis Arbor redémarre. Les onglets ouverts reviennent après le redémarrage.",
+    "later": "Plus tard",
+    "install": "Installer et redémarrer",
+    "installing": "Installation…"
   }
 }

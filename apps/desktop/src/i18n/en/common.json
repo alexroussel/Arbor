@@ -1943,5 +1943,19 @@
     "quit": "Exit",
     "about": "About {{name}}",
     "button": "Application menu"
+  },
+  "updates": {
+    "check": "Check for updates…",
+    "atStartup": "Check for updates at startup",
+    "atStartupHint": "Asks GitHub for a newer version each time Arbor starts. Off: Arbor only checks when you ask.",
+    "unsupported": "This build does not update itself. Download new versions from the releases page.",
+    "upToDate": "Arbor {{version}} is the latest version.",
+    "checkFailed": "Could not check for updates. Check your connection and try again.",
+    "installFailed": "The update could not be installed. Nothing was changed.",
+    "title": "Arbor {{version}} is available",
+    "body": "The update is downloaded, its signature checked, then Arbor restarts. Open tabs come back after the restart.",
+    "later": "Later",
+    "install": "Install and restart",
+    "installing": "Installing…"
   }
 }

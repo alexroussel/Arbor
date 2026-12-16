@@ -122,6 +122,9 @@ interface UiState extends DiffPrefs {
   /** Explains each Git operation after it runs, with a diagram and the git command. */
   learningMode: boolean;
   setLearningMode: (on: boolean) => void;
+  /** Asks the release server for a newer version at startup (off: only when asked). */
+  checkUpdates: boolean;
+  setCheckUpdates: (on: boolean) => void;
   setPullMode: (mode: PullMode) => void;
   setAutoStash: (v: boolean) => void;
   /** File lists: flat paths or a folder tree. */
@@ -251,6 +254,8 @@ export const useUi = create<UiState>()(
       setAutoStash: (autoStash) => set({ autoStash }),
       learningMode: false,
       setLearningMode: (learningMode) => set({ learningMode }),
+      checkUpdates: false,
+      setCheckUpdates: (checkUpdates) => set({ checkUpdates }),
       fileView: "path",
       setFileView: (fileView) => set({ fileView }),
       pushAfterCommit: false,
@@ -512,6 +517,7 @@ export const useUi = create<UiState>()(
         pullMode: s.pullMode,
         autoStash: s.autoStash,
         learningMode: s.learningMode,
+        checkUpdates: s.checkUpdates,
         pushAfterCommit: s.pushAfterCommit,
         fileView: s.fileView,
         autoFetchMinutes: s.autoFetchMinutes,

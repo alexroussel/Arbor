@@ -1,5 +1,6 @@
 import { isMac, perOs } from "../lib/keys";
 import { inTauri } from "./nativeMenu";
+import { checkForUpdates } from "../features/updates/useUpdates";
 import { useEffect } from "react";
 import { bindCommandKeys, registerCommand } from "../lib/commands";
 import { useUi } from "./store";
@@ -101,6 +102,11 @@ export function useGlobalCommands() {
         keys: ["$mod+Digit0", "$mod+Numpad0"],
         allowInInput: true,
         run: () => ui().setZoom(1),
+      }),
+      registerCommand({
+        id: "app.checkUpdates",
+        titleKey: "updates.check",
+        run: () => void checkForUpdates(),
       }),
       registerCommand({
         id: "view.cycleTheme",

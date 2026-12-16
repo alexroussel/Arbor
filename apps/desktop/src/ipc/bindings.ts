@@ -1758,6 +1758,34 @@ async resumeOperation(path: string, action: PausedAction) : Promise<Result<OpOut
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Whether this build can update itself.
+ */
+async updatesAvailable() : Promise<boolean> {
+    return await TAURI_INVOKE("updates_available");
+},
+/**
+ * Asks the release server for a newer version. Never downloads it.
+ */
+async checkForUpdate() : Promise<Result<UpdateInfo, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("check_for_update") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Downloads the newer version, checks its signature, installs it and restarts.
+ */
+async installUpdate(opId: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_update", { opId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1983,6 +2011,15 @@ conflicts: string[] }
  * Someone who authored commits in the repository (co-author suggestions).
  */
 export type Author = { name: string; email: string; commits: number }
+export type AvailableUpdate = { version: string; 
+/**
+ * Release date, RFC 3339, when the release gives one.
+ */
+date: string | null; 
+/**
+ * Release notes as written on the release (Markdown).
+ */
+notes: string | null }
 /**
  * Who last changed each line of a file.
  */
@@ -3191,6 +3228,15 @@ export type ToolKind = "editor" | "terminal" |
  */
 "diff"
 export type UnitStatus = "modified" | "added" | "deleted" | "renamed" | "binary"
+export type UpdateInfo = { 
+/**
+ * The running version.
+ */
+current: string; 
+/**
+ * `None` when the running version is the latest.
+ */
+available: AvailableUpdate | null }
 export type WorkingStatus = { 
 /**
  * `None` on an unborn branch.

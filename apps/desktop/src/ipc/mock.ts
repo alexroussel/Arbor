@@ -999,6 +999,31 @@ export function createMockBackend(
       await delay(latency);
       return ok({ ...identity });
     },
+    // A newer version is always on offer, so the update flow can be seen in the browser.
+    async updatesAvailable() {
+      return true;
+    },
+    async checkForUpdate() {
+      await delay(latency);
+      return ok({
+        current: "0.1.0",
+        available: {
+          version: "0.2.0",
+          date: "2026-12-16T09:00:00Z",
+          notes:
+            "- Native application menu\n- Shortcuts that follow each OS\n- Faster graph on large histories",
+        },
+      });
+    },
+    async installUpdate(opId) {
+      emit(opId, { kind: "start", label: "update to 0.2.0" });
+      for (let p = 0; p <= 100; p += 25) {
+        await delay(latency / 4);
+        emit(opId, { kind: "progress", phase: "download", percent: p, line: "" });
+      }
+      emit(opId, { kind: "done" });
+      return ok(null);
+    },
     async removeIndexLock() {
       await delay(latency / 2);
       return ok(false);

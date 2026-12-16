@@ -60,7 +60,7 @@ impl From<arbor_core::Error> for IpcError {
     }
 }
 
-type IpcResult<T> = Result<T, IpcError>;
+pub(crate) type IpcResult<T> = Result<T, IpcError>;
 
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
