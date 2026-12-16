@@ -30,6 +30,7 @@ export function IssueSection({
   linked,
   onCreate,
   onBranch,
+  onAgent,
   onCopy,
   onChooseTracker,
 }: {
@@ -43,6 +44,8 @@ export function IssueSection({
   linked: Set<string>;
   onCreate: () => void;
   onBranch: (issue: Issue) => void;
+  /** Starts an agent session for the issue. */
+  onAgent: (issue: Issue) => void;
   onCopy: (text: string) => void;
   /** Opens the Jira project picker, when a Jira account is connected. */
   onChooseTracker?: () => void;
@@ -130,7 +133,13 @@ export function IssueSection({
           <p className="px-6 py-1 text-fg-3">{text ? t("panel.noMatch") : t("issues.none")}</p>
         ) : (
           shown.map((i) => (
-            <IssueMenu key={i.key} issue={i} onBranch={() => onBranch(i)} onCopy={onCopy}>
+            <IssueMenu
+              key={i.key}
+              issue={i}
+              onBranch={() => onBranch(i)}
+              onAgent={() => onAgent(i)}
+              onCopy={onCopy}
+            >
               <button
                 className="flex h-6 w-full items-center gap-1.5 rounded-[4px] pr-1.5 pl-[21px] text-left text-fg-1 hover:bg-bg-3"
                 title={tooltip(t, i, tracker, linked.has(i.key))}

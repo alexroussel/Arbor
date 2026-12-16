@@ -41,12 +41,16 @@ import { useConflictSession } from "../merge/useConflictSession";
 import { sideLabels } from "../merge/labels";
 import { dropActions } from "./dropActions";
 import type { DiffFile } from "../diff/DiffView";
+import { useAgentsUi } from "../agents/store";
+import { NewAgentDialog } from "../agents/NewAgentDialog";
+import { MainViewSwitch } from "../agents/MainViewSwitch";
 
 const DiffView = lazy(() => import("../diff/DiffView"));
 const MergeTool = lazy(() => import("../merge/MergeTool"));
 const ComposeView = lazy(() => import("../compose/ComposeView"));
 const HistoryView = lazy(() => import("../history/HistoryView"));
 const TerminalPanel = lazy(() => import("../terminal/TerminalPanel"));
+const AgentsView = lazy(() => import("../agents/AgentsView"));
 
 function diffKey(f: DiffFile) {
   const t = f.target;
@@ -368,6 +372,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   const [openDiff, setOpenDiff] = useState<DiffFile | null>(null);
   const historyView = useHistoryView((s) => s.views[repo.path]);
   const composing = useComposer((s) => !!s.open[repo.path]);
+  const mainView = useAgentsUi((s) => s.view[repo.path] ?? "list");
   const closeComposer = useComposer((s) => s.close);
   const setHistoryView = useHistoryView((s) => s.open);
   const closeHistory = useHistoryView((s) => s.close);
@@ -495,6 +500,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
               {status.data?.branch ?? meta.data?.headBranch ?? t("repo.detached")}
             </div>
           </div>
+          <MainViewSwitch path={repo.path} />
           <div className="flex flex-1 items-center justify-center gap-0.5">
             <ToolButton
               icon={<Undo2 size={16} />}
@@ -659,6 +665,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                                   linked={new Set(issueBranches.keys())}
                                   onCreate={() => useCreateIssue.getState().show()}
                                   onBranch={branchFromIssue}
+                                  onAgent={(i) => useAgentsUi.getState().openDialog(repo.path, i)}
                                   onCopy={(text) => ops.copy(text)}
                                   onChooseTracker={
                                     jiraAccounts.length > 0
@@ -833,6 +840,10 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
                     void jumpToCommit(sha);
                   }}
                 />
+              ) : mainView === "agents" ? (
+                <Suspense fallback={<div className="h-full bg-bg-0" />}>
+                  <AgentsView path={repo.path} onOpenRepo={(p) => openRepository.mutate(p)} />
+                </Suspense>
               ) : meta.data ? (
                 meta.data.total === 0 && !wip ? (
                   <div className="flex h-full items-center justify-center text-fg-2">
@@ -974,6 +985,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
         </div>
       </div>
       <CreateIssueDialog path={repo.path} tracker={tracker} onBranch={branchFromIssue} />
+      <NewAgentDialog path={repo.path} currentBranch={status.data?.branch ?? null} />
       <JiraProjectDialog path={repo.path} tracker={tracker} accounts={jiraAccounts} />
       <CreatePullDialog
         path={repo.path}

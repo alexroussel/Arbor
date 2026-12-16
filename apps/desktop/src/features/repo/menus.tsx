@@ -5,6 +5,7 @@ import * as Menu from "@radix-ui/react-context-menu";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
+  Bot,
   ArrowDown,
   ArrowUp,
   Check,
@@ -411,11 +412,13 @@ export function PullMenu({
 export function IssueMenu({
   issue,
   onBranch,
+  onAgent,
   onCopy,
   children,
 }: {
   issue: Issue;
   onBranch: () => void;
+  onAgent: () => void;
   onCopy: (text: string) => void;
   children: ReactNode;
 }) {
@@ -427,6 +430,9 @@ export function IssueMenu({
         <Menu.Content className={contentClass}>
           <Item icon={<GitBranchPlus size={13} />} onSelect={onBranch}>
             {t("issues.branch")}
+          </Item>
+          <Item icon={<Bot size={13} />} onSelect={onAgent}>
+            {t("agents.startFromIssue")}
           </Item>
           <Item icon={<ExternalLink size={13} />} onSelect={() => void openExternal(issue.url)}>
             {t("issues.openOnSite")}
