@@ -623,3 +623,29 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: recognizing a problem depends on git's wording; an unrecognized
   failure keeps the previous message, so a wording change in a future git only loses
   the explanation. The integration tests make git fail for real wherever a fixture can.
+
+## ADR-044 — Accessibility: the graph as a listbox, one tab stop per list, AA tokens
+
+- **Context**: Phase 5 asks for full keyboard navigation, visible focus, screen-reader
+  panels (a parallel accessible list for the graph) and AA contrast. The graph is drawn
+  on a canvas, which a screen reader cannot read.
+- **Decision**: the graph's scroll area is a `listbox` (multi-select) whose rendered rows
+  are `option`s, each named by a sentence: message, merge commit or not, author, date,
+  short SHA, branches (checked out, local, remote) and tags. The canvas is hidden from
+  assistive technology; the option list is the parallel accessible list. Focus stays on
+  the list and `aria-activedescendant` names the active row, so virtualization keeps
+  working; `aria-posinset`/`aria-setsize` give the position in the whole history. Enter
+  opens a commit like a double click; Shift+F10 or the context-menu key opens its menu.
+  Every list is one tab stop: the repo tabs and the terminal tabs use a roving tab index
+  (arrows, Home, End, Delete closes), and the file lists are grids whose rows take focus
+  with the arrows (Enter selects, Left/Right fold a folder). Close buttons inside a tab
+  and the PR/issue pills inside a branch become pointer targets, not controls, since a
+  control cannot sit inside another; the keyboard reaches the same actions through
+  Delete or the menus. The theme tokens meet WCAG AA (4.5:1 for text, 3:1 for focus) in
+  every theme, and `contrast.test.ts` fails the build if one stops meeting it. The
+  terminal asks xterm for a 4.5:1 minimum contrast, as programs choose their own colours.
+  axe-core is a dev dependency to audit screens by hand.
+- **Consequences**: axe still reports a label/content mismatch on graph rows: their name
+  is a description that starts with the visible message, which is what a screen reader
+  user needs, so it is accepted. Toolbar buttons are named by their visible word, with
+  the tooltip's detail read after it.

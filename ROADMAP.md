@@ -259,7 +259,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
       provider sign-in, 5–7 step guided tour on a generated demo repo
 - [x] Learning mode: richer explanations, animated diagrams, equivalent git command shown
 - [x] Human error messages for common git errors + fix button
-- [ ] Accessibility: full keyboard nav, visible focus, screen-reader panels (parallel
+- [x] Accessibility: full keyboard nav, visible focus, screen-reader panels (parallel
       accessible list for the graph), AA contrast
 - [ ] Performance budgets enforced in CI (open time, memory < 400 MB on 100k, binary < 40 MB)
 - [ ] Native OS menus, per-OS shortcuts, custom title bar with correct drag regions
