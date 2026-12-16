@@ -36,7 +36,7 @@ import {
 } from "../../ipc";
 import { openExternal } from "../../lib/openUrl";
 import { relativeTime, useNow } from "../../lib/time";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { pullDetailKey, pullsKey } from "./usePulls";
 import { mergedBase, stackOf } from "./stack";
 
@@ -419,7 +419,7 @@ function Composer({ path, d }: { path: string; d: PullDetail }) {
       void qc.invalidateQueries({ queryKey: pullDetailKey(path, d.pull.number) });
       void qc.invalidateQueries({ queryKey: pullsKey(path) });
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (e) => toast.error(errorMessage(e), fixFor(e)),
   });
   const empty = !body.trim();
   return (
@@ -493,7 +493,7 @@ function MergeBox({
       void qc.invalidateQueries({ queryKey: pullsKey(path) });
     },
     onError: (e) => {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       void qc.invalidateQueries({ queryKey: pullDetailKey(path, p.number) });
     },
   });

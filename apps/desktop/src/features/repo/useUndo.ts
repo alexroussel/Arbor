@@ -5,7 +5,7 @@ import { getBackend, unwrap, type EntrySummary } from "../../ipc";
 import { registerCommand } from "../../lib/commands";
 import { toast } from "../../components/Toaster";
 import { confirmDialog } from "../../components/Prompt";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { statusKey } from "./useRepoData";
 
 export const journalKey = (path: string) => ["journal", path] as const;
@@ -44,7 +44,7 @@ export function useUndo(path: string, active: boolean) {
         t(which === "undo" ? "undo.undone" : "undo.redone", { action: describe(done) }),
       );
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     } finally {
       await Promise.all([
         qc.invalidateQueries({ queryKey: journalKey(path) }),

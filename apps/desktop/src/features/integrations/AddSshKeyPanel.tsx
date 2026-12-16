@@ -9,7 +9,7 @@ import { APP_NAME } from "../../app/brand";
 import { getBackend, unwrap, type Account } from "../../ipc";
 import { signingKeysKey } from "../signing/useSigning";
 import { useSshKeyDialog } from "../signing/SshKeyDialog";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { PROVIDER_NAMES } from "./useAccounts";
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
@@ -29,7 +29,7 @@ export function useAddSshKey() {
       );
       return true;
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       return false;
     }
   };

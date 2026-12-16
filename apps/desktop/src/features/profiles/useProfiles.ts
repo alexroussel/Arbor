@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { getBackend, unwrap, type Profile, type Profiles } from "../../ipc";
 import { toast } from "../../components/Toaster";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 
 const KEY = ["profiles"] as const;
 
@@ -22,7 +22,7 @@ export function useProfiles() {
       if (success) toast.success(success);
       return true;
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       return false;
     }
   };

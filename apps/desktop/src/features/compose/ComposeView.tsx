@@ -21,7 +21,7 @@ import { Button, Skeleton } from "@arbor/ui";
 import { getBackend, IpcFailure, unwrap, type ComposeUnit, type ComposedCommit } from "../../ipc";
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import {
   addDraft,
   commit,
@@ -100,7 +100,8 @@ export default function ComposeView({ path, onClose }: Props) {
         await backend.commands.aiCompose(opId, path, aiProvider, model, changes.data.fingerprint),
       );
     } catch (e) {
-      if (!(e instanceof IpcFailure && e.code === "cancelled")) toast.error(errorMessage(e));
+      if (!(e instanceof IpcFailure && e.code === "cancelled"))
+        toast.error(errorMessage(e), fixFor(e));
       return null;
     } finally {
       unlisten();
@@ -150,7 +151,7 @@ export default function ComposeView({ path, onClose }: Props) {
       toast.success(t("compose.created", { count: outcome.commits.length }));
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     } finally {
       setCreating(false);
       await qc.invalidateQueries({ queryKey: ["status", path] });

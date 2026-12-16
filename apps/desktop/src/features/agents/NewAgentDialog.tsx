@@ -7,7 +7,7 @@ import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
 import { getBackend, unwrap, type AgentCli, type Issue } from "../../ipc";
 import { isValidRefName } from "../../lib/refName";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { branchNameForIssue, issueLinksKey, issueRef } from "../issues/useIssues";
 import { worktreesKey } from "../repo/useRepoData";
 import { branchForTitle, issuePrompt } from "./launch";
@@ -116,7 +116,7 @@ function NewAgentForm({
         );
       }
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       setBusy(false);
     }
   };

@@ -9,7 +9,7 @@ import { getBackend, unwrap, type Account, type DeviceStart, type ProviderInfo }
 import { copyText } from "../../lib/clipboard";
 import { openExternal } from "../../lib/openUrl";
 import { initialsOf } from "../profiles/useProfiles";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { AddSshKeyPanel } from "./AddSshKeyPanel";
 import { ProviderBadge } from "./ProviderBadge";
 import { PROVIDER_NAMES, useAccounts } from "./useAccounts";
@@ -173,7 +173,7 @@ function ConnectPanel({
       setFlow({ ...f, copied: await copyText(f.userCode) });
       await openExternal(f.verificationUri).catch(() => undefined);
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     } finally {
       setBusy(false);
     }
@@ -190,7 +190,7 @@ function ConnectPanel({
         ),
       );
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     } finally {
       setBusy(false);
     }
@@ -200,7 +200,7 @@ function ConnectPanel({
     try {
       await openExternal(unwrap(await (await commands()).hostingTokenUrl(p.kind, hostArg)));
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     }
   };
 

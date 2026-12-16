@@ -26,7 +26,7 @@ import { formatKeys } from "../../lib/keys";
 import { formatBytes, isImagePath } from "../../lib/files";
 import { ImageDiff } from "./ImageDiff";
 import { openDiffInTool, useDefaultTool } from "../tools/useExternalTools";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { useRepoMutation } from "../repo/useRepoData";
 import { StatusBadge } from "../repo/FileList";
 import { analyzeHunks, linesInNewRange, linesInOldRange, type HunkInfo } from "./hunks";
@@ -143,7 +143,7 @@ export default function DiffView({
           if (op === "discard") toast.success(t("staging.discarded"));
           void refresh();
         },
-        onError: (e) => toast.error(errorMessage(e)),
+        onError: (e) => toast.error(errorMessage(e), fixFor(e)),
       },
     );
   };
@@ -305,7 +305,7 @@ export default function DiffView({
         toast.success(t("diff.saved"));
         void refresh();
       },
-      onError: (e) => toast.error(errorMessage(e)),
+      onError: (e) => toast.error(errorMessage(e), fixFor(e)),
     });
   };
   const saveRef = useRef(saveNow);
@@ -337,7 +337,7 @@ export default function DiffView({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const fail = (e: unknown) => toast.error(errorMessage(e));
+  const fail = (e: unknown) => toast.error(errorMessage(e), fixFor(e));
   const afterFileOp = () => {
     void refresh();
     onClose();

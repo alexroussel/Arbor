@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useUi, type AiTask } from "../../app/store";
 import { toast } from "../../components/Toaster";
 import { getBackend, IpcFailure, unwrap, type AiAnswer, type AiRequest } from "../../ipc";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 
 const newOpId = () => `ai-write-${Date.now().toString(36)}`;
 
@@ -43,7 +43,8 @@ export function useAiWriter(task: AiTask) {
         );
       return result;
     } catch (e) {
-      if (!(e instanceof IpcFailure && e.code === "cancelled")) toast.error(errorMessage(e));
+      if (!(e instanceof IpcFailure && e.code === "cancelled"))
+        toast.error(errorMessage(e), fixFor(e));
       return null;
     } finally {
       unlisten();

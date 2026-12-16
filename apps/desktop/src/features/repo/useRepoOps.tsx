@@ -18,7 +18,7 @@ import {
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
 import { choiceDialog, confirmDialog, promptDialog } from "../../components/Prompt";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { remotesKey, statusKey, submodulesKey, worktreesKey } from "./useRepoData";
 import { useAuthHelp } from "./AuthHelp";
 import { isValidRefName } from "../../lib/refName";
@@ -67,7 +67,7 @@ export function useRepoOps(path: string) {
       showAuthHelp(e.message);
       return;
     }
-    toast.error(errorMessage(e));
+    toast.error(errorMessage(e), fixFor(e));
   };
 
   /** Runs `fn`, refreshes, toasts `success`. Returns the result or `undefined` on failure. */

@@ -7,7 +7,7 @@ import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { getBackend, unwrap } from "../../ipc";
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
-import { joinPath, RECENT_KEY, useErrorMessage } from "./useRepoActions";
+import { joinPath, RECENT_KEY, fixFor, useErrorMessage } from "./useRepoActions";
 import { GITIGNORE_TEMPLATES, LICENSES, mitLicense } from "./templates";
 
 interface Props {
@@ -53,7 +53,7 @@ export function InitDialog({ open, onOpenChange }: Props) {
       onOpenChange(false);
       setName("");
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     } finally {
       setBusy(false);
     }

@@ -8,7 +8,7 @@ import { toast } from "../../components/Toaster";
 import { getBackend, unwrap, type HostedRepo, type PullRequest } from "../../ipc";
 import { openExternal } from "../../lib/openUrl";
 import { TrackingContext } from "../graph/TrackingBadge";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { pullsKey, titleFromBranch, useCreatePull, usePullState } from "./usePulls";
 import { issueKeyOfBranch, issueRef, useIssues } from "../issues/useIssues";
 import { AiWriteButton } from "../ai/AiWriteButton";
@@ -158,7 +158,7 @@ function CreatePullForm({
         run: () => void openExternal(created.url),
       });
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       setStep("idle");
     }
   };

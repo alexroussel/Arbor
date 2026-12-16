@@ -4,7 +4,7 @@ import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
 import { getBackend, IpcFailure, unwrap } from "../../ipc";
 import { useDrafts, type Draft } from "../repo/drafts";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { readCommitMessage } from "./commitMessage";
 
 const newOpId = () => `ai-commit-${Date.now().toString(36)}`;
@@ -54,7 +54,8 @@ export function useAiCommitMessage(path: string, draftKey: string, amend: boolea
     } catch (e) {
       // Put back what the user had written.
       setDraft(draftKey, previous ?? null);
-      if (!(e instanceof IpcFailure && e.code === "cancelled")) toast.error(errorMessage(e));
+      if (!(e instanceof IpcFailure && e.code === "cancelled"))
+        toast.error(errorMessage(e), fixFor(e));
     } finally {
       unlisten.current?.();
       unlisten.current = null;

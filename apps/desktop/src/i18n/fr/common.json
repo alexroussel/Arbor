@@ -135,6 +135,38 @@
     "http_failed": "Le service est injoignable ou a donné une réponse inattendue.",
     "host_not_local": "Seuls les serveurs d’IA locaux sont autorisés : cette adresse est publique."
   },
+  "problems": {
+    "localChangesOverwritten": "Vos modifications non commitées de {{files}} seraient perdues. Remisez-les ou commitez-les, puis réessayez.",
+    "untrackedOverwritten": "Des fichiers que git ne suit pas encore ({{files}}) seraient écrasés. Remisez-les (fichiers non suivis compris) ou déplacez-les, puis réessayez.",
+    "andMore": "{{files}} et {{count}} autres",
+    "indexLocked": "Un autre processus git semble utiliser ce dépôt (.git/index.lock existe). Si aucun autre outil git ne tourne, supprimez le verrou et réessayez.",
+    "unmergedFiles": "Des fichiers sont encore en conflit. Résolvez-les, ou annulez la fusion, le rebase ou le cherry-pick, avant toute autre chose.",
+    "identityUnknown": "Git ne sait pas encore qui vous êtes : renseignez votre nom et votre e-mail pour commiter.",
+    "branchExists": "Une branche « {{branch}} » existe déjà. Choisissez un autre nom ou basculez sur cette branche.",
+    "detachedHead": "Vous n'êtes sur aucune branche (HEAD détachée). Créez une branche ici pour pousser ou tirer.",
+    "nothingToCommit": "Il n'y a rien à commiter : indexez d'abord des modifications.",
+    "hostKeyFailed": "SSH ne fait pas encore confiance à ce serveur, ou sa clé a changé. Connectez-vous une fois depuis un terminal (ssh -T git@votre-hôte) pour vérifier et accepter sa clé.",
+    "networkUnreachable": "Le serveur est injoignable. Vérifiez votre connexion, VPN ou proxy, puis réessayez.",
+    "networkUnreachableHost": "{{host}} est injoignable. Vérifiez votre connexion, VPN ou proxy, puis réessayez.",
+    "repositoryNotFound": "Le dépôt distant est introuvable, ou votre compte ne peut pas le voir. Vérifiez l'URL du remote et vos droits d'accès.",
+    "lfsMissing": "Ce dépôt utilise Git LFS, qui n'est pas installé. Installez-le, puis réessayez.",
+    "dubiousOwnership": "Git refuse de travailler dans {{path}} car le dossier appartient à un autre utilisateur. Faites-lui confiance si vous savez d'où il vient, puis réessayez.",
+    "pathspecNoMatch": "Git ne connaît aucun fichier correspondant à « {{pathspec}} ».",
+    "fix": {
+      "stash": "Remiser les modifications",
+      "removeLock": "Supprimer le verrou",
+      "identity": "Définir mon identité",
+      "trust": "Faire confiance à ce dossier",
+      "getLfs": "Obtenir Git LFS"
+    },
+    "fixed": {
+      "stash": "Modifications remisées : réessayez.",
+      "removeLock": "Verrou supprimé : réessayez.",
+      "trust": "Dossier approuvé : réessayez."
+    },
+    "fixFailed": "La correction n'a pas fonctionné :",
+    "stashMessage": "Sauvegardé avant une opération"
+  },
   "commands": {
     "newTab": "Nouvel onglet",
     "closeTab": "Fermer l'onglet",

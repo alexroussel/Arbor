@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { getBackend, unwrap, type Account, type ProviderKind } from "../../ipc";
 import { toast } from "../../components/Toaster";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 
 export const ACCOUNTS_KEY = ["hosting-accounts"] as const;
 
@@ -44,7 +44,7 @@ export function useAccounts() {
         void qc.invalidateQueries({ queryKey: ["issue-repo"] });
         toast.success(t("integrations.disconnected", { login: account.login }));
       } catch (e) {
-        toast.error(errorMessage(e));
+        toast.error(errorMessage(e), fixFor(e));
       }
     },
   };

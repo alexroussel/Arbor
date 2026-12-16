@@ -39,7 +39,7 @@ import { initials } from "../graph/drawGraph";
 import { OverlapBanner } from "../team/OverlapBanner";
 import { FileRow, FileTree } from "./FileList";
 import { useCommitDetails, useLfsStatus, useStaging, useWorkingStatus } from "./useRepoData";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { useDrafts } from "./drafts";
 import type { DiffFile } from "../diff/DiffView";
 import { FileMenu } from "./FileMenu";
@@ -185,7 +185,7 @@ export function WipPanel({
   const summaryRef = useRef<HTMLInputElement>(null);
   const ai = useAiCommitMessage(path, draftKey, amend);
 
-  const fail = (e: unknown) => toast.error(errorMessage(e));
+  const fail = (e: unknown) => toast.error(errorMessage(e), fixFor(e));
   const total = status.staged.length + status.unstaged.length + status.conflicted.length;
   const canCommit = (status.staged.length > 0 || amend) && draft.summary.trim().length > 0;
 

@@ -31,7 +31,7 @@ import { openExternal } from "../../lib/openUrl";
 import { relativeTime, useNow } from "../../lib/time";
 import { ProviderBadge } from "../integrations/ProviderBadge";
 import { usePullView } from "../pulls/usePulls";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { useAccounts } from "../integrations/useAccounts";
 import {
   DAY_MS,
@@ -289,7 +289,7 @@ function useOpenLocal() {
       if (item.kind === "pull" && item.provider === "github")
         usePullView.getState().show(repo.path, Number(item.key));
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     }
   };
 }

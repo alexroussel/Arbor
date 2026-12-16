@@ -6,7 +6,7 @@ import { Button } from "@arbor/ui";
 import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
 import { getBackend, unwrap, type Issue, type IssueTracker } from "../../ipc";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { issueRef, issuesKey, useCreateIssue } from "./useIssues";
 
 /** Opens an issue on the repository's GitHub or GitLab project. */
@@ -51,7 +51,7 @@ function CreateIssueForm({
         run: () => onBranch(issue),
       });
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       setBusy(false);
     }
   };

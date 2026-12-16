@@ -8,7 +8,7 @@ import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
 import { getBackend, unwrap, type IgnoreScope } from "../../ipc";
 import { statusKey } from "../repo/useRepoData";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 
 export const useIgnoreDialog = create<{
   request: { repo: string; pattern: string } | null;
@@ -36,7 +36,7 @@ export function useAddIgnore() {
       );
       return true;
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       return false;
     }
   };

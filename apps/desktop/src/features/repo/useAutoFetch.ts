@@ -67,7 +67,9 @@ export function useAutoFetch(path: string) {
         const { t, errorMessage } = latest.current;
         toast.error(
           t("sync.autoFetchFailed", {
-            message: errorMessage(new IpcFailure(r.error.code, r.error.message)),
+            message: errorMessage(
+              new IpcFailure(r.error.code, r.error.message, r.error.problem ?? undefined),
+            ),
           }),
         );
       }

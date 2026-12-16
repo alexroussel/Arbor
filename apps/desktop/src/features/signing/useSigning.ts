@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { getBackend, unwrap, type SigningConfig } from "../../ipc";
 import { toast } from "../../components/Toaster";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 
 export const signingKeysKey = ["signing-keys"] as const;
 
@@ -30,7 +30,7 @@ export function useSigning() {
       );
       toast.success(t("signing.saved"));
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     }
     // Every repository's effective configuration may have changed.
     await qc.invalidateQueries({ queryKey: ["signing-config"] });

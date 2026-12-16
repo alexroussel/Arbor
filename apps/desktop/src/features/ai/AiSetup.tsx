@@ -6,7 +6,7 @@ import { Button } from "@arbor/ui";
 import { toast } from "../../components/Toaster";
 import { AI_TASKS, useUi } from "../../app/store";
 import { getBackend, IpcFailure, unwrap, type AiModel, type LatencyResult } from "../../ipc";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { aiStatusKey, gb, memoryGb, Row, SectionTitle, selectClass } from "./parts";
 
 const cancelled = (e: unknown) => e instanceof IpcFailure && e.code === "cancelled";
@@ -136,7 +136,7 @@ export function ModelInstaller({ installed }: { installed: string[] }) {
       await qc.invalidateQueries({ queryKey: aiStatusKey(aiProvider.kind, aiProvider.url) });
       toast.success(t("ai.installed", { name: model }));
     } catch (e) {
-      if (!cancelled(e)) toast.error(errorMessage(e));
+      if (!cancelled(e)) toast.error(errorMessage(e), fixFor(e));
     } finally {
       setRunning(null);
     }

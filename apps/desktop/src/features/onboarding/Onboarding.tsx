@@ -22,7 +22,7 @@ import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "../../i18n";
 import { getBackend, unwrap } from "../../ipc";
 import { inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { useSshKeyDialog } from "../signing/SshKeyDialog";
 import { signingKeysKey } from "../signing/useSigning";
 import { useAccounts } from "../integrations/useAccounts";
@@ -319,7 +319,7 @@ function IdentityForm({
       toast.success(t("onboarding.git.saved"));
       return true;
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       return false;
     }
   };
@@ -430,7 +430,7 @@ function FinishStep({ onDone }: { onDone: () => void }) {
       useUi.getState().openRepoInTab(repo);
       startTour();
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       setBusy(false);
     }
   };

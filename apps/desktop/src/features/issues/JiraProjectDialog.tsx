@@ -7,7 +7,7 @@ import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
 import { getBackend, unwrap, type Account, type IssueTracker } from "../../ipc";
 import { fuzzyMatch } from "../../lib/fuzzy";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { issueRepoKey, issuesKey, useJiraProject } from "./useIssues";
 
 /** Picks the Jira project whose issues the repository shows, or goes back to its own. */
@@ -65,7 +65,7 @@ function JiraProjectForm({
       hide();
       toast.success(project ? t("issues.jiraChosen", { project }) : t("issues.jiraCleared"));
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
       setBusy(false);
     }
   };

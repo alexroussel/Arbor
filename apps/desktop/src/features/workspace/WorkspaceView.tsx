@@ -22,7 +22,7 @@ import { useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { toast } from "../../components/Toaster";
 import { relativeTime, useNow } from "../../lib/time";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { CloneManyDialog } from "./CloneManyDialog";
 import {
   pullSkip,
@@ -98,7 +98,7 @@ export function WorkspaceView({ folder }: { folder: string }) {
       const info = unwrap(await (await getBackend()).commands.openRepository(r.path));
       useUi.getState().openRepoInTab(info);
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     }
   };
 

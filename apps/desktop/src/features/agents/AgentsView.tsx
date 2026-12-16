@@ -25,7 +25,7 @@ import { toast } from "../../components/Toaster";
 import { confirmDialog } from "../../components/Prompt";
 import { getBackend, unwrap, type AgentCard } from "../../ipc";
 import { relativeTime } from "../../lib/time";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { issueRef } from "../issues/useIssues";
 import { worktreesKey } from "../repo/useRepoData";
 import { getVersion, sessionByKey, subscribe } from "../terminal/sessions";
@@ -128,7 +128,7 @@ export default function AgentsView({
       unwrap(await (await getBackend()).commands.removeAgentSession(path, s.id, withWorktree));
       toast.success(t("agents.removed", { title: s.title }));
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     }
     refresh();
   };

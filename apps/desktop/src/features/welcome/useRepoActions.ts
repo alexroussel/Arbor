@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { getBackend, IpcFailure, unwrap, type RepoInfo } from "../../ipc";
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
+import { fixFor, problemMessage } from "../errors/problems";
+
+export { fixFor };
 
 export const RECENT_KEY = ["recent-repos"] as const;
 
@@ -11,6 +14,7 @@ export function useErrorMessage() {
   const { t, i18n } = useTranslation();
   return (e: unknown) => {
     if (e instanceof IpcFailure) {
+      if (e.problem) return problemMessage(t, e.problem);
       const key = `errors.${e.code}`;
       if (!i18n.exists(key)) return `${t("errors.unknown")} ${e.message}`;
       // Show git's own explanation (last meaningful stderr line) for raw git failures.
@@ -40,7 +44,7 @@ export function useOpenRepository() {
       useUi.getState().openRepoInTab(repo);
       void qc.invalidateQueries({ queryKey: RECENT_KEY });
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (e) => toast.error(errorMessage(e), fixFor(e)),
   });
 }
 

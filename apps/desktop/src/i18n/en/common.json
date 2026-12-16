@@ -135,6 +135,38 @@
     "http_failed": "The service could not be reached or gave an unexpected answer.",
     "host_not_local": "Only local AI servers are allowed: this address is public."
   },
+  "problems": {
+    "localChangesOverwritten": "Your uncommitted changes to {{files}} would be lost. Stash or commit them, then try again.",
+    "untrackedOverwritten": "Files git does not track yet ({{files}}) would be overwritten. Stash them (untracked files included) or move them, then try again.",
+    "andMore": "{{files}} and {{count}} more",
+    "indexLocked": "Another git process seems to be using this repository (.git/index.lock exists). If no other git tool is running, remove the lock and try again.",
+    "unmergedFiles": "Some files still have conflicts. Resolve them, or abort the merge, rebase or cherry-pick, before doing anything else.",
+    "identityUnknown": "Git does not know who you are yet: set your name and email to commit.",
+    "branchExists": "A branch named “{{branch}}” already exists. Pick another name or check that branch out.",
+    "detachedHead": "You are not on a branch (detached HEAD). Create a branch here to push or pull.",
+    "nothingToCommit": "There is nothing to commit: stage some changes first.",
+    "hostKeyFailed": "SSH does not trust this server yet, or its key changed. Connect once from a terminal (ssh -T git@your-host) to check and accept its key.",
+    "networkUnreachable": "The server could not be reached. Check your connection, VPN or proxy, then try again.",
+    "networkUnreachableHost": "{{host}} could not be reached. Check your connection, VPN or proxy, then try again.",
+    "repositoryNotFound": "The remote repository was not found, or your account cannot see it. Check the remote URL and your access rights.",
+    "lfsMissing": "This repository uses Git LFS, which is not installed. Install it, then try again.",
+    "dubiousOwnership": "Git refuses to work in {{path}} because the folder belongs to another user. Trust it if you know where it comes from, then try again.",
+    "pathspecNoMatch": "Git knows no file matching “{{pathspec}}”.",
+    "fix": {
+      "stash": "Stash changes",
+      "removeLock": "Remove the lock",
+      "identity": "Set my identity",
+      "trust": "Trust this folder",
+      "getLfs": "Get Git LFS"
+    },
+    "fixed": {
+      "stash": "Changes stashed: try again.",
+      "removeLock": "Lock removed: try again.",
+      "trust": "Folder trusted: try again."
+    },
+    "fixFailed": "The fix did not work:",
+    "stashMessage": "Saved before an operation"
+  },
   "commands": {
     "newTab": "New tab",
     "closeTab": "Close tab",

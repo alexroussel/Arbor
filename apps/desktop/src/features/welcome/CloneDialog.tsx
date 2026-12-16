@@ -6,7 +6,7 @@ import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { getBackend, unwrap } from "../../ipc";
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
-import { joinPath, repoNameFromUrl, useErrorMessage } from "./useRepoActions";
+import { joinPath, repoNameFromUrl, fixFor, useErrorMessage } from "./useRepoActions";
 import { useQueryClient } from "@tanstack/react-query";
 import { RECENT_KEY } from "./useRepoActions";
 import { RemoteRepoPicker } from "../integrations/RemoteRepoPicker";
@@ -62,7 +62,7 @@ export function CloneDialog({ open, onOpenChange }: Props) {
       setUrl("");
       setCustomName(null);
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     } finally {
       setRunning(null);
     }

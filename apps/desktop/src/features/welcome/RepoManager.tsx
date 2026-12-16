@@ -30,7 +30,7 @@ import { fuzzyFilter } from "../../lib/fuzzy";
 import { relativeTime, useNow } from "../../lib/time";
 import { promptDialog } from "../../components/Prompt";
 import { toast } from "../../components/Toaster";
-import { RECENT_KEY, useErrorMessage, useOpenRepository } from "./useRepoActions";
+import { RECENT_KEY, fixFor, useErrorMessage, useOpenRepository } from "./useRepoActions";
 
 const COLUMNS: RepoColumn[] = ["name", "path", "opened"];
 const MIN_WIDTH = 80;
@@ -96,7 +96,7 @@ export function RepoManager() {
   const run = useMutation({
     mutationFn: async (fn: () => Promise<unknown>) => fn(),
     onSettled: refresh,
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (e) => toast.error(errorMessage(e), fixFor(e)),
   });
   const commands = async () => (await getBackend()).commands;
 

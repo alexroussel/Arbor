@@ -7,7 +7,7 @@ import { Button } from "@arbor/ui";
 import { Dialog, Field, inputClass } from "../../components/Dialog";
 import { toast } from "../../components/Toaster";
 import { getBackend, unwrap, type GeneratedKey } from "../../ipc";
-import { useErrorMessage } from "../welcome/useRepoActions";
+import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { signingKeysKey } from "./useSigning";
 import { defaultKeyTitle, useAddSshKey } from "../integrations/AddSshKeyPanel";
 import { PROVIDER_NAMES, useAccounts } from "../integrations/useAccounts";
@@ -61,7 +61,7 @@ function SshKeyForm() {
       await qc.invalidateQueries({ queryKey: signingKeysKey });
       onDone?.(key.path);
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(errorMessage(e), fixFor(e));
     }
     setBusy(false);
   };

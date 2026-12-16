@@ -36,7 +36,8 @@ export const useToasts = create<ToastState>((set, get) => ({
 export const toast = {
   success: (message: string, action?: ToastAction) =>
     useToasts.getState().push("success", message, action),
-  error: (message: string) => useToasts.getState().push("error", message),
+  error: (message: string, action?: ToastAction) =>
+    useToasts.getState().push("error", message, action),
 };
 
 export function Toaster() {
