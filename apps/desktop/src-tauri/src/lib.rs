@@ -1,9 +1,9 @@
 //! Arbor desktop shell. Thin layer: IPC commands translate to `arbor_core` calls.
 
 mod commands;
+mod launch;
 mod snap;
 mod state;
-mod launch;
 mod update;
 
 use tauri::Manager;

@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
+import i18n from "../../i18n";
+import { confirmDialog } from "../../components/Prompt";
 import { getBackend } from "../../ipc";
 import { CloneDialog } from "../welcome/CloneDialog";
 import { useOpenRepository } from "../welcome/useRepoActions";
 
 /**
  * Opens what was asked from outside the app: folders from the command line or the file
- * explorer, and `arbor://` links. A clone link only fills the clone dialog: nothing is
- * downloaded until the user picks a folder and confirms.
+ * explorer, and `arbor://` links. A folder chosen by a link is opened only once the user
+ * agrees, and a clone link only fills the clone dialog: nothing is downloaded until the
+ * user picks a folder and confirms.
  */
 export function OpenRequests() {
   const openRepository = useOpenRepository();
@@ -21,8 +24,10 @@ export function OpenRequests() {
       // Taken requests are always handled: under StrictMode the first effect is disposed
       // while its take may already have emptied the queue.
       for (const request of await backend.commands.takeOpenRequests()) {
-        if (request.kind === "open") open(request.path);
-        else setClone({ id: Date.now(), url: request.url });
+        if (request.kind === "open") {
+          if (!request.fromLink) open(request.path);
+          else if (await confirmLinkedFolder(request.path)) open(request.path);
+        } else setClone({ id: Date.now(), url: request.url });
       }
     };
     void (async () => {
@@ -50,4 +55,17 @@ export function OpenRequests() {
       }}
     />
   );
+}
+
+function confirmLinkedFolder(path: string): Promise<boolean> {
+  return confirmDialog({
+    title: i18n.t("launch.openTitle"),
+    body: (
+      <>
+        <p>{i18n.t("launch.openBody")}</p>
+        <p className="mt-2 font-mono break-all text-fg-1">{path}</p>
+      </>
+    ),
+    confirm: i18n.t("launch.open"),
+  });
 }

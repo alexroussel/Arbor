@@ -17,8 +17,10 @@ use tauri_specta::Event;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum OpenRequest {
-    /// Open the repository in (or above) this folder.
-    Open { path: String },
+    /// Open the repository in (or above) this folder. `from_link` asks the user first: the
+    /// folder was chosen by a link, maybe on a web page, not by the user.
+    #[serde(rename_all = "camelCase")]
+    Open { path: String, from_link: bool },
     /// Show the clone dialog filled with this URL. Nothing is cloned until the user confirms.
     Clone { url: String },
 }
@@ -38,8 +40,10 @@ pub struct Pending(Mutex<Vec<OpenRequest>>);
 /// - `arbor://open?path=/absolute/folder` opens a repository;
 /// - `arbor://clone?url=https://host/owner/repo.git` fills the clone dialog.
 ///
-/// Links come from web pages, so anything else is ignored: relative paths, and clone URLs
-/// other than `https://`, `ssh://` or `user@host:path` (no `file://` or `ext::` transports).
+/// Links come from web pages, so anything else is ignored: relative and network paths
+/// (`\\server\share` would make Windows sign in to that server), and clone URLs other than
+/// `https://`, `ssh://` or `user@host:path` (no `file://` or `ext::` transports). Nothing is
+/// read on disk here; the web view asks the user before opening a linked folder.
 pub fn parse_link(url: &Url) -> Option<OpenRequest> {
     if url.scheme() != "arbor" {
         return None;
@@ -53,9 +57,14 @@ pub fn parse_link(url: &Url) -> Option<OpenRequest> {
     match url.host_str()? {
         "open" => {
             let path = param("path")?;
-            Path::new(&path)
-                .is_absolute()
-                .then_some(OpenRequest::Open { path })
+            // Two leading separators: a UNC or device path (`\\server\share`, `//server`).
+            let mut chars = path.chars();
+            let sep = |c: Option<char>| matches!(c, Some('/' | '\\'));
+            let network = sep(chars.next()) && sep(chars.next());
+            (!network && Path::new(&path).is_absolute()).then_some(OpenRequest::Open {
+                path,
+                from_link: true,
+            })
         }
         "clone" => {
             let remote = param("url")?;
@@ -63,7 +72,8 @@ pub fn parse_link(url: &Url) -> Option<OpenRequest> {
                 && remote
                     .split_once(':')
                     .is_some_and(|(host, _)| host.contains('@') && !host.contains('/'));
-            let allowed = remote.starts_with("https://") || remote.starts_with("ssh://") || scp_like;
+            let allowed =
+                remote.starts_with("https://") || remote.starts_with("ssh://") || scp_like;
             (allowed && !remote.starts_with('-')).then_some(OpenRequest::Clone { url: remote })
         }
         _ => None,
@@ -84,6 +94,7 @@ pub fn parse_args(args: &[String], cwd: &Path) -> Vec<OpenRequest> {
             let path: std::path::PathBuf = cwd.join(arg).components().collect();
             path.is_dir().then(|| OpenRequest::Open {
                 path: path.to_string_lossy().into_owned(),
+                from_link: false,
             })
         })
         .collect()
@@ -95,6 +106,7 @@ pub fn from_url(url: &Url) -> Option<OpenRequest> {
         let path = url.to_file_path().ok()?;
         return path.is_dir().then(|| OpenRequest::Open {
             path: path.to_string_lossy().into_owned(),
+            from_link: false,
         });
     }
     parse_link(url)
@@ -144,11 +156,26 @@ mod tests {
 
     #[test]
     fn reads_open_links_with_absolute_paths_only() {
-        let abs = if cfg!(windows) { "C:\\code\\app" } else { "/code/app" };
+        let abs = if cfg!(windows) {
+            "C:\\code\\app"
+        } else {
+            "/code/app"
+        };
         assert_eq!(
             with("arbor://open", "path", abs),
-            Some(OpenRequest::Open { path: abs.into() })
+            Some(OpenRequest::Open {
+                path: abs.into(),
+                from_link: true
+            })
         );
+        for network in [
+            "\\\\attacker\\share\\repo",
+            "//attacker/share/repo",
+            "\\\\?\\UNC\\attacker\\share",
+            "\\/attacker/share",
+        ] {
+            assert_eq!(with("arbor://open", "path", network), None, "{network}");
+        }
         assert_eq!(link("arbor://open?path=code/app"), None);
         assert_eq!(link("arbor://open"), None);
     }
@@ -197,7 +224,12 @@ mod tests {
             parse_args(&args, &dir),
             vec![
                 OpenRequest::Open {
-                    path: dir.components().collect::<std::path::PathBuf>().to_string_lossy().into_owned()
+                    path: dir
+                        .components()
+                        .collect::<std::path::PathBuf>()
+                        .to_string_lossy()
+                        .into_owned(),
+                    from_link: false,
                 },
                 OpenRequest::Clone {
                     url: "https://example.com/r.git".into()

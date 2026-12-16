@@ -1957,5 +1957,10 @@
     "later": "Plus tard",
     "install": "Installer et redémarrer",
     "installing": "Installation…"
+  },
+  "launch": {
+    "openTitle": "Ouvrir ce dossier dans Arbor ?",
+    "openBody": "Un lien demande à Arbor d'ouvrir ce dossier. Ne l'ouvrez que si vous faites confiance à la provenance du lien.",
+    "open": "Ouvrir"
   }
 }

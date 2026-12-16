@@ -2713,9 +2713,10 @@ export type OpStatus =
  */
 export type OpenRequest = 
 /**
- * Open the repository in (or above) this folder.
+ * Open the repository in (or above) this folder. `from_link` asks the user first: the
+ * folder was chosen by a link, maybe on a web page, not by the user.
  */
-{ kind: "open"; path: string } | 
+{ kind: "open"; path: string; fromLink: boolean } | 
 /**
  * Show the clone dialog filled with this URL. Nothing is cloned until the user confirms.
  */
