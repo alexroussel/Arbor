@@ -10,6 +10,7 @@ pub mod branch;
 pub mod commit;
 pub mod compose;
 pub mod conflict;
+pub mod diagnose;
 pub mod diff;
 pub mod error;
 pub mod flow;

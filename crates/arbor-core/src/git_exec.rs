@@ -269,9 +269,9 @@ impl GitCommand {
     ) -> Result<(Vec<u8>, String)> {
         match self.run_status(cancel, on_progress)? {
             (Some(0), stdout, stderr) => Ok((stdout, stderr)),
-            (code, _, stderr) => Err(Error::GitFailed {
+            (code, stdout, stderr) => Err(Error::GitFailed {
                 code,
-                stderr: stderr.trim().to_string(),
+                stderr: failure_text(&stdout, &stderr),
             }),
         }
     }
@@ -474,6 +474,24 @@ mod windows_job {
             }
         }
     }
+}
+
+/// What a failed git said: stderr, or stdout when stderr is empty ("nothing to commit"
+/// goes to stdout), capped so a chatty command does not flood the message.
+fn failure_text(stdout: &[u8], stderr: &str) -> String {
+    const MAX: usize = 4000;
+    let text = match stderr.trim() {
+        "" => String::from_utf8_lossy(stdout).trim().to_string(),
+        s => s.to_string(),
+    };
+    if text.len() <= MAX {
+        return text;
+    }
+    let mut cut = text.len() - MAX;
+    while !text.is_char_boundary(cut) {
+        cut += 1;
+    }
+    format!("…{}", &text[cut..])
 }
 
 #[cfg(test)]
