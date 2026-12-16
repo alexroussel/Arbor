@@ -27,6 +27,14 @@ whose signature does not match.
    gh variable set UPDATER_PUBKEY < ~/.tauri/arbor-updater.key.pub
    ```
 
+   In PowerShell, which has no `<` redirection:
+
+   ```powershell
+   gh secret set TAURI_SIGNING_PRIVATE_KEY --body (Get-Content -Raw "$HOME\.tauri\arbor-updater.key").Trim()
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+   gh variable set UPDATER_PUBKEY --body (Get-Content -Raw "$HOME\.tauri\arbor-updater.key.pub").Trim()
+   ```
+
 3. Push a `v*` tag. The workflow builds the installers with the updater enabled, signs the
    update bundles and attaches them with `latest.json` to a draft release. Publishing the
    release makes it the one installed apps are offered: they read
