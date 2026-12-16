@@ -560,3 +560,23 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: other agents get no precise state until they offer hooks. A session
   whose terminal was closed shows its last hook state for ten minutes, then "stopped";
   "Resume" starts the agent again with its continue option where it has one.
+
+## ADR-041 — First-run onboarding and a guided tour on a generated demo repository
+
+- **Context**: Phase 5 asks for a first-run flow (language, theme, Git identity, git and
+  SSH detection, optional sign-in) and a short guided tour on a demo repository.
+- **Decision**: a full-window setup of six steps shows while the persisted UI flag
+  `onboarded` is false. Settings saved by a version without the flag count as onboarded,
+  so only fresh installs see it; "Skip" ends it at any step, and the command palette can
+  show it again. Language and theme apply as they are picked. The identity form writes
+  `git config --global user.name/user.email` only when a field changed, after checks for
+  empty, overlong or control characters; an unchanged form writes nothing. The SSH and
+  accounts steps reuse the existing key dialog and the Integrations preferences. The demo
+  repository is built by `arbor-core` with the git CLI in the app data folder
+  (`orchard-demo`): fixed authors, commit dates relative to now, signing and hooks off,
+  four branches, two tags, a merge and some work in progress. It is reused when it
+  already exists, and a non-empty folder is never overwritten. The tour is seven cards
+  pointing at `data-tour` anchors, with the rest of the window dimmed; it needs no network.
+- **Consequences**: the tour depends on those anchors staying on the layout; a stop
+  whose anchor is missing shows its card in the middle of the window. The demo folder
+  stays in the app data folder until the user deletes it.

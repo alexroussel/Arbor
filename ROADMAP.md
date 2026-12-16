@@ -255,7 +255,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ## Phase 5 — Onboarding and polish
 
-- [ ] First-run onboarding: language, theme, Git identity, git & SSH detection, optional
+- [x] First-run onboarding: language, theme, Git identity, git & SSH detection, optional
       provider sign-in, 5–7 step guided tour on a generated demo repo
 - [ ] Learning mode: richer explanations, animated diagrams, equivalent git command shown
 - [ ] Human error messages for common git errors + fix button
