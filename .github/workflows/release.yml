@@ -89,7 +89,40 @@ jobs:
             echo "args=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_OUTPUT"
           fi
 
-      # Optional macOS signing (see docs/signing.md, phase 6). A missing secret expands to an
+      # Optional Windows signing (docs/signing.md, ADR-048). The code-signing certificate
+      # (a base64 PFX in secret WINDOWS_CERTIFICATE) is imported into the runner's user
+      # store and the build is pointed at it by thumbprint; the PFX file is deleted at once.
+      # Without the secret, installers are built unsigned.
+      - name: Windows signing available
+        id: windows_signing
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:WINDOWS_CERTIFICATE) { exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "arbor-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $password = if ($env:WINDOWS_CERTIFICATE_PASSWORD) {
+            ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          } else { New-Object System.Security.SecureString }
+          try {
+            # A PFX may carry the CA chain too: keep the certificate that has the private key.
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password |
+              Where-Object HasPrivateKey | Select-Object -First 1
+          } finally {
+            Remove-Item $pfx
+          }
+          $config = @{ bundle = @{ windows = @{
+            certificateThumbprint = $cert.Thumbprint
+            digestAlgorithm = "sha256"
+            timestampUrl = "http://timestamp.digicert.com"
+          } } } | ConvertTo-Json -Depth 5
+          Set-Content -Path apps/desktop/src-tauri/tauri.windows-sign.conf.json -Value $config -Encoding utf8
+          "args=--config src-tauri/tauri.windows-sign.conf.json" >> $env:GITHUB_OUTPUT
+
+      # Optional macOS signing and notarization (docs/signing.md). A missing secret expands to an
       # empty string, which the bundler takes as a certificate to import, so the signing
       # secrets are only given to a separate build step, run when a certificate is set. They
       # stay scoped to that step (never exported through GITHUB_ENV).
@@ -121,7 +154,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
-          args: --target ${{ matrix.target }} ${{ steps.updater.outputs.args }}
+          args: --target ${{ matrix.target }} ${{ steps.updater.outputs.args }} ${{ steps.windows_signing.outputs.args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Arbor {0}', github.ref_name) || '' }}
           releaseDraft: true
@@ -137,7 +170,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
-          args: --target ${{ matrix.target }} ${{ steps.updater.outputs.args }}
+          args: --target ${{ matrix.target }} ${{ steps.updater.outputs.args }} ${{ steps.windows_signing.outputs.args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Arbor {0}', github.ref_name) || '' }}
           releaseDraft: true
