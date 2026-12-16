@@ -93,3 +93,41 @@ jobs:
       - name: 100k fixture has the expected size
         shell: bash
         run: test "$(git -C target/fixtures/commits-100k rev-list --count --all)" -ge 100000
+
+  budgets:
+    # Performance budgets (ADR-045). Release builds, as users get them.
+    name: Performance budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: budgets
+      - run: pnpm install --frozen-lockfile
+      - name: Configure git identity for fixtures
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.invalid"
+          git config --global init.defaultBranch main
+      - name: Open a 100k-commit repository (best of 3 < 1.5 s, backend heap < 150 MB)
+        run: |
+          node scripts/fixtures/generate.mjs commits-100k --force
+          cargo run --release -p arbor-core --example perf_budget -- \
+            target/fixtures/commits-100k --runs 3 --max-open-ms 1500 --max-heap-mb 150
+      - name: Build the app binary
+        run: pnpm tauri build --no-bundle
+      - name: App binary < 40 MB
+        run: |
+          size=$(stat -c %s target/release/arbor)
+          echo "binary: $((size / 1024 / 1024)) MB ($size bytes)"
+          test "$size" -lt $((40 * 1024 * 1024))
