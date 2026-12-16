@@ -51,8 +51,13 @@ pub enum Problem {
 /// The known problem in a failed git command's `stderr`, if any.
 pub fn diagnose(stderr: &str) -> Option<Problem> {
     let has = |needle: &str| stderr.contains(needle);
-    if has("detected dubious ownership in repository at") {
-        let path = quoted_after(stderr, "dubious ownership in repository at ")?;
+    // Only local git's own refusal counts: a server can print anything after `remote:`,
+    // and this one leads to a change of the global configuration.
+    if let Some(line) = stderr
+        .lines()
+        .find(|l| l.starts_with("fatal: detected dubious ownership in repository at "))
+    {
+        let path = quoted_after(line, "dubious ownership in repository at ")?;
         return Some(Problem::DubiousOwnership { path });
     }
     if has("Your local changes to the following files would be overwritten") {
@@ -213,6 +218,22 @@ pub fn trust_directory(git: &Git, file: Option<&Path>, dir: &str) -> Result<()> 
     if !Path::new(dir).is_dir() {
         return Err(Error::PathNotFound(PathBuf::from(dir)));
     }
+    // Trust only a folder git itself refuses for its owner: never a path taken on faith.
+    let (_, probe) = git
+        .command(["rev-parse", "--git-dir"])
+        .cwd(Path::new(dir))
+        .run_unchecked()?;
+    if !probe.stderr.contains("detected dubious ownership") {
+        return Err(Error::InvalidInput(
+            "git does not refuse this folder: nothing to trust".into(),
+        ));
+    }
+    add_safe_directory(git, file, dir)
+}
+
+/// Adds `dir` to `safe.directory` in `file` or the global configuration, once. Callers
+/// check first that the folder needs it: see [`trust_directory`].
+pub fn add_safe_directory(git: &Git, file: Option<&Path>, dir: &str) -> Result<()> {
     let scope = |args: &mut Vec<String>| match file {
         Some(f) => args.extend(["--file".into(), f.to_string_lossy().into_owned()]),
         None => args.push("--global".into()),

@@ -214,12 +214,34 @@ fn messages_from_the_network_ssh_lfs_and_ownership() {
 }
 
 #[test]
-fn trusting_a_directory_writes_it_once_to_the_given_file() {
+fn a_server_cannot_ask_to_trust_a_folder() {
+    let stderr = "remote: fatal: detected dubious ownership in repository at '/home/me/.ssh'\nfatal: the remote end hung up unexpectedly\n";
+    assert_ne!(
+        diagnose::diagnose(stderr).map(|p| matches!(p, Problem::DubiousOwnership { .. })),
+        Some(true)
+    );
+}
+
+#[test]
+fn only_a_folder_git_refuses_is_trusted() {
+    let f = two_branches();
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("gitconfig");
+    let dir = f.path().to_str().unwrap().replace('\\', "/");
+    assert!(matches!(
+        diagnose::trust_directory(&git(), Some(&file), &dir),
+        Err(Error::InvalidInput(_))
+    ));
+    assert!(!file.exists());
+}
+
+#[test]
+fn adding_a_safe_directory_writes_it_once_to_the_given_file() {
     let tmp = tempfile::tempdir().unwrap();
     let file = tmp.path().join("gitconfig");
     let dir = tmp.path().to_str().unwrap().replace('\\', "/");
-    diagnose::trust_directory(&git(), Some(&file), &dir).unwrap();
-    diagnose::trust_directory(&git(), Some(&file), &dir).unwrap();
+    diagnose::add_safe_directory(&git(), Some(&file), &dir).unwrap();
+    diagnose::add_safe_directory(&git(), Some(&file), &dir).unwrap();
     let listed = git()
         .command([
             "config",
