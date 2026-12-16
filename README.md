@@ -33,7 +33,8 @@ cargo test --workspace
 pnpm fixtures        # generate test repositories in target/fixtures/
 ```
 
-More in [CLAUDE.md](CLAUDE.md) (conventions, architecture) and
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute. More in [CLAUDE.md](CLAUDE.md)
+(conventions, architecture) and
 [docs/DECISIONS.md](docs/DECISIONS.md) (design decisions).
 
 ## License
