@@ -538,16 +538,20 @@
       "repositories": "Dépôts",
       "preferences": "Préférences",
       "openIn": "Ouvrir dans",
-      "workspaces": "Espaces de travail"
+      "workspaces": "Espaces de travail",
+      "learning": "Apprendre Git"
     },
     "prefs": {
       "theme": "Thème : {{theme}}",
       "compact": "Densité du graphe : compacte",
       "comfortable": "Densité du graphe : confortable",
       "dimMerges": "Atténuer les commits de merge",
-      "undimMerges": "Ne plus atténuer les commits de merge"
+      "undimMerges": "Ne plus atténuer les commits de merge",
+      "learningOn": "Activer le mode apprentissage",
+      "learningOff": "Désactiver le mode apprentissage"
     },
-    "workspace": "Espace de travail"
+    "workspace": "Espace de travail",
+    "learn": "Comprendre : {{concept}}"
   },
   "search": {
     "placeholder": "Chercher des commits : texte, author:, message:, sha:, file:, change:, @me, type:stash, after:, before:",
@@ -616,7 +620,9 @@
     "defaultEditor": "Éditeur",
     "defaultTerminal": "Terminal",
     "noneDetected": "Aucun détecté",
-    "defaultDiffTool": "Outil de diff"
+    "defaultDiffTool": "Outil de diff",
+    "learningMode": "Mode apprentissage",
+    "learningModeHint": "Après chaque opération Git, explique ce qui s'est passé avec un schéma et la commande git équivalente."
   },
   "remotes": {
     "fetch": "Fetch {{name}}",
@@ -1711,7 +1717,9 @@
     "welcome": {
       "title": "Bienvenue dans {{app}}",
       "body": "Quelques choix et c'est prêt. Tout reste modifiable ensuite dans les Préférences.",
-      "language": "Langue"
+      "language": "Langue",
+      "learning": "Débutant avec Git ? Activez le mode apprentissage",
+      "learningHint": "Chaque opération est alors expliquée avec un petit schéma et la commande git qui fait la même chose."
     },
     "appearance": {
       "title": "À votre goût",
@@ -1792,6 +1800,89 @@
       "palette": {
         "title": "Tout au clavier",
         "body": "Ouvrez la palette de commandes pour trouver une action, une branche ou un fichier. Cette visite s'y trouve aussi."
+      }
+    }
+  },
+  "learning": {
+    "whatHappened": "Ce qui vient de se passer",
+    "command": "La même chose dans un terminal",
+    "copy": "Copier la commande",
+    "copied": "Copiée",
+    "replay": "Rejouer",
+    "turnOff": "Désactiver le mode apprentissage",
+    "close": "Fermer",
+    "concepts": {
+      "commit": {
+        "title": "Commit",
+        "body": "Un commit enregistre un instantané des modifications indexées, avec un message, au-dessus de la branche courante. L'étiquette de la branche avance sur le nouveau commit."
+      },
+      "amend": {
+        "title": "Modifier le dernier commit",
+        "body": "Modifier (amend) remplace le dernier commit par un nouveau, avec vos modifications indexées et votre message. L'ancien quitte la branche : évitez-le sur un commit déjà poussé."
+      },
+      "branch": {
+        "title": "Créer une branche",
+        "body": "Une branche n'est qu'une étiquette mobile posée sur un commit. En créer une ne coûte rien : votre travail continue dessus sans toucher aux autres branches."
+      },
+      "checkout": {
+        "title": "Changer de branche",
+        "body": "Changer de branche déplace HEAD, la branche où vous êtes, et met vos fichiers à jour selon son dernier commit. Les nouveaux commits iront sur cette branche."
+      },
+      "merge": {
+        "title": "Fusion",
+        "body": "Une fusion apporte les commits d'une autre branche dans la vôtre. Si les deux ont avancé, Git ajoute un commit de fusion à deux parents qui relie les deux historiques."
+      },
+      "fastForward": {
+        "title": "Avance rapide",
+        "body": "Quand votre branche n'a aucun commit à elle, fusionner fait simplement glisser son étiquette jusqu'à l'autre branche. Aucun commit n'est créé."
+      },
+      "squash": {
+        "title": "Fusion écrasée (squash)",
+        "body": "Une fusion écrasée regroupe toutes les modifications de la branche en un seul nouveau commit sur la vôtre. Les commits de la branche n'y sont pas reliés."
+      },
+      "rebase": {
+        "title": "Rebase",
+        "body": "Rebaser rejoue les commits de votre branche, un par un, au-dessus d'une autre branche. Ils deviennent de nouveaux commits, pour un historique droit ; les anciens sont mis de côté."
+      },
+      "cherryPick": {
+        "title": "Cherry-pick",
+        "body": "Le cherry-pick copie la modification d'un commit sur votre branche, sous forme d'un nouveau commit, sans fusionner le reste de sa branche."
+      },
+      "revert": {
+        "title": "Annuler un commit (revert)",
+        "body": "Revert ajoute un nouveau commit qui défait la modification d'un commit plus ancien. L'historique reste intact, c'est donc sûr sur une branche partagée."
+      },
+      "reset": {
+        "title": "Reset",
+        "body": "Le reset ramène l'étiquette de votre branche sur un autre commit. Soft garde les modifications indexées, mixed les garde dans vos fichiers, hard les supprime. Arbor crée d'abord un point de restauration."
+      },
+      "stash": {
+        "title": "Remiser (stash)",
+        "body": "Remiser met vos modifications non commitées de côté dans un commit caché et nettoie votre copie de travail, pour changer de tâche puis y revenir."
+      },
+      "stashPop": {
+        "title": "Appliquer une remise",
+        "body": "Appliquer une remise remet dans vos fichiers les modifications mises de côté. Pop supprime aussi la remise une fois appliquée sans conflit."
+      },
+      "fetch": {
+        "title": "Récupérer (fetch)",
+        "body": "Fetch télécharge les nouveaux commits du dépôt distant et déplace les étiquettes de suivi (origin/…). Vos branches et vos fichiers ne changent pas."
+      },
+      "pull": {
+        "title": "Tirer (pull)",
+        "body": "Pull récupère les nouveaux commits du dépôt distant puis les intègre à votre branche : par avance rapide, fusion ou rebase selon le mode."
+      },
+      "push": {
+        "title": "Pousser (push)",
+        "body": "Pousser envoie vos nouveaux commits au dépôt distant et y avance la branche jusqu'à la vôtre, pour que vos collègues les récupèrent."
+      },
+      "forcePush": {
+        "title": "Push forcé",
+        "body": "Un push forcé aligne la branche distante sur la vôtre même si elle avait des commits que vous n'avez pas ; ceux-ci quittent la branche. Avec lease, Git refuse si quelqu'un a poussé entre-temps."
+      },
+      "tag": {
+        "title": "Tag",
+        "body": "Un tag est une étiquette fixe posée sur un commit, souvent une version comme v1.0. Contrairement à une branche, il ne bouge jamais."
       }
     }
   }

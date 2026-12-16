@@ -186,6 +186,19 @@ function useRows(): Row[] {
       ),
     },
     {
+      id: "learningMode",
+      section: "general",
+      label: t("prefs.learningMode"),
+      hint: t("prefs.learningModeHint"),
+      control: (
+        <Switch
+          label={t("prefs.learningMode")}
+          checked={ui.learningMode}
+          onChange={ui.setLearningMode}
+        />
+      ),
+    },
+    {
       id: "theme",
       section: "appearance",
       label: t("status.theme"),

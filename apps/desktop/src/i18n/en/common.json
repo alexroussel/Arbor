@@ -538,16 +538,20 @@
       "repositories": "Repositories",
       "preferences": "Preferences",
       "openIn": "Open in",
-      "workspaces": "Workspaces"
+      "workspaces": "Workspaces",
+      "learning": "Learn Git"
     },
     "prefs": {
       "theme": "Theme: {{theme}}",
       "compact": "Graph density: compact",
       "comfortable": "Graph density: comfortable",
       "dimMerges": "Dim merge commits",
-      "undimMerges": "Stop dimming merge commits"
+      "undimMerges": "Stop dimming merge commits",
+      "learningOn": "Turn learning mode on",
+      "learningOff": "Turn learning mode off"
     },
-    "workspace": "Workspace"
+    "workspace": "Workspace",
+    "learn": "Learn: {{concept}}"
   },
   "search": {
     "placeholder": "Search commits: text, author:, message:, sha:, file:, change:, @me, type:stash, after:, before:",
@@ -616,7 +620,9 @@
     "defaultEditor": "Editor",
     "defaultTerminal": "Terminal",
     "noneDetected": "None detected",
-    "defaultDiffTool": "Diff tool"
+    "defaultDiffTool": "Diff tool",
+    "learningMode": "Learning mode",
+    "learningModeHint": "After each Git operation, explain what happened with a diagram and the equivalent git command."
   },
   "remotes": {
     "fetch": "Fetch {{name}}",
@@ -1711,7 +1717,9 @@
     "welcome": {
       "title": "Welcome to {{app}}",
       "body": "A few choices and you are ready. Everything here can be changed later in Preferences.",
-      "language": "Language"
+      "language": "Language",
+      "learning": "New to Git? Turn on learning mode",
+      "learningHint": "Each operation is then explained with a small diagram and the git command that does the same."
     },
     "appearance": {
       "title": "Make it yours",
@@ -1792,6 +1800,89 @@
       "palette": {
         "title": "Everything from the keyboard",
         "body": "Open the command palette to find any action, branch or file. This tour is in there too."
+      }
+    }
+  },
+  "learning": {
+    "whatHappened": "What just happened",
+    "command": "The same thing in a terminal",
+    "copy": "Copy the command",
+    "copied": "Copied",
+    "replay": "Play again",
+    "turnOff": "Turn learning mode off",
+    "close": "Close",
+    "concepts": {
+      "commit": {
+        "title": "Commit",
+        "body": "A commit saves a snapshot of the staged changes, with a message, on top of the current branch. The branch label moves to the new commit."
+      },
+      "amend": {
+        "title": "Amend the last commit",
+        "body": "Amending replaces the last commit with a new one holding your staged changes and message. The old commit leaves the branch; avoid it on commits already pushed."
+      },
+      "branch": {
+        "title": "Create a branch",
+        "body": "A branch is just a movable label on a commit. Creating one costs nothing: your work continues on it without touching the other branches."
+      },
+      "checkout": {
+        "title": "Check out a branch",
+        "body": "Checking out switches HEAD, the branch you are on, and updates your files to match its last commit. New commits will go on that branch."
+      },
+      "merge": {
+        "title": "Merge",
+        "body": "A merge brings another branch's commits into yours. When both moved on, Git adds a merge commit with two parents that joins the two histories."
+      },
+      "fastForward": {
+        "title": "Fast-forward",
+        "body": "When your branch has no commits of its own, merging just slides its label forward to the other branch. No new commit is created."
+      },
+      "squash": {
+        "title": "Squash merge",
+        "body": "A squash merge combines all the branch's changes into one new commit on your branch. The branch's own commits are not linked to it."
+      },
+      "rebase": {
+        "title": "Rebase",
+        "body": "Rebasing replays your branch's commits, one by one, on top of another branch. They become new commits, giving a straight history; the old ones are left aside."
+      },
+      "cherryPick": {
+        "title": "Cherry-pick",
+        "body": "Cherry-picking copies the change of one commit onto your branch as a new commit, without merging the rest of its branch."
+      },
+      "revert": {
+        "title": "Revert",
+        "body": "Reverting adds a new commit that undoes the change of an earlier one. History is kept as it is, so it is safe on shared branches."
+      },
+      "reset": {
+        "title": "Reset",
+        "body": "Resetting moves your branch label back to another commit. Soft keeps the changes staged, mixed keeps them in your files, hard discards them. Arbor keeps a restore point first."
+      },
+      "stash": {
+        "title": "Stash",
+        "body": "Stashing puts your uncommitted changes aside in a hidden commit and cleans your working copy, so you can switch tasks and come back to them."
+      },
+      "stashPop": {
+        "title": "Apply a stash",
+        "body": "Applying a stash brings the changes you put aside back into your files. Pop also removes the stash once it applied cleanly."
+      },
+      "fetch": {
+        "title": "Fetch",
+        "body": "Fetching downloads the new commits of the remote and moves the remote-tracking labels (origin/…). Your own branches and files do not change."
+      },
+      "pull": {
+        "title": "Pull",
+        "body": "Pulling fetches the remote's new commits, then brings them into your branch: by fast-forward, merge or rebase depending on the mode."
+      },
+      "push": {
+        "title": "Push",
+        "body": "Pushing sends your new commits to the remote and moves its branch to yours, so your teammates can get them."
+      },
+      "forcePush": {
+        "title": "Force push",
+        "body": "A force push makes the remote branch match yours even when it had commits you do not have; those leave the branch. With lease, Git refuses if someone pushed meanwhile."
+      },
+      "tag": {
+        "title": "Tag",
+        "body": "A tag is a fixed label on a commit, often a release like v1.0. Unlike a branch it never moves."
       }
     }
   }

@@ -160,6 +160,8 @@ function WelcomeStep() {
   const { t } = useTranslation();
   const language = useUi((s) => s.language);
   const setLanguage = useUi((s) => s.setLanguage);
+  const learningMode = useUi((s) => s.learningMode);
+  const setLearningMode = useUi((s) => s.setLearningMode);
   const options: LanguagePref[] = ["system", ...SUPPORTED_LANGUAGES];
   return (
     <>
@@ -183,6 +185,19 @@ function WelcomeStep() {
           </Choice>
         ))}
       </div>
+      <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded-ui bg-bg-1 p-3">
+        <input
+          type="checkbox"
+          data-testid="learning-mode"
+          checked={learningMode}
+          onChange={(e) => setLearningMode(e.target.checked)}
+          className="mt-0.5 accent-[var(--accent)]"
+        />
+        <span>
+          <span className="block font-medium">{t("onboarding.welcome.learning")}</span>
+          <span className="block text-fg-2">{t("onboarding.welcome.learningHint")}</span>
+        </span>
+      </label>
     </>
   );
 }

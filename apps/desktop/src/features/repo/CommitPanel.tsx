@@ -1,3 +1,4 @@
+import { command, learn } from "../learning/lessons";
 import { copyText } from "../../lib/clipboard";
 import { HookOutput } from "../hooks/HookOutput";
 import { hookText, useHookOutput } from "../hooks/store";
@@ -202,6 +203,7 @@ export function WipPanel({
       {
         onSuccess: ({ sha, hookOutput }) => {
           toast.success(t("commit.done", { sha: sha.slice(0, 7) }));
+          learn(amend ? "amend" : "commit", command.commit(draft.summary, amend));
           if (hookOutput) showHooks(path, { op: "commit", output: hookOutput, failed: false });
           else clearHooks(path);
           setDraft(draftKey, null);

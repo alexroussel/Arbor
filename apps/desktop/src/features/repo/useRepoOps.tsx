@@ -34,6 +34,7 @@ import type { Issue, PullRequest } from "../../ipc";
 import { branchNameForIssue, issueLinksKey, issueRef } from "../issues/useIssues";
 import { FLOW_KINDS, flowKey } from "../flow/flow";
 import { lfsKey } from "../lfs/lfs";
+import { command, learn, mergeConcept } from "../learning/lessons";
 
 let opCounter = 0;
 const newOpId = (kind: string) => `${kind}-${Date.now().toString(36)}-${opCounter++}`;
@@ -102,6 +103,10 @@ export function useRepoOps(path: string) {
         return done;
     }
   };
+
+  /** A merge-like outcome did something worth explaining (it may have paused on conflicts). */
+  const happened = (o: OpOutcome | undefined) =>
+    o !== undefined && o.status !== "upToDate" && o.status !== "aborted";
 
   const validateRef = (v: string) => (isValidRefName(v) ? null : t("refs.invalidName"));
 
@@ -287,19 +292,21 @@ export function useRepoOps(path: string) {
     },
 
     async fetchAll() {
-      await act(
+      const done = await act(
         async () =>
           unwrap(await (await commands()).fetchRemote(newOpId("fetch"), path, null, true)),
         t("sync.fetched"),
       );
+      if (done !== undefined) learn("fetch", command.fetch(null));
     },
 
     async fetchRemote(remote: string) {
-      await act(
+      const done = await act(
         async () =>
           unwrap(await (await commands()).fetchRemote(newOpId("fetch"), path, remote, true)),
         t("remotes.fetched", { name: remote }),
       );
+      if (done !== undefined) learn("fetch", command.fetch(remote));
     },
 
     async addRemote() {
@@ -368,10 +375,11 @@ export function useRepoOps(path: string) {
     async pull(mode?: PullMode) {
       const chosen = mode ?? useUi.getState().pullMode;
       if (mode) useUi.getState().setPullMode(mode);
-      await act(
+      const done = await act(
         async () => unwrap(await (await commands()).pull(newOpId("pull"), path, chosen)),
         t("sync.pulled"),
       );
+      if (done !== undefined) learn(chosen === "fetchAll" ? "fetch" : "pull", command.pull(chosen));
     },
 
     async push(options: { hasUpstream: boolean; branch: string | null }) {
@@ -397,6 +405,14 @@ export function useRepoOps(path: string) {
         );
         await refresh();
         toast.success(t("sync.pushed"), pullFollowUp(options.branch));
+        learn(
+          "push",
+          command.push({
+            branch: options.branch,
+            setUpstream,
+            remote: setUpstream ? "origin" : undefined,
+          }),
+        );
       } catch (e) {
         await refresh();
         if (e instanceof IpcFailure && e.code === "push_rejected") {
@@ -418,7 +434,7 @@ export function useRepoOps(path: string) {
         typeToConfirm: name,
       });
       if (!ok) return;
-      await act(
+      const done = await act(
         async () =>
           unwrap(
             await (
@@ -432,6 +448,7 @@ export function useRepoOps(path: string) {
           ),
         t("sync.forcePushed"),
       );
+      if (done !== undefined) learn("forcePush", command.push({ branch: null, force: true }));
     },
 
     /**
@@ -528,10 +545,11 @@ export function useRepoOps(path: string) {
         confirm: t("reset.confirm"),
       });
       if (!mode) return;
-      await act(
+      const done = await act(
         async () => unwrap(await (await commands()).resetBranch(path, sha, mode as ResetMode)),
         t("reset.done", { branch: preview.branch, sha: short }),
       );
+      if (done !== undefined) learn("reset", command.reset(sha, mode as ResetMode));
     },
 
     /**
@@ -595,10 +613,11 @@ export function useRepoOps(path: string) {
 
     /** Merges `target` into the current branch `into` in `mode`, without asking. */
     async mergeWith(target: string, into: string, mode: MergeMode) {
-      await act(
+      const o = await act(
         async () => unwrap(await (await commands()).mergeBranch(path, target, mode)),
         (o) => outcomeMessage(o, t("merge.done", { target, branch: into })),
       );
+      if (happened(o)) learn(mergeConcept(mode), command.merge(target, mode));
     },
 
     /**
@@ -617,7 +636,7 @@ export function useRepoOps(path: string) {
         });
         if (!ok) return;
       }
-      await act(
+      const done = await act(
         async () =>
           unwrap(
             await (
@@ -632,6 +651,8 @@ export function useRepoOps(path: string) {
           ),
         t("drag.pushed", { branch, dest }),
       );
+      if (done !== undefined)
+        learn(force ? "forcePush" : "push", command.push({ branch, remote, to, force }));
     },
 
     /** Replays the current branch on top of `onto`, after a confirmation. */
@@ -642,10 +663,11 @@ export function useRepoOps(path: string) {
         confirm: t("rebase.confirm"),
       });
       if (!ok) return;
-      await act(
+      const o = await act(
         async () => unwrap(await (await commands()).rebaseOnto(path, onto)),
         (o) => outcomeMessage(o, t("rebase.done", { branch, onto: label })),
       );
+      if (happened(o)) learn("rebase", command.rebase(label, false));
     },
 
     /** Runs a prepared interactive rebase (`steps` oldest first). Resolves `true` unless it failed. */
@@ -654,6 +676,7 @@ export function useRepoOps(path: string) {
         async () => unwrap(await (await commands()).interactiveRebase(path, onto, steps)),
         (o) => outcomeMessage(o, t("rebaseEditor.done", { branch })),
       );
+      if (happened(o)) learn("rebase", command.rebase(onto, true));
       return o !== undefined;
     },
 
@@ -689,10 +712,11 @@ export function useRepoOps(path: string) {
 
     /** Applies the commits `shas` on top of the current branch (oldest first). */
     async cherryPick(shas: string[]) {
-      await act(
+      const o = await act(
         async () => unwrap(await (await commands()).cherryPick(path, shas)),
         (o) => outcomeMessage(o, t("cherryPick.done", { count: shas.length })),
       );
+      if (happened(o)) learn("cherryPick", command.cherryPick(shas));
     },
 
     /** Applies the change commit `sha` made to `file`, staged, with conflict markers if needed. */
@@ -728,10 +752,11 @@ export function useRepoOps(path: string) {
         if (!pick) return;
         parent = Number(pick);
       }
-      await act(
+      const o = await act(
         async () => unwrap(await (await commands()).revertCommit(path, sha, parent)),
         (o) => outcomeMessage(o, t("revert.done", { sha: short })),
       );
+      if (happened(o)) learn("revert", command.revert(sha, parent));
     },
 
     /** Continues, skips or aborts the paused operation. Abort asks first. */
@@ -967,10 +992,11 @@ export function useRepoOps(path: string) {
         validate: validateRef,
       });
       if (!r) return;
-      await act(
+      const done = await act(
         async () => unwrap(await (await commands()).createBranch(path, r.value, start, true)),
         t("refs.branchCreated", { name: r.value }),
       );
+      if (done !== undefined) learn("branch", command.branch(r.value, start, true));
     },
 
     /**
@@ -1013,6 +1039,7 @@ export function useRepoOps(path: string) {
         async () => unwrap(await (await commands()).createBranch(path, name, start, false)),
         t("refs.branchCreatedHere", { name }),
       );
+      if (done !== undefined) learn("branch", command.branch(name, start, false));
       return done !== undefined;
     },
 
@@ -1038,6 +1065,7 @@ export function useRepoOps(path: string) {
       toast.success(
         result.branch ? t("refs.checkedOut", { name: result.branch }) : t("refs.detached"),
       );
+      learn("checkout", command.checkout(target, kind));
       return true;
     },
 
@@ -1157,11 +1185,12 @@ export function useRepoOps(path: string) {
         secondary: { label: t("refs.tagMessage"), placeholder: t("refs.tagMessageHint") },
       });
       if (!r) return;
-      await act(
+      const done = await act(
         async () =>
           unwrap(await (await commands()).createTag(path, r.value, target, r.secondary || null)),
         t("refs.tagCreated", { name: r.value }),
       );
+      if (done !== undefined) learn("tag", command.tag(r.value, target, r.secondary || null));
     },
 
     async pushTag(name: string) {
@@ -1196,17 +1225,19 @@ export function useRepoOps(path: string) {
         initial: "WIP",
       });
       if (!r) return;
-      await act(
+      const done = await act(
         async () => unwrap(await (await commands()).stashPush(path, r.value, true)),
         t("stash.created"),
       );
+      if (done !== undefined) learn("stash", command.stash(r.value));
     },
 
     async applyStash(index: number, pop: boolean) {
-      await act(
+      const done = await act(
         async () => unwrap(await (await commands()).stashApply(path, index, pop)),
         pop ? t("stash.popped") : t("stash.applied"),
       );
+      if (done !== undefined) learn("stashPop", command.stashApply(index, pop));
     },
 
     async renameStash(index: number, current: string | null) {

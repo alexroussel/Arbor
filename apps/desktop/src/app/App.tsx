@@ -26,6 +26,7 @@ import { GitMissingScreen } from "../features/git-missing/GitMissingScreen";
 import { InboxView } from "../features/inbox/InboxView";
 import { WorkspaceView } from "../features/workspace/WorkspaceView";
 import { Onboarding } from "../features/onboarding/Onboarding";
+import { LearningCard } from "../features/learning/LearningCard";
 import { Tour } from "../features/onboarding/Tour";
 
 export function useGitInfo() {
@@ -139,6 +140,7 @@ export function App() {
         <RepoManager />
         <Onboarding />
         <Tour />
+        <LearningCard />
       </div>
     </TooltipProvider>
   );

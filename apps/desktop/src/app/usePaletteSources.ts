@@ -6,6 +6,7 @@ import { usePalette } from "../components/CommandPalette";
 import { RECENT_KEY, useOpenRepository, usePickAndOpen } from "../features/welcome/useRepoActions";
 import i18n from "../i18n";
 import { THEMES, useUi } from "./store";
+import { CONCEPTS, explain } from "../features/learning/lessons";
 
 /** App-wide palette entries: tabs, recent repositories, appearance preferences. */
 export function usePaletteSources() {
@@ -82,6 +83,14 @@ export function usePaletteSources() {
             run: () => ui().openWorkspace(folder),
           })),
       ),
+      registerPaletteSource("learning", () =>
+        CONCEPTS.map((concept) => ({
+          id: `learn:${concept}`,
+          title: t("palette.learn", { concept: t(`learning.concepts.${concept}.title`) }),
+          group: "learning",
+          run: () => explain(concept),
+        })),
+      ),
       registerPaletteSource("preferences", () => [
         ...THEMES.map((theme) => ({
           id: `pref:theme:${theme}`,
@@ -98,6 +107,12 @@ export function usePaletteSources() {
           group: "preferences",
           run: () =>
             ui().setGraphDensity(ui().graphDensity === "compact" ? "comfortable" : "compact"),
+        },
+        {
+          id: "pref:learning",
+          title: ui().learningMode ? t("palette.prefs.learningOff") : t("palette.prefs.learningOn"),
+          group: "preferences",
+          run: () => ui().setLearningMode(!ui().learningMode),
         },
         {
           id: "pref:dimMerges",

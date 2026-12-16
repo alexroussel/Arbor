@@ -119,6 +119,9 @@ export const AI_TASKS: AiTask[] = ["commit", "explain", "pullRequest", "conflict
 interface UiState extends DiffPrefs {
   pullMode: PullMode;
   autoStash: boolean;
+  /** Explains each Git operation after it runs, with a diagram and the git command. */
+  learningMode: boolean;
+  setLearningMode: (on: boolean) => void;
   setPullMode: (mode: PullMode) => void;
   setAutoStash: (v: boolean) => void;
   /** File lists: flat paths or a folder tree. */
@@ -246,6 +249,8 @@ export const useUi = create<UiState>()(
       autoStash: true,
       setPullMode: (pullMode) => set({ pullMode }),
       setAutoStash: (autoStash) => set({ autoStash }),
+      learningMode: false,
+      setLearningMode: (learningMode) => set({ learningMode }),
       fileView: "path",
       setFileView: (fileView) => set({ fileView }),
       pushAfterCommit: false,
@@ -506,6 +511,7 @@ export const useUi = create<UiState>()(
         graphDensity: s.graphDensity,
         pullMode: s.pullMode,
         autoStash: s.autoStash,
+        learningMode: s.learningMode,
         pushAfterCommit: s.pushAfterCommit,
         fileView: s.fileView,
         autoFetchMinutes: s.autoFetchMinutes,
