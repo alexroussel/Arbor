@@ -24,6 +24,7 @@ pub mod issues;
 pub mod journal;
 pub mod lfs;
 pub mod merge;
+pub mod onboarding;
 pub mod patch;
 pub mod pulls;
 pub mod remote;
