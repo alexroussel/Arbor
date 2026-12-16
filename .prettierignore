@@ -7,3 +7,5 @@ target/
 docs/screenshots/
 .claude/
 apps/desktop/src/features/diff/monaco-core.js
+*.wxs
+*.nsh

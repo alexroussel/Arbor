@@ -4,7 +4,15 @@
  * type generated from Rust, so any drift is a compile error.
  */
 import { createMockTerminals } from "./mockTerminal";
-import type { Backend, Commands, OpEventListener, RecentRepo, RepoInfo, Result } from "./types";
+import type {
+  Backend,
+  Commands,
+  OpEventListener,
+  OpenRequest,
+  RecentRepo,
+  RepoInfo,
+  Result,
+} from "./types";
 import recentFixture from "./fixtures/recent-repos.json";
 import graphFixture from "./fixtures/graph-demo.json";
 import { isImagePath } from "../lib/files";
@@ -311,9 +319,16 @@ function largeRow(i: number, nowSec: number): GraphRow {
 }
 
 export function createMockBackend(
-  options: { latencyMs?: number; gitMissing?: boolean; large?: boolean } = {},
+  options: {
+    latencyMs?: number;
+    gitMissing?: boolean;
+    large?: boolean;
+    /** Requests "sent from outside the app" (folders, `arbor://` links), taken once. */
+    openRequests?: OpenRequest[];
+  } = {},
 ) {
   const latency = options.latencyMs ?? 180;
+  const openRequests = [...(options.openRequests ?? [])];
   const listeners = new Set<OpEventListener>();
   const aiTextListeners = new Set<(event: AiText) => void>();
   const terminals = createMockTerminals();
@@ -1000,6 +1015,9 @@ export function createMockBackend(
       return ok({ ...identity });
     },
     // A newer version is always on offer, so the update flow can be seen in the browser.
+    async takeOpenRequests() {
+      return openRequests.splice(0);
+    },
     async updatesAvailable() {
       return true;
     },
@@ -3119,6 +3137,10 @@ This change keeps the **task list** responsive and adds tests.
     async onAiText(listener) {
       aiTextListeners.add(listener);
       return () => aiTextListeners.delete(listener);
+    },
+    // Requests from outside the app only come with `options.openRequests`.
+    async onOpenRequested() {
+      return () => {};
     },
   };
   return backend;

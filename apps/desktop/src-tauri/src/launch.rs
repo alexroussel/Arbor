@@ -1,0 +1,210 @@
+//! Requests to open something in Arbor from outside the app: a folder given on the command
+//! line or by the file explorer ("Open with Arbor"), or an `arbor://` link.
+//!
+//! Requests are queued here and the web view takes them with `take_open_requests`, once at
+//! startup and again each time `OpenRequested` is emitted, so none is lost while the web
+//! view is still loading.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager, Runtime, Url};
+use tauri_specta::Event;
+
+/// Something to open, as asked from outside the app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum OpenRequest {
+    /// Open the repository in (or above) this folder.
+    Open { path: String },
+    /// Show the clone dialog filled with this URL. Nothing is cloned until the user confirms.
+    Clone { url: String },
+}
+
+/// Emitted as `open-requested` when new requests are waiting in `take_open_requests`.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenRequested {
+    pub count: u32,
+}
+
+/// Requests not yet taken by the web view.
+#[derive(Default)]
+pub struct Pending(Mutex<Vec<OpenRequest>>);
+
+/// Reads an `arbor://` link:
+/// - `arbor://open?path=/absolute/folder` opens a repository;
+/// - `arbor://clone?url=https://host/owner/repo.git` fills the clone dialog.
+///
+/// Links come from web pages, so anything else is ignored: relative paths, and clone URLs
+/// other than `https://`, `ssh://` or `user@host:path` (no `file://` or `ext::` transports).
+pub fn parse_link(url: &Url) -> Option<OpenRequest> {
+    if url.scheme() != "arbor" {
+        return None;
+    }
+    let param = |name: &str| {
+        url.query_pairs()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.into_owned())
+            .filter(|v| !v.trim().is_empty())
+    };
+    match url.host_str()? {
+        "open" => {
+            let path = param("path")?;
+            Path::new(&path)
+                .is_absolute()
+                .then_some(OpenRequest::Open { path })
+        }
+        "clone" => {
+            let remote = param("url")?;
+            let scp_like = !remote.contains("://")
+                && remote
+                    .split_once(':')
+                    .is_some_and(|(host, _)| host.contains('@') && !host.contains('/'));
+            let allowed = remote.starts_with("https://") || remote.starts_with("ssh://") || scp_like;
+            (allowed && !remote.starts_with('-')).then_some(OpenRequest::Clone { url: remote })
+        }
+        _ => None,
+    }
+}
+
+/// Reads the arguments Arbor was started with (the first one is the program).
+/// Options (`-…`) are skipped; relative folders are taken from `cwd`.
+pub fn parse_args(args: &[String], cwd: &Path) -> Vec<OpenRequest> {
+    args.iter()
+        .skip(1)
+        .filter(|a| !a.starts_with('-') && !a.trim().is_empty())
+        .filter_map(|arg| {
+            if arg.starts_with("arbor:") || arg.starts_with("file:") {
+                return Url::parse(arg).ok().and_then(|u| from_url(&u));
+            }
+            // `components()` drops `.` parts, so `arbor .` gives the folder itself.
+            let path: std::path::PathBuf = cwd.join(arg).components().collect();
+            path.is_dir().then(|| OpenRequest::Open {
+                path: path.to_string_lossy().into_owned(),
+            })
+        })
+        .collect()
+}
+
+/// Reads an `arbor://` link or a `file://` folder (macOS and Linux file managers send those).
+pub fn from_url(url: &Url) -> Option<OpenRequest> {
+    if url.scheme() == "file" {
+        let path = url.to_file_path().ok()?;
+        return path.is_dir().then(|| OpenRequest::Open {
+            path: path.to_string_lossy().into_owned(),
+        });
+    }
+    parse_link(url)
+}
+
+/// Queues requests, tells the web view, and brings the window to the front.
+pub fn push<R: Runtime>(app: &AppHandle<R>, requests: Vec<OpenRequest>) {
+    if requests.is_empty() {
+        return;
+    }
+    let count = requests.len() as u32;
+    if let Some(pending) = app.try_state::<Pending>() {
+        pending
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(requests);
+    }
+    if let Err(e) = (OpenRequested { count }).emit(app) {
+        tracing::warn!("could not emit open-requested: {e}");
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Returns the requests waiting to be opened, and forgets them.
+#[tauri::command]
+#[specta::specta]
+pub fn take_open_requests(pending: tauri::State<'_, Pending>) -> Vec<OpenRequest> {
+    std::mem::take(&mut *pending.0.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn link(s: &str) -> Option<OpenRequest> {
+        parse_link(&Url::parse(s).unwrap())
+    }
+
+    fn with(base: &str, key: &str, value: &str) -> Option<OpenRequest> {
+        parse_link(&Url::parse_with_params(base, [(key, value)]).unwrap())
+    }
+
+    #[test]
+    fn reads_open_links_with_absolute_paths_only() {
+        let abs = if cfg!(windows) { "C:\\code\\app" } else { "/code/app" };
+        assert_eq!(
+            with("arbor://open", "path", abs),
+            Some(OpenRequest::Open { path: abs.into() })
+        );
+        assert_eq!(link("arbor://open?path=code/app"), None);
+        assert_eq!(link("arbor://open"), None);
+    }
+
+    #[test]
+    fn reads_clone_links_for_network_remotes_only() {
+        for ok in [
+            "https://example.com/owner/repo.git",
+            "ssh://git@example.com/owner/repo.git",
+            "git@example.com:owner/repo.git",
+        ] {
+            assert_eq!(
+                with("arbor://clone", "url", ok),
+                Some(OpenRequest::Clone { url: ok.into() }),
+                "{ok}"
+            );
+        }
+        for bad in [
+            "file:///etc",
+            "ext::sh -c touch% /tmp/x",
+            "-uhelp",
+            "/local/repo",
+            "http://example.com/x",
+        ] {
+            assert_eq!(with("arbor://clone", "url", bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn ignores_other_links() {
+        assert_eq!(link("arbor://delete?path=/x"), None);
+        assert_eq!(link("https://open?path=/x"), None);
+    }
+
+    #[test]
+    fn reads_folders_and_links_from_arguments() {
+        let dir = std::env::temp_dir();
+        let args = vec![
+            "arbor".to_string(),
+            "--flag".into(),
+            ".".into(),
+            "no-such-folder-here".into(),
+            "arbor://clone?url=https%3A%2F%2Fexample.com%2Fr.git".into(),
+        ];
+        assert_eq!(
+            parse_args(&args, &dir),
+            vec![
+                OpenRequest::Open {
+                    path: dir.components().collect::<std::path::PathBuf>().to_string_lossy().into_owned()
+                },
+                OpenRequest::Clone {
+                    url: "https://example.com/r.git".into()
+                },
+            ]
+        );
+        let folder = Url::from_directory_path(&dir).unwrap();
+        assert!(matches!(from_url(&folder), Some(OpenRequest::Open { .. })));
+    }
+}

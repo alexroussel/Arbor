@@ -3,6 +3,7 @@
 mod commands;
 mod snap;
 mod state;
+mod launch;
 mod update;
 
 use tauri::Manager;
@@ -194,13 +195,15 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             update::updates_available,
             update::check_for_update,
             update::install_update,
+            launch::take_open_requests,
         ])
         .events(collect_events![
             OpEvent,
             RepoChanged,
             TerminalOutput,
             TerminalExit,
-            AiText
+            AiText,
+            launch::OpenRequested
         ])
 }
 
@@ -234,6 +237,12 @@ pub fn run() {
     export_bindings(&builder);
 
     tauri::Builder::default()
+        // First: a second launch (a folder from the file explorer, an `arbor://` link) hands
+        // its arguments to the running app instead of opening another window.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            launch::push(app, launch::parse_args(&args, std::path::Path::new(&cwd)));
+        }))
+        .manage(launch::Pending::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(builder.invoke_handler())
@@ -246,8 +255,18 @@ pub fn run() {
             }
             let config_dir = app.path().app_config_dir()?;
             app.manage(state::AppState::new(&config_dir)?);
+            let args: Vec<String> = std::env::args().collect();
+            let cwd = std::env::current_dir().unwrap_or_default();
+            launch::push(app.handle(), launch::parse_args(&args, &cwd));
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Arbor");
+        .build(tauri::generate_context!())
+        .expect("error while building Arbor")
+        .run(|_app, _event| {
+            // macOS hands folders ("Open With") and `arbor://` links to the running app.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                launch::push(_app, urls.iter().filter_map(launch::from_url).collect());
+            }
+        });
 }

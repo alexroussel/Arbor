@@ -14,13 +14,15 @@ import { RemoteRepoPicker } from "../integrations/RemoteRepoPicker";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Fills the URL, e.g. from an `arbor://clone` link. */
+  initialUrl?: string;
 }
 
-export function CloneDialog({ open, onOpenChange }: Props) {
+export function CloneDialog({ open, onOpenChange, initialUrl = "" }: Props) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const errorMessage = useErrorMessage();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialUrl);
   const [parent, setParent] = useState("");
   const [customName, setCustomName] = useState<string | null>(null);
   const [shallow, setShallow] = useState(false);

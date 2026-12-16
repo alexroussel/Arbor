@@ -1786,6 +1786,12 @@ async installUpdate(opId: string) : Promise<Result<null, IpcError>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Returns the requests waiting to be opened, and forgets them.
+ */
+async takeOpenRequests() : Promise<OpenRequest[]> {
+    return await TAURI_INVOKE("take_open_requests");
 }
 }
 
@@ -1795,12 +1801,14 @@ async installUpdate(opId: string) : Promise<Result<null, IpcError>> {
 export const events = __makeEvents__<{
 aiText: AiText,
 opEvent: OpEvent,
+openRequested: OpenRequested,
 repoChanged: RepoChanged,
 terminalExit: TerminalExit,
 terminalOutput: TerminalOutput
 }>({
 aiText: "ai-text",
 opEvent: "op-event",
+openRequested: "open-requested",
 repoChanged: "repo-changed",
 terminalExit: "terminal-exit",
 terminalOutput: "terminal-output"
@@ -2700,6 +2708,22 @@ export type OpStatus =
  * Aborted: the branch is back where it started.
  */
 "aborted"
+/**
+ * Something to open, as asked from outside the app.
+ */
+export type OpenRequest = 
+/**
+ * Open the repository in (or above) this folder.
+ */
+{ kind: "open"; path: string } | 
+/**
+ * Show the clone dialog filled with this URL. Nothing is cloned until the user confirms.
+ */
+{ kind: "clone"; url: string }
+/**
+ * Emitted as `open-requested` when new requests are waiting in `take_open_requests`.
+ */
+export type OpenRequested = { count: number }
 export type PartialOp = "stage" | "unstage" | "discard"
 export type PausedAction = "continue" | "skip" | "abort"
 /**

@@ -28,6 +28,9 @@ async function createTauriBackend(): Promise<Backend> {
     async onAiText(listener) {
       return events.aiText.listen((e) => listener(e.payload));
     },
+    async onOpenRequested(listener) {
+      return events.openRequested.listen((e) => listener(e.payload));
+    },
   };
 }
 
@@ -43,6 +46,10 @@ export function getBackend(): Promise<Backend> {
           createMockBackend({
             gitMissing: params.has("mock-git-missing"),
             large: params.has("mock-large"),
+            // `?mock-clone=<url>` plays an `arbor://clone` link received at startup.
+            openRequests: params.has("mock-clone")
+              ? [{ kind: "clone", url: params.get("mock-clone") ?? "" }]
+              : [],
           }),
         )
       : createTauriBackend();
