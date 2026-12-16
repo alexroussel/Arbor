@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Open with Arbor" in the File Explorer menu of folders and of a folder's background.
-     [#Path] is the main executable, declared by the bundler's main.wxs. -->
+     [INSTALLDIR]arbor.exe is the main executable installed by the bundler. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="ExplorerMenu" Guid="{17642926-DB23-4F50-91A2-01FF266A0E1C}">
         <RegistryKey Root="HKCR" Key="Directory\shell\Arbor">
           <RegistryValue Type="string" Value="Open with Arbor" KeyPath="yes" />
-          <RegistryValue Name="Icon" Type="string" Value="&quot;[#Path]&quot;,0" />
+          <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLDIR]arbor.exe&quot;,0" />
         </RegistryKey>
         <RegistryKey Root="HKCR" Key="Directory\shell\Arbor\command">
-          <RegistryValue Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;" />
+          <RegistryValue Type="string" Value="&quot;[INSTALLDIR]arbor.exe&quot; &quot;%1&quot;" />
         </RegistryKey>
         <RegistryKey Root="HKCR" Key="Directory\Background\shell\Arbor">
           <RegistryValue Type="string" Value="Open with Arbor" />
-          <RegistryValue Name="Icon" Type="string" Value="&quot;[#Path]&quot;,0" />
+          <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLDIR]arbor.exe&quot;,0" />
         </RegistryKey>
         <RegistryKey Root="HKCR" Key="Directory\Background\shell\Arbor\command">
-          <RegistryValue Type="string" Value="&quot;[#Path]&quot; &quot;%V&quot;" />
+          <RegistryValue Type="string" Value="&quot;[INSTALLDIR]arbor.exe&quot; &quot;%V&quot;" />
         </RegistryKey>
       </Component>
     </DirectoryRef>
