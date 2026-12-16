@@ -1034,6 +1034,50 @@ pub async fn agent_clis() -> IpcResult<Vec<arbor_core::agents::AgentCli>> {
     blocking(|| Ok(arbor_core::agents::detect())).await
 }
 
+/// The user's global git identity (`user.name`, `user.email`), for the first-run screen.
+#[tauri::command]
+#[specta::specta]
+pub async fn global_identity(
+    state: State<'_, AppState>,
+) -> IpcResult<arbor_core::onboarding::GitIdentity> {
+    let git = state.git.clone();
+    blocking(move || arbor_core::onboarding::global_identity(&git, None)).await
+}
+
+/// Writes the global git identity (`git config --global`).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_global_identity(
+    state: State<'_, AppState>,
+    name: String,
+    email: String,
+) -> IpcResult<arbor_core::onboarding::GitIdentity> {
+    let git = state.git.clone();
+    blocking(move || {
+        arbor_core::onboarding::set_global_identity(&git, None, &name, &email)?;
+        arbor_core::onboarding::global_identity(&git, None)
+    })
+    .await
+}
+
+/// Builds (or finds) the guided tour's demo repository in the app data folder and opens it.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_demo_repository(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> IpcResult<RepoInfo> {
+    use tauri::Manager;
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(internal)?
+        .join("orchard-demo");
+    let git = state.git.clone();
+    let path = blocking(move || arbor_core::onboarding::create_demo(&git, &dir)).await?;
+    open_repository(state, path.to_string_lossy().into_owned()).await
+}
+
 /// The agent sessions started from the repository, with the live state of each.
 #[tauri::command]
 #[specta::specta]

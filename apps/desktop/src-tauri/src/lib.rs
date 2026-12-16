@@ -14,6 +14,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             commands::git_info,
+            commands::global_identity,
+            commands::set_global_identity,
+            commands::open_demo_repository,
             commands::list_recent_repos,
             commands::remove_recent_repo,
             commands::set_recent_repo_pinned,

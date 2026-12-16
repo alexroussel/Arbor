@@ -336,6 +336,8 @@ export function createMockBackend(
     "lumen-api": "Client work",
     "orbit-mobile": "Client work",
   };
+  // Global git identity: unset, so the first-run screen asks for it.
+  let identity: { name: string | null; email: string | null } = { name: null, email: null };
   let recent: RecentRepo[] = recentFixture.map(({ lastOpenedAgoMin, ...r }) => ({
     ...r,
     lastOpened: now - lastOpenedAgoMin * 60_000,
@@ -992,6 +994,26 @@ export function createMockBackend(
     async setRecentRepoPinned(path, pinned) {
       recent = recent.map((r) => (r.path === path ? { ...r, pinned } : r));
       return ok(null);
+    },
+    async globalIdentity() {
+      await delay(latency);
+      return ok({ ...identity });
+    },
+    async setGlobalIdentity(name, email) {
+      await delay(latency);
+      if (!name.trim() || !/^[^<>\s]+@[^<>\s]+$/.test(email.trim()))
+        return err(
+          "invalid_input",
+          "invalid input: a git identity needs a name and an email address",
+        );
+      identity = { name: name.trim(), email: email.trim() };
+      return ok({ ...identity });
+    },
+    async openDemoRepository() {
+      await delay(latency * 4);
+      const info = repoInfo("/home/demo/.local/share/arbor/orchard-demo");
+      remember(info);
+      return ok(info);
     },
     async openRepository(path) {
       await delay(latency);

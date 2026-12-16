@@ -10,6 +10,39 @@ export const commands = {
 async gitInfo() : Promise<GitInfo> {
     return await TAURI_INVOKE("git_info");
 },
+/**
+ * The user's global git identity (`user.name`, `user.email`), for the first-run screen.
+ */
+async globalIdentity() : Promise<Result<GitIdentity, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("global_identity") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes the global git identity (`git config --global`).
+ */
+async setGlobalIdentity(name: string, email: string) : Promise<Result<GitIdentity, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_global_identity", { name, email }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Builds (or finds) the guided tour's demo repository in the app data folder and opens it.
+ */
+async openDemoRepository() : Promise<Result<RepoInfo, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_demo_repository") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listRecentRepos() : Promise<Result<RecentRepo[], IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_recent_repos") };
@@ -2221,6 +2254,10 @@ path: string;
  * Its contents, to paste into the hosting service.
  */
 publicKey: string }
+/**
+ * `user.name` and `user.email` from the user's global git configuration.
+ */
+export type GitIdentity = { name: string | null; email: string | null }
 export type GitInfo = { 
 /**
  * `None` when git was not found.
