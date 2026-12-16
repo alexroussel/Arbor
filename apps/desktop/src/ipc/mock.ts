@@ -14,6 +14,8 @@ import type {
   ModelSuggestion,
   AiText,
   AiRequest,
+  AgentCard,
+  AgentSession,
   ComposeUnit,
   ComposedCommit,
   MergeRegion,
@@ -405,6 +407,90 @@ export function createMockBackend(
       changes: 3,
     },
   ];
+  // Three agent sessions at work, each in a worktree of its own.
+  const agentNow = Date.now();
+  const agentWorktree = (branch: string, changes: number): Worktree => ({
+    path: `/home/demo/code/aurora-web-${branch.replace(/\//g, "-")}`,
+    name: `aurora-web-${branch.replace(/\//g, "-")}`,
+    branch,
+    head: demoRows[graphFixture.headRow ?? 0]?.sha ?? null,
+    isMain: false,
+    isCurrent: false,
+    locked: false,
+    prunable: false,
+    changes,
+  });
+  const agentSession = (
+    id: number,
+    branch: string,
+    title: string,
+    agent: string,
+    issue: string | null,
+    minutes: number,
+  ): AgentSession => ({
+    id,
+    repo: "",
+    worktree: agentWorktree(branch, 0).path,
+    branch,
+    base: "main",
+    title,
+    agent,
+    issue,
+    statusHooks: agent === "claude",
+    created: agentNow - minutes * 60_000,
+  });
+  let agentCards: AgentCard[] = [
+    {
+      session: agentSession(
+        3,
+        "agent/offline-sync",
+        "Keep tasks edited offline",
+        "claude",
+        "28",
+        14,
+      ),
+      exists: true,
+      changes: 6,
+      ahead: 2,
+      behind: 0,
+      lastCommit: "feat(sync): queue edits made offline",
+      lastCommitAt: agentNow - 4 * 60_000,
+      status: { state: "working", at: agentNow - 8_000 },
+    },
+    {
+      session: agentSession(
+        2,
+        "agent/due-reminders",
+        "Remind me before a task is due",
+        "claude",
+        "33",
+        41,
+      ),
+      exists: true,
+      changes: 0,
+      ahead: 3,
+      behind: 1,
+      lastCommit: "feat(tasks): notify one hour before the due date",
+      lastCommitAt: agentNow - 12 * 60_000,
+      status: { state: "waiting", at: agentNow - 95_000 },
+    },
+    {
+      session: agentSession(1, "agent/csv-export", "Export tasks as CSV", "codex", "40", 130),
+      exists: true,
+      changes: 2,
+      ahead: 1,
+      behind: 2,
+      lastCommit: "feat(export): download the task list as CSV",
+      lastCommitAt: agentNow - 70 * 60_000,
+      status: null,
+    },
+  ];
+  worktrees.push(
+    agentWorktree("agent/offline-sync", 6),
+    agentWorktree("agent/due-reminders", 0),
+    agentWorktree("agent/csv-export", 2),
+  );
+  let nextAgentId = 4;
   let submodules: Submodule[] = [
     {
       path: "vendor/icons",
@@ -1883,6 +1969,104 @@ export function createMockBackend(
         changes: 0,
       });
       return ok(request.path);
+    },
+    async agentClis() {
+      await delay(latency / 3);
+      return ok([
+        {
+          id: "claude",
+          name: "Claude Code",
+          program: "/usr/local/bin/claude",
+          statusHooks: true,
+        },
+        { id: "codex", name: "Codex CLI", program: "/usr/local/bin/codex", statusHooks: false },
+        {
+          id: "opencode",
+          name: "OpenCode",
+          program: "/usr/local/bin/opencode",
+          statusHooks: false,
+        },
+      ]);
+    },
+    async agentSessions(path) {
+      await delay(latency / 3);
+      return ok(
+        agentCards.map((c) => {
+          const w = worktrees.find((x) => x.path === c.session.worktree);
+          return {
+            ...c,
+            session: { ...c.session, repo: path },
+            exists: !!w,
+            changes: w?.changes ?? 0,
+          };
+        }),
+      );
+    },
+    async createAgentSession(path, request) {
+      await delay(latency);
+      if (!request.title.trim()) return err("invalid_input", "a session needs a short title");
+      if (worktrees.some((w) => w.branch === request.branch))
+        return err(
+          "git_failed",
+          `git exited with status 128: fatal: a branch named '${request.branch}' already exists`,
+        );
+      const w = agentWorktree(request.branch, 0);
+      worktrees.push(w);
+      worktreeParent.set(w.path, path);
+      const session: AgentSession = {
+        id: nextAgentId++,
+        repo: path,
+        worktree: w.path,
+        branch: request.branch,
+        base: request.base ?? "main",
+        title: request.title.trim(),
+        agent: request.agent,
+        issue: request.issue,
+        statusHooks: request.statusHooks,
+        created: Date.now(),
+      };
+      agentCards = [
+        {
+          session,
+          exists: true,
+          changes: 0,
+          ahead: 0,
+          behind: 0,
+          lastCommit: null,
+          lastCommitAt: null,
+          status: request.statusHooks ? { state: "ready", at: Date.now() } : null,
+        },
+        ...agentCards,
+      ];
+      return ok(session);
+    },
+    async agentLaunch(id) {
+      await delay(latency / 3);
+      const c = agentCards.find((x) => x.session.id === id);
+      if (!c) return err("invalid_input", `no agent session ${id}`);
+      return ok({
+        cwd: c.session.worktree,
+        program: `/usr/local/bin/${c.session.agent}`,
+        settings: c.session.statusHooks
+          ? `/home/demo/code/aurora-web/.git/worktrees/${nameOf(c.session.worktree)}/arbor-claude-settings.json`
+          : null,
+      });
+    },
+    async removeAgentSession(_path, id, removeWorktree) {
+      await delay(latency / 2);
+      const c = agentCards.find((x) => x.session.id === id);
+      if (!c) return err("invalid_input", `no agent session ${id}`);
+      if (removeWorktree) {
+        const w = worktrees.find((x) => x.path === c.session.worktree);
+        if (w && w.changes > 0)
+          return err(
+            "git_failed",
+            `git exited with status 128: fatal: '${w.path}' contains modified or untracked files, use --force to delete it`,
+          );
+        worktrees = worktrees.filter((x) => x.path !== c.session.worktree);
+      }
+      agentCards = agentCards.filter((x) => x.session.id !== id);
+      return ok(null);
     },
     async removeWorktree(_path, worktreePath) {
       await delay(latency / 2);

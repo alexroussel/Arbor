@@ -12,7 +12,19 @@ const BLUE = "\x1b[34m";
 const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
 
+const AGENTS = ["claude", "codex", "gemini", "opencode", "aider", "amp", "cursor-agent"];
+
 function answer(line: string): string | null {
+  // An agent CLI started by its path: `& '/usr/local/bin/claude' …` or `'/…/codex' …`.
+  const program = /^(?:&\s*)?['"]?([^'"\s]+)/.exec(line.trim())?.[1] ?? "";
+  const agent = AGENTS.find((a) => program === a || program.endsWith(`/${a}`));
+  if (agent)
+    return [
+      `${BLUE}●${RESET} ${agent} (mock) is ready in this worktree.`,
+      `  Type a request, or ${GREEN}/exit${RESET} to leave.`,
+    ].join("\r\n");
+  if (/^(pnpm|npm|yarn|bun) (install|i)\b/.test(line.trim()))
+    return `Packages: +412\r\n${GREEN}Done in 2.4s${RESET}`;
   const [cmd, ...args] = line.trim().split(/\s+/);
   const sub = args[0];
   if (!cmd) return "";

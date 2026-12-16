@@ -1027,6 +1027,117 @@ pub async fn add_worktree(
     .await
 }
 
+/// Agent CLIs installed on this machine.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_clis() -> IpcResult<Vec<arbor_core::agents::AgentCli>> {
+    blocking(|| Ok(arbor_core::agents::detect())).await
+}
+
+/// The agent sessions started from the repository, with the live state of each.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_sessions(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<arbor_core::agents::AgentCard>> {
+    let sessions = state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .agent_sessions(&arbor_core::agents::repo_key(&path))?;
+    let git = state.git.clone();
+    blocking(move || {
+        let repo = PathBuf::from(path);
+        let list = worktree::list(&git, &repo)?;
+        Ok(sessions
+            .into_iter()
+            .map(|s| arbor_core::agents::card(&git, &repo, s, &list))
+            .collect())
+    })
+    .await
+}
+
+/// Creates an agent session: its worktree on a new branch, and the status hooks if asked.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_agent_session(
+    state: State<'_, AppState>,
+    path: String,
+    request: arbor_core::agents::NewAgentSession,
+) -> IpcResult<arbor_core::agents::AgentSession> {
+    let r = request.clone();
+    let created = write(&state, &path, move |git, repo| {
+        arbor_core::agents::create(git, repo, &r)
+    })
+    .await?;
+    let session = arbor_core::agents::AgentSession {
+        id: 0,
+        repo: arbor_core::agents::repo_key(&path),
+        worktree: created.worktree,
+        branch: request.branch,
+        base: created.base,
+        title: request.title.trim().to_string(),
+        agent: request.agent,
+        issue: request.issue,
+        status_hooks: request.status_hooks,
+        created: 0,
+    };
+    Ok(state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .add_agent_session(&session)?)
+}
+
+/// How to start a session's agent: the program found on PATH and its settings file.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_launch(
+    state: State<'_, AppState>,
+    id: u32,
+) -> IpcResult<arbor_core::agents::AgentLaunch> {
+    let session = state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .agent_session(id)?
+        .ok_or_else(|| arbor_core::Error::InvalidInput(format!("no agent session {id}")))?;
+    let git = state.git.clone();
+    blocking(move || arbor_core::agents::launch(&git, &session)).await
+}
+
+/// Forgets an agent session; with `remove_worktree`, removes its worktree first (git
+/// refuses when it holds unsaved work). The branch and its commits always stay.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_agent_session(
+    state: State<'_, AppState>,
+    path: String,
+    id: u32,
+    remove_worktree: bool,
+) -> IpcResult<()> {
+    let session = state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .agent_session(id)?
+        .filter(|s| s.repo == arbor_core::agents::repo_key(&path))
+        .ok_or_else(|| arbor_core::Error::InvalidInput(format!("no agent session {id}")))?;
+    if remove_worktree {
+        write(&state, &path, move |git, repo| {
+            arbor_core::agents::remove_worktree(git, repo, &session)
+        })
+        .await?;
+    }
+    state
+        .store
+        .lock()
+        .expect("store poisoned")
+        .delete_agent_session(id)?;
+    Ok(())
+}
+
 /// Removes a clean linked worktree (git refuses when it holds unsaved work).
 #[tauri::command]
 #[specta::specta]

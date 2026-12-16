@@ -227,6 +227,62 @@ async listWorktrees(path: string) : Promise<Result<Worktree[], IpcError>> {
 }
 },
 /**
+ * Agent CLIs installed on this machine.
+ */
+async agentClis() : Promise<Result<AgentCli[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_clis") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The agent sessions started from the repository, with the live state of each.
+ */
+async agentSessions(path: string) : Promise<Result<AgentCard[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_sessions", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Creates an agent session: its worktree on a new branch, and the status hooks if asked.
+ */
+async createAgentSession(path: string, request: NewAgentSession) : Promise<Result<AgentSession, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_agent_session", { path, request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * How to start a session's agent: the program found on PATH and its settings file.
+ */
+async agentLaunch(id: number) : Promise<Result<AgentLaunch, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_launch", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Forgets an agent session; with `remove_worktree`, removes its worktree first (git
+ * refuses when it holds unsaved work). The branch and its commits always stay.
+ */
+async removeAgentSession(path: string, id: number, removeWorktree: boolean) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_agent_session", { path, id, removeWorktree }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Creates a linked worktree; returns its absolute path.
  */
 async addWorktree(path: string, request: AddWorktree) : Promise<Result<string, IpcError>> {
@@ -1695,6 +1751,99 @@ branch: string;
  */
 create: boolean; start: string | null }
 /**
+ * A session with the live state of its worktree, for the Agents view.
+ */
+export type AgentCard = { session: AgentSession; 
+/**
+ * `false` when the worktree folder is gone.
+ */
+exists: boolean; 
+/**
+ * Uncommitted files in the worktree.
+ */
+changes: number; 
+/**
+ * Commits on the branch that its base does not have, and the reverse.
+ */
+ahead: number; behind: number; 
+/**
+ * Summary of the branch's last commit.
+ */
+lastCommit: string | null; 
+/**
+ * Unix time in milliseconds of the last commit on the branch.
+ */
+lastCommitAt: number | null; status: AgentStatus | null }
+/**
+ * A coding agent command-line tool Arbor knows how to start.
+ */
+export type AgentCli = { 
+/**
+ * Stable id: the program name (`claude`, `codex`…).
+ */
+id: string; name: string; 
+/**
+ * Absolute path of the program found on PATH.
+ */
+program: string; 
+/**
+ * Reports its state through hooks (Claude Code only).
+ */
+statusHooks: boolean }
+/**
+ * How to start a session's agent again: its program and, with hooks, the settings file.
+ */
+export type AgentLaunch = { cwd: string; program: string; settings: string | null }
+/**
+ * One agent session, as remembered by Arbor.
+ */
+export type AgentSession = { id: number; 
+/**
+ * The repository the session was started from.
+ */
+repo: string; worktree: string; branch: string; 
+/**
+ * Where the branch started (a branch name or a commit).
+ */
+base: string; title: string; 
+/**
+ * Id of the agent CLI ([`AgentCli::id`]).
+ */
+agent: string; 
+/**
+ * Issue key the session works on, if started from an issue.
+ */
+issue: string | null; statusHooks: boolean; 
+/**
+ * Unix time in milliseconds.
+ */
+created: number }
+/**
+ * State reported by the agent's hooks.
+ */
+export type AgentState = 
+/**
+ * Started, no prompt yet.
+ */
+"ready" | "working" | 
+/**
+ * Needs the user: a permission to grant or a question to answer.
+ */
+"waiting" | 
+/**
+ * Finished its turn.
+ */
+"done" | 
+/**
+ * The agent exited.
+ */
+"ended"
+export type AgentStatus = { state: AgentState; 
+/**
+ * When the hook last wrote it, Unix time in milliseconds.
+ */
+at: number }
+/**
  * Text written by the model.
  */
 export type AiAnswer = { 
@@ -2396,6 +2545,14 @@ fits: boolean;
  * The one to pick: the largest that fits.
  */
 recommended: boolean }
+/**
+ * What the user asks for in the "New agent session" dialog.
+ */
+export type NewAgentSession = { title: string; branch: string; 
+/**
+ * Start point; the current branch (or HEAD) when `None`.
+ */
+base: string | null; agent: string; statusHooks: boolean; issue: string | null }
 /**
  * What to open: `head` is a branch of the same repository, already pushed.
  */
