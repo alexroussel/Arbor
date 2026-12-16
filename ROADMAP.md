@@ -258,7 +258,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] First-run onboarding: language, theme, Git identity, git & SSH detection, optional
       provider sign-in, 5–7 step guided tour on a generated demo repo
 - [x] Learning mode: richer explanations, animated diagrams, equivalent git command shown
-- [ ] Human error messages for common git errors + fix button
+- [x] Human error messages for common git errors + fix button
 - [ ] Accessibility: full keyboard nav, visible focus, screen-reader panels (parallel
       accessible list for the graph), AA contrast
 - [ ] Performance budgets enforced in CI (open time, memory < 400 MB on 100k, binary < 40 MB)

@@ -602,3 +602,24 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   every diagram is consistent, not that every operation has a lesson. Commands are
   equivalents, not a log: options Arbor adds for its own needs (`--progress`, `-q`) are
   left out.
+
+## ADR-043 — Recognized git failures: plain words and a one-click fix
+
+- **Context**: Phase 5 asks for human error messages for common git errors, with a fix
+  button. Until now a failed command showed "Git reported an error." and git's last line.
+- **Decision**: `arbor_core::diagnose` reads a failed git's output (git runs with
+  `LC_ALL=C`, so its messages are stable English) and names the problem: local or
+  untracked changes a checkout would overwrite, a leftover `index.lock`, unresolved
+  conflicts, no identity, a branch that exists, a detached HEAD, nothing to commit, an
+  unknown SSH host key, an unreachable server, a missing remote repository, a missing
+  Git LFS, a folder owned by another user, a path that matches nothing. The IPC error
+  carries it as an optional `problem`; the frontend turns it into a sentence that says
+  what happened and what to do. A fix button is offered only where the fix is safe and
+  reversible: stash the changes (untracked files included), remove an `index.lock`
+  older than 10 seconds, reopen the first-run setup for the identity, add the folder to
+  `safe.directory`, open the Git LFS website. Fixes never retry the failed operation: the
+  user does, once they have read what changed. When git prints nothing on stderr, the
+  error now carries its stdout ("nothing to commit" goes there).
+- **Consequences**: recognizing a problem depends on git's wording; an unrecognized
+  failure keeps the previous message, so a wording change in a future git only loses
+  the explanation. The integration tests make git fail for real wherever a fixture can.
