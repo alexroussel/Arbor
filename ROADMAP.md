@@ -268,9 +268,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ## Phase 6 — Distribution
 
-- [ ] Installers: `.dmg` (Universal, aarch64, x86_64), NSIS `.exe` + `.msi` (x64, ARM64),
+- [x] Installers: `.dmg` (Universal, aarch64, x86_64), NSIS `.exe` + `.msi` (x64, ARM64),
       AppImage, `.deb`, `.rpm` (x64, aarch64), Flatpak (bonus)
-- [ ] Auto-update via Tauri updater + GitHub Releases, signed updates
+- [x] Auto-update via Tauri updater + GitHub Releases, signed updates
 - [ ] Code-signing docs (Apple notarization, Windows signing) with CI secrets; unsigned dev builds still work
 - [ ] `arbor://` URL scheme; "Open with Arbor" in file explorers
 - [ ] `CONTRIBUTING.md`, MIT license, third-party license list (`cargo about` + `license-checker`)

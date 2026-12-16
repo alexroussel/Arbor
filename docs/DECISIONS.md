@@ -693,3 +693,27 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: the pop-up was checked on Windows; the macOS menu bar and Linux were
   not tried on a machine yet. Menu entries are a fixed selection; commands that only make
   sense in context stay in context menus and the command palette.
+
+## ADR-047 — Installers from one release workflow; updates signed and checked on request
+
+- **Context**: Phase 6 asks for installers on every platform and auto-update through the
+  Tauri updater and GitHub Releases, with signed updates. The project rule is that no
+  network request happens without an explicit user action.
+- **Decision**: `release.yml` builds every installer with `tauri-action` on native runners:
+  `.dmg` for Apple silicon, Intel and Universal; NSIS `.exe` and `.msi` for Windows x64 and
+  ARM64; AppImage, `.deb` and `.rpm` for Linux x64 and aarch64. A `v*` tag attaches them
+  to a draft release; a manual run keeps them as workflow artifacts. Flatpak (a bonus) is
+  left out: it needs a manifest kept in a separate Flathub repository. Updates use the
+  Tauri updater plugin behind three app commands (whether this build updates, check,
+  install) so the web view gets no updater permission and the mock can play the flow.
+  The updater is configured at release time only, when the repository holds the private
+  key (secret) and the public key (variable): development builds and forks without the
+  key report updates as unavailable instead of failing. An update is checked only from
+  Help > Check for updates or the Preferences button, or at startup once the user turns
+  on "Check for updates at startup" (off by default). A newer version opens a dialog with
+  its release notes; installing downloads it, verifies its signature, installs it and
+  restarts. Installed apps read `latest.json` from the latest published release, so a
+  draft release reaches nobody until it is published.
+- **Consequences**: users who keep the startup check off must ask for updates themselves.
+  Losing the private key means existing installs can no longer be updated; the key
+  setup is documented in `docs/signing.md`.
