@@ -25,6 +25,8 @@
 
 ## Download
 
+Get the installer for your system from **[the download page](https://alexroussel.github.io/Arbor/)**, or pick a file below.
+
 <p>
   <a href="https://github.com/alexroussel/Arbor/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Windows-.exe%20%C2%B7%20.msi-0078d4?style=for-the-badge" /></a>
   <a href="https://github.com/alexroussel/Arbor/releases/latest"><img alt="Download for macOS" src="https://img.shields.io/badge/macOS-.dmg-111827?style=for-the-badge" /></a>

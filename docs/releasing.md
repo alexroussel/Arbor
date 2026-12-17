@@ -35,6 +35,10 @@ publishes the GitHub Release on its own (ADR-053); nothing is uploaded by hand.
      `-` (`1.0.0-beta.1`) is published as a pre-release, which the updater and the README's
      download buttons skip.
 
+Once published, the release workflow also rebuilds the
+[download page](https://alexroussel.github.io/Arbor/) (`site/`, ADR-054), which then
+links to the new files. A pre-release leaves it unchanged.
+
 ## What a release contains
 
 | System  | Files                                                                    |

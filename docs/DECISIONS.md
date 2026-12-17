@@ -832,3 +832,18 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   a `-` become pre-releases. The steps are in `docs/releasing.md`.
 - **Consequences**: a release is all or nothing; a failed build leaves no partial release
   behind. Fixing a published release means a new patch version.
+
+## ADR-054 — A static download page on GitHub Pages
+
+- **Context**: the README is written for developers; people who only want the app need one
+  page that offers the right installer for their system and explains the first-run
+  warnings of unsigned builds.
+- **Decision**: `site/index.html` is one self-contained HTML file (inline CSS, a small
+  script, no framework, no external font or request) published to GitHub Pages by
+  `.github/workflows/pages.yml`. `scripts/site/build.mjs` fills in the version and
+  repository of the latest release, copies the README media, and fails if the page links
+  to a file the release does not contain. The release workflow starts the page workflow
+  once a release is published; changes to the page or the media on `main` redeploy it.
+  The main button detects the system and processor in the browser; nothing is tracked.
+- **Consequences**: download links point at the exact files of a tag, so a renamed build
+  breaks the page build instead of a visitor's download. Pre-releases are never offered.
