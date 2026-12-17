@@ -20,7 +20,8 @@
     "licenses": "node scripts/licenses.mjs",
     "media": "node scripts/screenshots/media.mjs",
     "release": "node scripts/release/version.mjs",
-    "test:scripts": "node --test \"scripts/**/*.test.mjs\""
+    "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
+    "site": "node scripts/site/build.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1",
