@@ -333,12 +333,10 @@ pub fn prune_backups(git: &Git, repo: &Path) -> Result<usize> {
     let cutoff = now_secs().saturating_sub(BACKUP_RETENTION_SECS);
     let mut removed = 0;
     for name in out.stdout.lines() {
-        let ts = name
-            .rsplit('-')
-            .next()
-            .and_then(|t| t.parse::<u64>().ok())
-            .unwrap_or(u64::MAX);
-        if ts < cutoff {
+        let short = name.strip_prefix(BACKUP_PREFIX).unwrap_or(name);
+        // Composer points carry milliseconds; a name without a time is kept.
+        let (_, _, ts) = crate::recovery::parse_name(short);
+        if ts != 0 && ts < cutoff {
             git.command(["update-ref", "-d", name]).cwd(repo).run()?;
             removed += 1;
         }

@@ -128,6 +128,12 @@ fn prune_removes_only_old_backups() {
     let f = repo_with_history();
     let head = f.head();
     f.git(&["update-ref", "refs/arbor/backup/discard-1000", &head]);
+    // An old composer point, named in milliseconds.
+    f.git(&[
+        "update-ref",
+        "refs/arbor/backup/compose-1000000000000",
+        &head,
+    ]);
     let fresh = format!(
         "refs/arbor/backup/discard-{}",
         std::time::SystemTime::now()
@@ -136,7 +142,7 @@ fn prune_removes_only_old_backups() {
             .as_secs()
     );
     f.git(&["update-ref", &fresh, &head]);
-    assert_eq!(status::prune_backups(&git(), f.path()).unwrap(), 1);
+    assert_eq!(status::prune_backups(&git(), f.path()).unwrap(), 2);
     let left = f.git(&["for-each-ref", "--format=%(refname)", "refs/arbor/"]);
     assert_eq!(left.trim(), fresh);
 }
