@@ -731,10 +731,14 @@ export function GraphView(props: Props) {
                   if (c === "graph") return <div key={c} />;
                   if (c === "refs") {
                     return (
-                      <div key={c} className="flex min-w-0 items-center gap-1 px-1.5">
+                      <div
+                        key={c}
+                        className="flex min-w-0 items-center gap-1 overflow-hidden px-1.5"
+                      >
                         {refs && row && (
+                          // Branch names keep their room; worktree chips shrink first.
                           <span
-                            className="flex min-w-0"
+                            className="flex max-w-full min-w-0 shrink-0"
                             onMouseEnter={() => setHoverColor(row.color)}
                             onMouseLeave={() => setHoverColor(null)}
                           >
@@ -754,13 +758,13 @@ export function GraphView(props: Props) {
                           worktreeWip?.get(row.sha)?.map((w) => (
                             <span
                               key={w.path}
-                              className="flex shrink-0 items-center gap-1 rounded-[4px] border border-dashed border-fg-3 px-1.5 text-[0.846rem] text-fg-1"
+                              className="flex min-w-0 items-center gap-1 rounded-[4px] border border-dashed border-fg-3 px-1.5 text-[0.846rem] text-fg-1"
                               style={{ height: Math.min(20, rowHeight - 6) }}
                               title={`${w.path}
 ${t("worktrees.changes", { count: w.changes })}`}
                             >
-                              <FolderGit2 size={12} className="text-fg-2" />
-                              <span className="max-w-32 truncate">
+                              <FolderGit2 size={12} className="shrink-0 text-fg-2" />
+                              <span className="max-w-32 min-w-0 truncate">
                                 {t("worktrees.wip", { name: w.name })}
                               </span>
                               <span className="tabular-nums text-warning">{w.changes}</span>
