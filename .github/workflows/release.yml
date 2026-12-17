@@ -207,6 +207,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # To start the download page workflow once the release is out.
+      actions: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,3 +232,10 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/files/* \
             --verify-tag --title "Arbor $GITHUB_REF_NAME" \
             --notes-file "$RUNNER_TEMP/release/notes.md" "${flags[@]}"
+
+      - name: Update the download page
+        # A pre-release is not offered there.
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
