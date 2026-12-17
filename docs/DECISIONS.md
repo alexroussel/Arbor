@@ -813,3 +813,22 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   forever.
 - **Consequences**: recovering never needs a conflict resolution step; the user applies
   the restored stash or checks out the branch when ready.
+
+## ADR-053 — A tag publishes the whole release from one job
+
+- **Context**: the release workflow built every installer, but each of the seven build
+  jobs attached its files to a draft release on its own. Parallel jobs could open
+  duplicate drafts and overwrite each other's `latest.json`, a draft never becomes
+  `releases/latest` (where the README's buttons and the updater look), and nothing kept
+  the version of the three files that carry it in step with the tag.
+- **Decision**: `pnpm run release <version>` sets the version in `Cargo.toml`,
+  `tauri.conf.json`, `apps/desktop/package.json` and `Cargo.lock`, commits and tags
+  `v<version>` on a clean `main`; the maintainer pushes. On the tag, the workflow first
+  checks that the tag matches the files, builds every target as workflow artifacts only,
+  then a single publish job, run when all builds succeeded, gathers the installers, names
+  each macOS update bundle after its processor, writes `latest.json` itself (failing unless
+  all six updater platforms are signed), `SHA256SUMS.txt` and notes made from the `feat`,
+  `fix` and `perf` commits since the previous tag, and publishes the release. Versions with
+  a `-` become pre-releases. The steps are in `docs/releasing.md`.
+- **Consequences**: a release is all or nothing; a failed build leaves no partial release
+  behind. Fixing a published release means a new patch version.

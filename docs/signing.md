@@ -104,10 +104,11 @@ whose signature does not match.
    gh variable set UPDATER_PUBKEY --body (Get-Content -Raw "$HOME\.tauri\arbor\arbor-updater.key.pub").Trim()
    ```
 
-3. Push a `v*` tag. The workflow builds the installers with the updater enabled, signs the
-   update bundles and attaches them with `latest.json` to a draft release. Publishing the
-   release makes it the one installed apps are offered: they read
-   `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`.
+3. Release as described in [releasing.md](releasing.md). The workflow builds the
+   installers with the updater enabled, signs the update bundles and publishes them with
+   `latest.json`. Installed apps read
+   `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`, so they are
+   offered the newest release that is not a pre-release.
 
 Installed apps look for updates only when the user chooses Help > Check for updates, or
 after turning on "Check for updates at startup" in Preferences > General.

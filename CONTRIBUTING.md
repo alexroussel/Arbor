@@ -75,6 +75,11 @@ For an interface change, add a screenshot (dark theme) to the pull request.
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/), small and
 atomic: `feat(graph): …`, `fix(staging): …`, `docs: …`, `chore(ci): …`.
 
+## Releases
+
+Maintainers release with `pnpm run release <version>` and a tag push: see
+[docs/releasing.md](docs/releasing.md).
+
 ## Licenses
 
 Arbor is under the [MIT license](LICENSE). The software it ships and their licenses are
