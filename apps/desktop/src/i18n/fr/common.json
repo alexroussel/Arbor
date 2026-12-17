@@ -1966,7 +1966,7 @@
   "licenses": {
     "open": "Licences tierces",
     "title": "Licences tierces",
-    "missing": "Cette liste est écrite quand Arbor est compilé pour une release. Dans une copie de développement, lancez pnpm licenses pour la créer."
+    "missing": "Cette liste est écrite quand Arbor est compilé pour une release. Dans une copie de développement, lancez pnpm run licenses pour la créer."
   },
   "recovery": {
     "open": "Points de restauration…",

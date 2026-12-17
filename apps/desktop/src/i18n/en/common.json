@@ -1966,7 +1966,7 @@
   "licenses": {
     "open": "Third-party licenses",
     "title": "Third-party licenses",
-    "missing": "This list is written when Arbor is built for release. In a development checkout, run pnpm licenses to create it."
+    "missing": "This list is written when Arbor is built for release. In a development checkout, run pnpm run licenses to create it."
   },
   "recovery": {
     "open": "Restore points…",

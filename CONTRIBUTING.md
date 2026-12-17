@@ -51,7 +51,7 @@ pnpm fixtures        # test repositories in target/fixtures/
 - **Destructive operations** create a restore point first; force pushes use
   `--force-with-lease`.
 - **No telemetry**, and no network request without an explicit user action.
-- **Dependencies** must be under a license we can ship (`pnpm licenses --check`).
+- **Dependencies** must be under a license we can ship (`pnpm run licenses --check`).
 - **Design**: no assets, names or text from other Git clients; icons come from Lucide or
   are drawn for Arbor.
 - An open design question: choose the simplest option for the user and record it as an
@@ -78,5 +78,5 @@ atomic: `feat(graph): …`, `fix(staging): …`, `docs: …`, `chore(ci): …`.
 ## Licenses
 
 Arbor is under the [MIT license](LICENSE). The software it ships and their licenses are
-listed in Help > Third-party licenses; `pnpm licenses` writes that list to
+listed in Help > Third-party licenses; `pnpm run licenses` writes that list to
 `apps/desktop/public/third-party-licenses.txt`, and release builds do it on their own.

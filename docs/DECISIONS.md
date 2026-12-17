@@ -768,7 +768,7 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   `pnpm licenses list --prod` for the npm packages. It needs no extra tool to install;
   `license-checker` is no longer maintained. Each license expression must be satisfiable
   with an allow-list of permissive licenses (plus MPL-2.0, used unmodified, and OFL-1.1
-  for the fonts); anything else fails `pnpm licenses --check` in CI. The release build
+  for the fonts); anything else fails `pnpm run licenses --check` in CI. The release build
   writes `third-party-licenses.txt` (each distinct license text once, after the packages
   it covers) into the app, shown in Help > Third-party licenses. The file is generated,
   not committed, so it never goes stale.
