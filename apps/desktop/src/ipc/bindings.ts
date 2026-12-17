@@ -1438,6 +1438,61 @@ async stashRename(path: string, index: number, message: string) : Promise<Result
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Restore points saved before destructive operations, newest first.
+ */
+async listRestorePoints(path: string) : Promise<Result<RestorePoint[], IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_restore_points", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Puts the changes of a restore point back on top of the stash list.
+ */
+async restorePointToStash(path: string, name: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_point_to_stash", { path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Creates a new branch at the commit of a restore point.
+ */
+async restorePointBranch(path: string, name: string, branch: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_point_branch", { path, name, branch }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The file content saved before some lines were discarded.
+ */
+async restorePointContent(path: string, name: string) : Promise<Result<string, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_point_content", { path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Deletes a restore point for good.
+ */
+async deleteRestorePoint(path: string, name: string) : Promise<Result<null, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_restore_point", { path, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async createTag(path: string, name: string, target: string, message: string | null) : Promise<Result<null, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_tag", { path, name, target, message }) };
@@ -3088,6 +3143,63 @@ files: number;
  * Uncommitted tracked files a hard reset would discard.
  */
 dirty: number }
+/**
+ * What a restore point holds, read from its ref name.
+ */
+export type RestoreKind = 
+/**
+ * Discarded working-tree changes (a stash commit).
+ */
+"discard" | 
+/**
+ * Lines discarded from one file: the file content before (a blob).
+ */
+"lines" | 
+/**
+ * Uncommitted changes a hard reset threw away (a stash commit).
+ */
+"reset" | 
+/**
+ * A dropped or renamed stash (the stash commit).
+ */
+"stash" | 
+/**
+ * A deleted branch (its tip).
+ */
+"branch" | 
+/**
+ * The commit checked out before a merge, rebase, cherry-pick or revert.
+ */
+"operation" | 
+/**
+ * The index before the Commit Composer rewrote it (a commit of the index tree).
+ */
+"compose"
+export type RestorePoint = { 
+/**
+ * Full ref name, e.g. `refs/arbor/backup/discard-1765000000`.
+ */
+name: string; kind: RestoreKind; 
+/**
+ * The branch name for a deleted branch, the operation for an operation; else empty.
+ */
+label: string; 
+/**
+ * Unix time in seconds (0 when the name carries none).
+ */
+createdAt: number; 
+/**
+ * When Arbor prunes it (unix seconds; 0 when it is kept).
+ */
+expiresAt: number; sha: string; 
+/**
+ * First line of the saved commit; empty for file content.
+ */
+summary: string; 
+/**
+ * Files the saved changes touch (changes and composer restore points only).
+ */
+files: string[] }
 /**
  * A review verdict to submit.
  */

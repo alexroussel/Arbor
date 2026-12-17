@@ -21,6 +21,7 @@ use arbor_core::merge::{
     RebaseStep,
 };
 use arbor_core::patch::{self, ApplyOutcome};
+use arbor_core::recovery::{self, RestorePoint};
 use arbor_core::remote::{self, PullMode, PushRequest, RemoteInfo};
 use arbor_core::repo::{self, CloneOptions, InitOptions};
 use arbor_core::signing::{self, ConfigScope, Signature, SigningConfig, SigningKey};
@@ -2575,6 +2576,75 @@ pub async fn stash_drop(state: State<'_, AppState>, path: String, index: u32) ->
             record(&journals, repo, Entry::StashDropped { sha, message });
         }
         Ok(backup)
+    })
+    .await
+}
+
+/// Restore points saved before destructive operations, newest first.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_restore_points(
+    state: State<'_, AppState>,
+    path: String,
+) -> IpcResult<Vec<RestorePoint>> {
+    let git = state.git.clone();
+    blocking(move || recovery::list(&git, &PathBuf::from(path))).await
+}
+
+/// Puts the changes of a restore point back on top of the stash list.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_point_to_stash(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        recovery::restore_to_stash(git, repo, &name).map(|_| ())
+    })
+    .await
+}
+
+/// Creates a new branch at the commit of a restore point.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_point_branch(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    branch: String,
+) -> IpcResult<()> {
+    let journals = state.journals.clone();
+    write(&state, &path, move |git, repo| {
+        let sha = recovery::restore_branch(git, repo, &name, &branch)?;
+        record(&journals, repo, Entry::BranchCreated { name: branch, sha });
+        Ok(())
+    })
+    .await
+}
+
+/// The file content saved before some lines were discarded.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_point_content(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> IpcResult<String> {
+    let git = state.git.clone();
+    blocking(move || recovery::content(&git, &PathBuf::from(path), &name)).await
+}
+
+/// Deletes a restore point for good.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_restore_point(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> IpcResult<()> {
+    write(&state, &path, move |git, repo| {
+        recovery::delete(git, repo, &name)
     })
     .await
 }

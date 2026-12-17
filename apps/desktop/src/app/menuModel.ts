@@ -150,6 +150,7 @@ export function menuModel(
       cmd("repo.stageAll"),
       cmd("repo.stash"),
       cmd("repo.pop"),
+      cmd("repo.recovery"),
       sep,
       cmd("repo.goToHead"),
       cmd("graph.search"),

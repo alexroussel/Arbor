@@ -1967,5 +1967,40 @@
     "open": "Third-party licenses",
     "title": "Third-party licenses",
     "missing": "This list is written when Arbor is built for release. In a development checkout, run pnpm licenses to create it."
+  },
+  "recovery": {
+    "open": "Restore points…",
+    "title": "Restore points",
+    "intro": "Arbor saves your work before anything that could lose it: discarding changes, a hard reset, deleting a branch or a stash, a merge or a rebase. Each restore point is kept for 7 days.",
+    "empty": "No restore points. Arbor creates one before discarding changes, a hard reset, deleting a branch or a stash, or rewriting history.",
+    "kind": {
+      "discard": "Discarded changes",
+      "lines": "Lines discarded from a file",
+      "reset": "Changes cleared by a hard reset",
+      "stash": "Dropped stash",
+      "branch": "Deleted branch {{name}}",
+      "operation": "Before {{op}}",
+      "compose": "Staged changes before composing commits"
+    },
+    "linesHint": "The whole file as it was before the discard",
+    "moreFiles_one": "{{files}} and {{count}} more file",
+    "moreFiles_other": "{{files}} and {{count}} more files",
+    "expires_one": "Deleted automatically in {{count}} day",
+    "expires_other": "Deleted automatically in {{count}} days",
+    "toStash": "Restore to stash",
+    "toBranch": "Create branch",
+    "copy": "Copy content",
+    "stashed": "The changes are back on top of the stash list",
+    "copied": "File content copied",
+    "copyFailed": "The clipboard refused the content",
+    "branchTitle": "Create a branch from this restore point",
+    "branchConfirm": "Create branch",
+    "branchTaken": "A branch with this name already exists",
+    "branchCreated": "Created branch {{name}}",
+    "delete": "Delete restore point",
+    "deleteLabel": "Delete restore point: {{name}}",
+    "deleteTitle": "Delete this restore point?",
+    "deleteBody": "The work it holds can no longer be brought back. This cannot be undone.",
+    "deleted": "Restore point deleted"
   }
 }

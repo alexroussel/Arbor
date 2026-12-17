@@ -1967,5 +1967,40 @@
     "open": "Licences tierces",
     "title": "Licences tierces",
     "missing": "Cette liste est écrite quand Arbor est compilé pour une release. Dans une copie de développement, lancez pnpm licenses pour la créer."
+  },
+  "recovery": {
+    "open": "Points de restauration…",
+    "title": "Points de restauration",
+    "intro": "Arbor met votre travail de côté avant toute action qui pourrait le perdre : annulation de modifications, reset hard, suppression d'une branche ou d'un stash, merge ou rebase. Chaque point de restauration est gardé 7 jours.",
+    "empty": "Aucun point de restauration. Arbor en crée un avant d'annuler des modifications, de faire un reset hard, de supprimer une branche ou un stash, ou de réécrire l'historique.",
+    "kind": {
+      "discard": "Modifications annulées",
+      "lines": "Lignes annulées dans un fichier",
+      "reset": "Modifications effacées par un reset hard",
+      "stash": "Stash supprimé",
+      "branch": "Branche {{name}} supprimée",
+      "operation": "Avant {{op}}",
+      "compose": "Modifications indexées avant la composition des commits"
+    },
+    "linesHint": "Le fichier entier tel qu'il était avant l'annulation",
+    "moreFiles_one": "{{files}} et {{count}} autre fichier",
+    "moreFiles_other": "{{files}} et {{count}} autres fichiers",
+    "expires_one": "Supprimé automatiquement dans {{count}} jour",
+    "expires_other": "Supprimé automatiquement dans {{count}} jours",
+    "toStash": "Remettre en stash",
+    "toBranch": "Créer une branche",
+    "copy": "Copier le contenu",
+    "stashed": "Les modifications sont de retour en haut de la liste des stashs",
+    "copied": "Contenu du fichier copié",
+    "copyFailed": "Le presse-papiers a refusé le contenu",
+    "branchTitle": "Créer une branche depuis ce point de restauration",
+    "branchConfirm": "Créer la branche",
+    "branchTaken": "Une branche porte déjà ce nom",
+    "branchCreated": "Branche {{name}} créée",
+    "delete": "Supprimer le point de restauration",
+    "deleteLabel": "Supprimer le point de restauration : {{name}}",
+    "deleteTitle": "Supprimer ce point de restauration ?",
+    "deleteBody": "Le travail qu'il contient ne pourra plus être récupéré. Cette action est définitive.",
+    "deleted": "Point de restauration supprimé"
   }
 }

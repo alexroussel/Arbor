@@ -5,6 +5,7 @@ import type { FlowConfig, GraphRef, LfsStatus, WorkingStatus } from "../../ipc";
 import { flowBranch } from "../flow/flow";
 import { registerCommand, registerPaletteSource } from "../../lib/commands";
 import { useUi } from "../../app/store";
+import { useRecovery } from "../recovery/RecoveryDialog";
 import type { DiffFile } from "../diff/DiffView";
 import type { RepoOps } from "./useRepoOps";
 
@@ -154,6 +155,11 @@ export function useRepoCommands(inputs: Inputs) {
         titleKey: "stash.pop",
         enabled: () => cur().refs.some((r) => r.kind === "stash"),
         run: () => void cur().ops.applyStash(0, true),
+      }),
+      registerCommand({
+        id: "repo.recovery",
+        titleKey: "recovery.open",
+        run: () => useRecovery.getState().show(cur().path),
       }),
       registerCommand({
         id: "repo.goToHead",

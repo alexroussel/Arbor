@@ -44,6 +44,7 @@ import type {
   HistoryFile,
   CommitFile,
   RemoteInfo,
+  RestorePoint,
   EntrySummary,
   FileChange,
   GraphRef,
@@ -935,6 +936,52 @@ export function createMockBackend(
     await delay(latency / 2);
     return ok(null);
   };
+
+  // Restore points of the demo repository (Repository > Restore points).
+  const week = 7 * 24 * 3600;
+  const point = (
+    short: string,
+    agoSec: number,
+    kind: RestorePoint["kind"],
+    rest: Partial<RestorePoint> = {},
+  ): RestorePoint => {
+    const createdAt = nowSec - agoSec;
+    return {
+      name: `refs/arbor/backup/${short}-${createdAt}`,
+      kind,
+      label: "",
+      createdAt,
+      expiresAt: createdAt + week,
+      sha: demoRows[Math.min(demoRows.length - 1, agoSec % 40)]?.sha ?? "",
+      summary: "",
+      files: [],
+      ...rest,
+    };
+  };
+  let restorePoints: RestorePoint[] = [
+    point("reset", 25 * 60, "reset", {
+      summary: "reset",
+      files: ["src/sync/queue.ts", "src/sync/retry.ts"],
+    }),
+    point("discard", 3 * 3600, "discard", {
+      summary: "discard src/tasks.ts, src/ui/TaskList.tsx",
+      files: ["src/tasks.ts", "src/ui/TaskList.tsx"],
+    }),
+    point("discard-lines", 26 * 3600, "lines"),
+    point("branch-experiment-offline-cache", 2 * 24 * 3600, "branch", {
+      label: "experiment-offline-cache",
+      summary: "Cache task lists for offline use",
+    }),
+    point("rebase", 4 * 24 * 3600, "operation", {
+      label: "rebase",
+      summary: "Retry failed uploads",
+    }),
+    point("stash", 6 * 24 * 3600 + 3600, "stash", {
+      summary: "On main: try a denser sidebar",
+      files: ["src/ui/Sidebar.tsx", "src/ui/theme.css"],
+    }),
+  ];
+  const findPoint = (name: string) => restorePoints.find((p) => p.name === name);
 
   // Journal of the demo session: what undo / redo would revert.
   const journal: { undo: EntrySummary[]; redo: EntrySummary[] } = { undo: [], redo: [] };
@@ -2988,6 +3035,70 @@ This change keeps the **task list** responsive and adds tests.
     async stashDrop() {
       await delay(latency / 2);
       return ok("refs/arbor/backup/stash");
+    },
+    async listRestorePoints() {
+      await delay(latency / 2);
+      return ok(restorePoints.map((p) => ({ ...p, files: [...p.files] })));
+    },
+    async restorePointToStash(_path, name) {
+      await delay(latency / 2);
+      const p = findPoint(name);
+      if (!p || !["discard", "reset", "stash"].includes(p.kind)) {
+        return err("invalid_input", "invalid input: this restore point holds no changes to stash");
+      }
+      return ok(null);
+    },
+    async restorePointBranch(_path, name, branch) {
+      await delay(latency / 2);
+      const p = findPoint(name);
+      if (!p || p.kind === "lines") {
+        return err("invalid_input", "invalid input: this restore point holds no commit");
+      }
+      const taken =
+        demoRefs.some((r) => r.kind === "local" && r.short === branch) ||
+        createdBranches.some((r) => r.short === branch);
+      if (taken) {
+        return err("invalid_input", `invalid input: a branch named ${branch} already exists`);
+      }
+      createdBranches.push({
+        name: `refs/heads/${branch}`,
+        short: branch,
+        kind: "local",
+        row: Math.max(
+          0,
+          demoRows.findIndex((r) => r.sha === p.sha),
+        ),
+        isHead: false,
+        remote: null,
+        message: null,
+        hidden: false,
+      });
+      journaled("branchCreated", branch);
+      return ok(null);
+    },
+    async restorePointContent(_path, name) {
+      await delay(latency / 2);
+      if (findPoint(name)?.kind !== "lines") {
+        return err("invalid_input", "invalid input: this restore point holds no file content");
+      }
+      return ok(
+        [
+          'import { describe, expect, it } from "vitest";',
+          'import { sortTasks } from "./tasks";',
+          "",
+          'describe("sortTasks", () => {',
+          '  it("keeps pinned tasks first", () => {',
+          "    expect(sortTasks([{ id: 2 }, { id: 1, pinned: true }])[0].id).toBe(1);",
+          "  });",
+          "});",
+          "",
+        ].join("\n"),
+      );
+    },
+    async deleteRestorePoint(_path, name) {
+      await delay(latency / 2);
+      restorePoints = restorePoints.filter((p) => p.name !== name);
+      return ok(null);
     },
     async createTag(_path, name) {
       await delay(latency / 2);

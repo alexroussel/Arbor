@@ -109,6 +109,7 @@ import { PullView } from "../pulls/PullView";
 import { MergedPill } from "../pulls/MergedPill";
 import { PullRequestSection } from "../pulls/PullRequestSection";
 import { CreatePullDialog } from "../pulls/CreatePullDialog";
+import { RecoveryDialog } from "../recovery/RecoveryDialog";
 import { IssueSection } from "../issues/IssueSection";
 import { TeamSection } from "../team/TeamSection";
 import { useTeam } from "../team/useTeam";
@@ -1000,6 +1001,7 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
       </div>
       <CreateIssueDialog path={repo.path} tracker={tracker} onBranch={branchFromIssue} />
       <NewAgentDialog path={repo.path} currentBranch={status.data?.branch ?? null} />
+      <RecoveryDialog path={repo.path} localBranches={localBranchNames} refresh={ops.refresh} />
       <JiraProjectDialog path={repo.path} tracker={tracker} accounts={jiraAccounts} />
       <CreatePullDialog
         path={repo.path}
