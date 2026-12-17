@@ -154,10 +154,10 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ## Phase 2 — Advanced operations, all visual
 
-- [ ] 2.1 Drag & drop: branch→branch menu (merge, rebase, interactive rebase, fast-forward,
+- [x] 2.1 Drag & drop: branch→branch menu (merge, rebase, interactive rebase, fast-forward,
       create PR, reset), local→remote (push, force with lease, ff), commits→branch
       (cherry-pick), stash→WIP (apply), file→terminal (insert path)
-      _Done: everything but "create PR", which waits on the integrations of phase 3._
+      _"Create PR" came with the integrations of phase 3 (ADR-026)._
 - [x] 2.2 Merge (commit / ff / squash) with dry-run conflict prediction badge; rebase with
       pause banner (step n/m — continue, skip, abort); multi cherry-pick; single-file
       cherry-pick; revert incl. merge commits (parent choice explained)
@@ -285,7 +285,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 
 ## Cross-cutting requirements (tracked continuously)
 
-- [ ] Never lose work: restore points before destructive ops + "Recovery" screen
+- [x] Never lose work: restore points before destructive ops + "Recovery" screen > Note: ADR-052: Repository > Restore points lists them and brings each back as a stash, a > new branch or copied file content. Checked in the mock; integration tests cover each kind.
 - [x] Strict CSP, minimal Tauri permissions per window, sanitized Markdown > Note: the webview may only listen to events, open https links and reveal a file; > folder pickers open from Rust. Commit messages render as React elements, never HTML.
 - [x] No telemetry
 - [ ] Performance budgets: cold start < 1.5 s, 100k repo graph < 1 s, 60 fps scroll,

@@ -792,3 +792,24 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   Arbor, including its gaps, rather than making claims about other clients.
 - **Consequences**: after a visible interface change, run `pnpm media` and commit the
   images that changed.
+
+## ADR-052 — Restore points window, restoring without overwriting
+
+- **Context**: every destructive operation already saves a restore point under
+  `refs/arbor/backup/`, but only undo could bring one back, and undo only covers the
+  current session. The cross-cutting "never lose work" requirement asks for a Recovery
+  screen.
+- **Decision**: Repository > Restore points (also in the command palette) lists the
+  restore points of the open repository, newest first, read from their ref names: what
+  was lost, when, the files touched and when Arbor prunes it (7 days). Bringing one back
+  never touches the working tree or an existing branch: saved changes (discard, hard
+  reset, dropped stash) go back on top of the stash list, from where the usual apply or
+  pop takes over; saved commits (deleted branch, the commit before a merge, rebase,
+  cherry-pick or revert, the index before the Commit Composer) become a new branch, named
+  after the deleted branch when it is free; file content saved before discarding some
+  lines is copied to the clipboard, since its ref does not record the path. A restore
+  point stays after being restored and can be deleted by hand, after a confirmation.
+  Pruning now reads composer points, named in milliseconds, which it used to keep
+  forever.
+- **Consequences**: recovering never needs a conflict resolution step; the user applies
+  the restored stash or checks out the branch when ready.
