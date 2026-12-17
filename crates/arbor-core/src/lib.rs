@@ -28,6 +28,7 @@ pub mod merge;
 pub mod onboarding;
 pub mod patch;
 pub mod pulls;
+pub mod recovery;
 pub mod remote;
 pub mod repo;
 pub mod search;
