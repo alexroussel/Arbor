@@ -6,11 +6,18 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { VERSION_RE } from "../release/lib.mjs";
 import { downloadFiles, fillPage, localAssets } from "./lib.mjs";
 
 const [out, version, repo, assetsList] = process.argv.slice(2);
 if (!out || !version || !repo || !assetsList) {
   console.error("usage: build.mjs <out dir> <version> <owner/repo> <assets list file>");
+  process.exit(1);
+}
+
+// Both values end up in HTML attributes and a script: accept only their plain forms.
+if (!VERSION_RE.test(version.replace(/^v/, "")) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+  console.error(`site: invalid version "${version}" or repository "${repo}"`);
   process.exit(1);
 }
 

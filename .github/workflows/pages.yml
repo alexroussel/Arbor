@@ -45,7 +45,9 @@ jobs:
 
       - name: Build the page
         if: steps.release.outputs.tag != ''
-        run: node scripts/site/build.mjs _site "${{ steps.release.outputs.tag }}" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/assets.txt"
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: node scripts/site/build.mjs _site "$TAG" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/assets.txt"
 
       - if: steps.release.outputs.tag != ''
         uses: actions/upload-pages-artifact@v5
