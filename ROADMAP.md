@@ -274,12 +274,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Code-signing docs (Apple notarization, Windows signing) with CI secrets; unsigned dev builds still work
 - [x] `arbor://` URL scheme; "Open with Arbor" in file explorers
 - [x] `CONTRIBUTING.md`, MIT license, third-party license list (`cargo about` + `license-checker`)
-- [ ] Showcase README: logo, tagline, badges, hero GIF, per-OS download buttons, package
+- [x] Showcase README: logo, tagline, badges, hero GIF, per-OS download buttons, package
       manager commands, feature grid with GIFs/screenshots, Why Arbor?, honest comparison,
       quick start, shortcuts, build from source, contributing, license
-- [ ] Reproducible media: `scripts/screenshots/` demo repo generator, Playwright captures in
+- [x] Reproducible media: `scripts/screenshots/` demo repo generator, Playwright captures in
       mock IPC mode (1440×900, dark + light, @2x), scripted GIFs (< 5 MB) + MP4/WebM,
-      single `pnpm media` command, assets in `docs/media/`, no real personal data
+      single `pnpm media` command, assets in `docs/media/`, no real personal data > Note: ADR-051: the mock's demo data stands in for a demo repository generator.
 
 ---
 

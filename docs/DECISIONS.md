@@ -774,3 +774,21 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   not committed, so it never goes stale.
 - **Consequences**: a dependency under a copyleft or unknown license blocks the build
   until it is replaced or the allow-list is consciously extended here.
+
+## ADR-051 — README media made from the mock, frame by frame
+
+- **Context**: Phase 6 asks for a showcase README with screenshots and an animation that
+  anyone can regenerate, without real personal data.
+- **Decision**: `pnpm media` (`scripts/screenshots/media.mjs`) starts the mock frontend on
+  its own port, drives it with Playwright and writes `docs/media/`: six scenes in dark and
+  light at 1440×900 @2x, plus a short tour as GIF, MP4 and WebM. The mock's made-up
+  repositories and people are the demo data, so no separate demo repository generator is
+  needed; `?mock-media` hides the "mock backend" badge. The clock and time zone are fixed,
+  so a run with an unchanged interface gives the same files and adds nothing to the
+  history. The tour is recorded as screenshots taken in a loop rather than as a screen
+  video: the video's compression noise made every GIF frame different (7 MB); clean frames
+  give a 0.6 MB GIF. The animation needs ffmpeg and is skipped without it. The README shows
+  the light or dark image to match the reader's theme. Its comparison table describes only
+  Arbor, including its gaps, rather than making claims about other clients.
+- **Consequences**: after a visible interface change, run `pnpm media` and commit the
+  images that changed.
