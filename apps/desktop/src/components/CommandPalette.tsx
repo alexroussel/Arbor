@@ -75,7 +75,10 @@ function Highlight({ text, indices }: { text: string; indices: number[] }) {
     <>
       {[...text].map((ch, i) =>
         set.has(i) ? (
-          <mark key={i} className="bg-transparent font-semibold text-accent">
+          <mark
+            key={i}
+            className="bg-transparent font-semibold text-accent [[aria-selected=true]_&]:text-current [[aria-selected=true]_&]:underline"
+          >
             {ch}
           </mark>
         ) : (
