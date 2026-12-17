@@ -325,6 +325,8 @@ export function createMockBackend(
     large?: boolean;
     /** Requests "sent from outside the app" (folders, `arbor://` links), taken once. */
     openRequests?: OpenRequest[];
+    /** README media: look like the real app (no "mock backend" badge). */
+    media?: boolean;
   } = {},
 ) {
   const latency = options.latencyMs ?? 180;
@@ -3119,7 +3121,7 @@ This change keeps the **task list** responsive and adds tests.
 
   const backend: Backend = {
     commands,
-    isMock: true,
+    isMock: !options.media,
     async onOpEvent(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

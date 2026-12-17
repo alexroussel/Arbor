@@ -46,6 +46,7 @@ export function getBackend(): Promise<Backend> {
           createMockBackend({
             gitMissing: params.has("mock-git-missing"),
             large: params.has("mock-large"),
+            media: params.has("mock-media"),
             // `?mock-clone=<url>` plays an `arbor://clone` link received at startup.
             openRequests: params.has("mock-clone")
               ? [{ kind: "clone", url: params.get("mock-clone") ?? "" }]
