@@ -39,6 +39,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Release script tests
+        run: pnpm run test:scripts
       - name: Build frontend
         run: pnpm build
 
