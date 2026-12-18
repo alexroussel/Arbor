@@ -847,3 +847,17 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   The main button detects the system and processor in the browser; nothing is tracked.
 - **Consequences**: download links point at the exact files of a tag, so a renamed build
   breaks the page build instead of a visitor's download. Pre-releases are never offered.
+
+## ADR-055 — Refresh after a file change measured in CI; a 100 ms watcher window
+
+- **Context**: the budgets ask for a refresh under 200 ms after a file change, which CI did
+  not measure (ADR-045). Measured on the 100k-commit fixture (Windows 11, release build),
+  a new file took 223 ms to show up in the status: 150 ms of quiet period before the
+  watcher reported it, about 40 ms to check it against `.gitignore`, 35 ms of status.
+- **Decision**: the watcher reports after 100 ms of quiet instead of 150 ms. Bursts of
+  events (a checkout, a build) still arrive as one notification, since the window restarts
+  with each event. The `perf_budget` example now also edits an untracked file five times
+  (three in CI) and times the write to the end of the status read the notification
+  triggers; CI fails above 250 ms for the median, leaving room for slower runners.
+- **Consequences**: 173 ms on the same machine. The time the web view takes to fetch and
+  draw the new status is not included; it does not grow with the size of the repository.

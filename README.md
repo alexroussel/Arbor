@@ -20,8 +20,8 @@
   <img src="docs/media/tour.gif" width="900" alt="Browsing the commit graph, opening a change, staging it and writing a commit message" />
 </p>
 
-> **Status: pre-release.** Every phase up to distribution is built (see [ROADMAP.md](ROADMAP.md));
-> the first public release is being prepared, so for now you build it from source.
+> **Status: first release (0.1).** Every phase of [ROADMAP.md](ROADMAP.md) is built; expect
+> rough edges and please [report them](https://github.com/alexroussel/Arbor/issues).
 
 ## Download
 
@@ -136,7 +136,7 @@ Arbor is young. Here is where it stands, honestly:
 | Accounts                | None needed; hosting accounts only for pull requests and issues   |
 | Telemetry               | None                                                              |
 | AI                      | Optional, local only; nothing leaves your machine                 |
-| Maturity                | Pre-release: expect rough edges, and report them                  |
+| Maturity                | First release: expect rough edges, and report them                |
 | Signed installers       | Not yet                                                           |
 | Hosting providers       | GitHub is tested against a real account; the others against fakes |
 | Very large repositories | Graph tested to 100,000 commits                                   |
