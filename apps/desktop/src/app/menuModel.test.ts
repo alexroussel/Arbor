@@ -24,6 +24,19 @@ const find = (sections: ReturnType<typeof menuModel>, id: string) =>
     .find((i): i is Extract<MenuEntry, { kind: "command" }> => i.kind === "command" && i.id === id);
 
 describe("menuModel", () => {
+  it("names a repository's entries before a repository is open", () => {
+    const tFake = (key: string) => `«${key}»`;
+    const entries = menuModel([], tFake, true)
+      .flatMap((s) => s.items ?? [])
+      .filter((i): i is Extract<MenuEntry, { kind: "command" }> => i.kind === "command")
+      // Registered by a repository tab; the app's own commands always are.
+      .filter(
+        (e) => /^(repo|graph)\./.test(e.id) && !["repo.openPicker", "repo.clone"].includes(e.id),
+      );
+    expect(entries.length).toBeGreaterThan(10);
+    expect(entries.filter((e) => e.text === `«${e.id}»`).map((e) => e.id)).toEqual([]);
+  });
+
   it("gives macOS its app, edit and window menus", () => {
     const titles = menuModel(commands, t, true).map((s) => s.text);
     expect(titles).toEqual([

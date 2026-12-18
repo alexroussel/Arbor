@@ -37,6 +37,28 @@ export interface MenuSection {
 
 /** Commands whose shortcut the menu must not claim (see `menuModel`). */
 const NO_ACCELERATOR_ON_MAC = new Set(["repo.undo", "repo.redo"]);
+/**
+ * Titles of commands that a repository tab registers, for the menus shown before one is open
+ * (the entries are then disabled, but still named).
+ */
+const TITLES_BEFORE_REGISTRATION: Record<string, string> = {
+  "graph.search": "commands.searchCommits",
+  "repo.fetch": "pull.modes.fetchAll",
+  "repo.goToHead": "commands.goToHead",
+  "repo.newBranch": "refs.newBranchTitle",
+  "repo.pop": "stash.pop",
+  "repo.pull": "toolbar.pull",
+  "repo.push": "toolbar.push",
+  "repo.recovery": "recovery.open",
+  "repo.redo": "toolbar.redo",
+  "repo.refresh": "toolbar.refresh",
+  "repo.stageAll": "staging.stageAll",
+  "repo.stash": "stash.title",
+  "repo.toggleLeftPanel": "commands.toggleLeftPanel",
+  "repo.toggleRightPanel": "commands.toggleRightPanel",
+  "repo.toggleTerminal": "terminal.toggle",
+  "repo.undo": "toolbar.undo",
+};
 
 const sep: MenuEntry = { kind: "separator" };
 const native = (item: NativeItem): MenuEntry => ({ kind: "native", item });
@@ -62,7 +84,7 @@ export function menuModel(
     return {
       kind: "command",
       id,
-      text: t(textKey ?? c?.titleKey ?? id),
+      text: t(textKey ?? c?.titleKey ?? TITLES_BEFORE_REGISTRATION[id] ?? id),
       accelerator,
       enabled: c !== undefined,
     };
