@@ -1,6 +1,5 @@
 import type { Problem } from "./bindings";
 import type { Backend } from "./types";
-import { createMockBackend } from "./mock";
 
 export type * from "./types";
 
@@ -41,8 +40,10 @@ export function getBackend(): Promise<Backend> {
   if (!backendPromise) {
     const params = new URLSearchParams(globalThis.location?.search ?? "");
     const forceMock = import.meta.env.VITE_MOCK_IPC === "1" || !isTauri();
+    // The mock (demo data) and the real bindings each load only when used, so neither
+    // weighs on the other's startup.
     backendPromise = forceMock
-      ? Promise.resolve(
+      ? import("./mock").then(({ createMockBackend }) =>
           createMockBackend({
             gitMissing: params.has("mock-git-missing"),
             large: params.has("mock-large"),

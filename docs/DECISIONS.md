@@ -901,3 +901,16 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   Tested on a Mac: the cask's Git dependency installed a second Git next to Apple's and let
   Homebrew's cleanup remove unrelated formulae, so the cask no longer depends on Git; a
   caveat says how to get it, and Arbor explains a missing or old Git itself.
+
+## ADR-058 — Large chunks are split only where startup pays for them
+
+- **Context**: the production build warned about chunks over 500 kB. The main chunk was
+  1 MB because it carried the mock backend's demo data and xterm, which the desktop app
+  either never uses or uses only once a terminal opens; Monaco (~4 MB) already loaded with
+  the first diff.
+- **Decision**: the mock and xterm are imported on demand, which brings the main chunk to
+  about 700 kB. The rest is React, Radix, Motion and the app itself, read from disk by the
+  webview rather than downloaded, so splitting it per view would add loading states for
+  little gain. The warning limit is raised to 4.5 MB to sit above Monaco.
+- **Consequences**: the build is quiet again. The warning now only fires for a chunk larger
+  than Monaco, so watching the main chunk's size is a review matter.

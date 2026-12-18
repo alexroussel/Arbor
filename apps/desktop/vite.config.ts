@@ -32,6 +32,9 @@ export default defineConfig({
     target: ["es2022", "safari16"],
     minify: !process.env.TAURI_ENV_DEBUG,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    // Files load from disk, not a network (ADR-058). The limit stays above Monaco (~4 MB),
+    // which loads with the first diff, and still flags a main chunk that grows past it.
+    chunkSizeWarningLimit: 4500,
   },
   test: {
     environment: "jsdom",

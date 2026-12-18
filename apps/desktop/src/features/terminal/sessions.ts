@@ -3,8 +3,8 @@
  * switching tabs or closing the panel. Each session owns an xterm instance drawn into a
  * detached element that the panel mounts while the session is shown.
  */
-import { Terminal } from "@xterm/xterm";
-import { FitAddon } from "@xterm/addon-fit";
+import type { Terminal } from "@xterm/xterm";
+import type { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { getBackend, unwrap } from "../../ipc";
 import { completeGit, LineTracker, runsGit } from "./line";
@@ -119,6 +119,11 @@ export async function createSession(
   label: string | null = null,
 ): Promise<TermSession> {
   await wire();
+  // xterm loads with the first terminal, not at startup.
+  const [{ Terminal }, { FitAddon }] = await Promise.all([
+    import("@xterm/xterm"),
+    import("@xterm/addon-fit"),
+  ]);
   const host = document.createElement("div");
   host.className = "h-full w-full";
   const term = new Terminal({
