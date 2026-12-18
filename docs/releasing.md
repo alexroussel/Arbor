@@ -51,6 +51,37 @@ links to the new files. A pre-release leaves it unchanged.
 The notes list the `feat`, `fix` and `perf` commits since the previous tag, so commit
 subjects are written for users (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
+## Package managers
+
+After a stable release is published, the **Package managers** job writes the manifests
+with `scripts/release/packages.mjs` (ADR-057) and keeps them as the `packages` artifact of
+the run:
+
+- **winget** (`AlexRoussel.Arbor`): the per-user installers of both processors, with Git
+  as a dependency.
+- **Homebrew**: the cask `arbor` for the tap `<owner>/homebrew-arbor`, with both disk
+  images.
+
+With the `PACKAGES_TOKEN` secret, the job also commits the cask to the tap and opens the
+pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) from a
+fork of it. One-time setup:
+
+1. Create the public repository `<owner>/homebrew-arbor` with a `Casks/` folder.
+2. Create a classic personal access token with the `public_repo` scope (it forks
+   winget-pkgs, pushes to the fork and to the tap, and opens the pull request), then
+   `gh secret set PACKAGES_TOKEN`.
+
+winget reviews each pull request (usually within a few days); the tap is live as soon as
+it is pushed. Users then install with:
+
+```sh
+winget install AlexRoussel.Arbor
+brew install --cask alexroussel/arbor/arbor
+```
+
+To write the manifests of an existing release by hand:
+`node scripts/release/packages.mjs v0.1.0 alexroussel/Arbor out/`.
+
 ## When something fails
 
 - **A build failed**: nothing was published. Fix the cause on `main`, then delete the tag

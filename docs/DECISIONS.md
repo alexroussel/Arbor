@@ -876,3 +876,20 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   the repository is open, 249 MB right after scrolling the whole history, 227 MB ten
   seconds later; the JavaScript heap was 89 MB. A regression in the web view is caught
   only when someone measures, not on every push.
+
+## ADR-057 — winget and a Homebrew tap, written from each release; Flathub later
+
+- **Context**: Phase 6 lists package managers; none was set up, and users had to pick an
+  installer by hand.
+- **Decision**: `scripts/release/packages.mjs` writes the winget manifests
+  (`AlexRoussel.Arbor`, the per-user NSIS installers of both processors, Git.Git as a
+  dependency) and a Homebrew cask (both disk images) from the release's file names and the
+  SHA-256 digests GitHub records, so nothing is downloaded. A release job checks the cask
+  with `brew style` and, when a `PACKAGES_TOKEN` is set, pushes it to the tap
+  `<owner>/homebrew-arbor` and opens the winget pull request. The cask lives in a tap of
+  our own: Homebrew's main cask repository asks for notarized apps and a following Arbor
+  does not have yet. Pre-releases are left out. Flathub is left for later: it needs its
+  own app ID (`io.github.alexroussel.Arbor`), Git inside the sandbox, and the updater
+  turned off.
+- **Consequences**: a release reaches the tap at once and winget after its review. Until
+  the app is notarized, macOS still asks to confirm the first launch after `brew install`.
