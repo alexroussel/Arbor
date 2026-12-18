@@ -39,7 +39,14 @@ Get the installer for your system from **[the download page](https://alexroussel
 | macOS   | `.dmg`                            | Apple silicon, Intel, Universal |
 | Linux   | `.AppImage`, `.deb`, `.rpm`       | x64, ARM64                      |
 
-Package managers (winget, Homebrew, Flathub) are not available yet. Installers may be
+On macOS, Homebrew can install it:
+
+```sh
+brew tap alexroussel/arbor https://github.com/alexroussel/Arbor
+brew install --cask alexroussel/arbor/arbor
+```
+
+winget and Flathub are not available yet. Installers may be
 unsigned until code-signing certificates are set up: see [docs/signing.md](docs/signing.md)
 for what your system will ask. Arbor needs Git 2.40 or later on your `PATH`.
 

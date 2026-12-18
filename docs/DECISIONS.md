@@ -877,19 +877,22 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   seconds later; the JavaScript heap was 89 MB. A regression in the web view is caught
   only when someone measures, not on every push.
 
-## ADR-057 — winget and a Homebrew tap, written from each release; Flathub later
+## ADR-057 — winget and a Homebrew cask in this repository, written from each release
 
 - **Context**: Phase 6 lists package managers; none was set up, and users had to pick an
   installer by hand.
 - **Decision**: `scripts/release/packages.mjs` writes the winget manifests
   (`AlexRoussel.Arbor`, the per-user NSIS installers of both processors, Git.Git as a
   dependency) and a Homebrew cask (both disk images) from the release's file names and the
-  SHA-256 digests GitHub records, so nothing is downloaded. A release job checks the cask
-  with `brew style` and, when a `PACKAGES_TOKEN` is set, pushes it to the tap
-  `<owner>/homebrew-arbor` and opens the winget pull request. The cask lives in a tap of
-  our own: Homebrew's main cask repository asks for notarized apps and a following Arbor
-  does not have yet. Pre-releases are left out. Flathub is left for later: it needs its
-  own app ID (`io.github.alexroussel.Arbor`), Git inside the sandbox, and the updater
-  turned off.
-- **Consequences**: a release reaches the tap at once and winget after its review. Until
+  SHA-256 digests GitHub records, so nothing is downloaded. After a stable release, a job
+  checks the cask with `brew style` and commits it to `Casks/` on `main`: the repository
+  is its own tap (`brew tap alexroussel/arbor https://github.com/alexroussel/Arbor`), so
+  there is no second repository or token to keep. With a `PACKAGES_TOKEN`, it also opens
+  the winget pull request. Homebrew's main repositories are not an option yet: casks there
+  must be notarized and well known, and `homebrew-core` takes no GUI apps. A formula built
+  from source would avoid the first-launch warning but costs each user a Rust and Node
+  toolchain and a ten-minute build, cannot install into `/Applications`, and fights the
+  updater. Flathub is left for later: it needs its own app ID, Git inside the sandbox and
+  the updater turned off.
+- **Consequences**: a release reaches Homebrew at once and winget after its review. Until
   the app is notarized, macOS still asks to confirm the first launch after `brew install`.

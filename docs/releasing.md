@@ -59,23 +59,21 @@ the run:
 
 - **winget** (`AlexRoussel.Arbor`): the per-user installers of both processors, with Git
   as a dependency.
-- **Homebrew**: the cask `arbor` for the tap `<owner>/homebrew-arbor`, with both disk
-  images.
+- **Homebrew**: the cask `arbor` with both disk images. The job commits it to `Casks/` on
+  `main`: the repository is its own tap, so there is no other repository to keep.
 
-With the `PACKAGES_TOKEN` secret, the job also commits the cask to the tap and opens the
-pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) from a
-fork of it. One-time setup:
+The winget pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs)
+is opened from a fork of it when the `PACKAGES_TOKEN` secret is set: a classic personal
+access token with the `public_repo` scope (it forks winget-pkgs, pushes to the fork and
+opens the pull request), stored with `gh secret set PACKAGES_TOKEN`. winget reviews each
+pull request, usually within a few days.
 
-1. Create the public repository `<owner>/homebrew-arbor` with a `Casks/` folder.
-2. Create a classic personal access token with the `public_repo` scope (it forks
-   winget-pkgs, pushes to the fork and to the tap, and opens the pull request), then
-   `gh secret set PACKAGES_TOKEN`.
-
-winget reviews each pull request (usually within a few days); the tap is live as soon as
-it is pushed. Users then install with:
+Users then install with:
 
 ```sh
 winget install AlexRoussel.Arbor
+
+brew tap alexroussel/arbor https://github.com/alexroussel/Arbor
 brew install --cask alexroussel/arbor/arbor
 ```
 
