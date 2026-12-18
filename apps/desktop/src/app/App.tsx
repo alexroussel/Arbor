@@ -81,6 +81,20 @@ export function App() {
     document.documentElement.lang = i18n.language;
   }, [i18n.language]);
 
+  // The window title names the open repository (Mission Control, the Window menu, the
+  // taskbar).
+  const title =
+    activeTab && activeTab.kind !== "welcome"
+      ? `${tabLabel(activeTab, t)} — ${APP_NAME}`
+      : APP_NAME;
+  useEffect(() => {
+    document.title = title;
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
+      getCurrentWindow().setTitle(title),
+    );
+  }, [title]);
+
   // Route operation events to the status bar.
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;

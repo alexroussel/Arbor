@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import i18n from "../../i18n";
 import { confirmDialog } from "../../components/Prompt";
 import { getBackend } from "../../ipc";
+import { registerCommand } from "../../lib/commands";
 import { CloneDialog } from "../welcome/CloneDialog";
 import { useOpenRepository } from "../welcome/useRepoActions";
 
@@ -43,6 +44,17 @@ export function OpenRequests() {
       unlisten?.();
     };
   }, [open]);
+
+  // File > Clone opens the same dialog, empty.
+  useEffect(
+    () =>
+      registerCommand({
+        id: "repo.clone",
+        titleKey: "commands.cloneRepo",
+        run: () => setClone({ id: Date.now(), url: "" }),
+      }),
+    [],
+  );
 
   if (!clone) return null;
   return (

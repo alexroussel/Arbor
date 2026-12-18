@@ -177,6 +177,7 @@
     "zoomReset": "Reset zoom",
     "focusSearch": "Search repositories",
     "openRepo": "Open a repository…",
+    "cloneRepo": "Clone a repository…",
     "cycleTheme": "Switch theme",
     "toggleLeftPanel": "Toggle left panel",
     "toggleRightPanel": "Toggle commit panel",

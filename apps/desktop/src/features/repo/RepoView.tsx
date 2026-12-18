@@ -509,25 +509,29 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   return (
     <TrackingContext.Provider value={trackingMap}>
       <div className="flex h-full flex-col" data-testid="repo-view">
-        <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg-1 px-2">
+        {/* Empty space in the toolbar moves the window, like the tab bar. */}
+        <div
+          data-tauri-drag-region
+          className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg-1 px-2"
+        >
           <ToolButton
             icon={<PanelLeft size={16} />}
             label={t("toolbar.panel")}
             hint={keysLeft}
             onClick={toggleLeft}
           />
-          <div className="mx-2 min-w-0 leading-tight">
+          <div data-tauri-drag-region className="mx-2 w-40 min-w-0 shrink leading-tight">
             <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.repository")}</div>
             <div className="truncate font-semibold">{repo.name}</div>
           </div>
-          <div className="mx-2 min-w-0 leading-tight">
+          <div data-tauri-drag-region className="mx-2 w-40 min-w-0 shrink leading-tight">
             <div className="truncate text-[0.846rem] text-fg-2">{t("toolbar.branch")}</div>
             <div className="truncate font-semibold">
               {status.data?.branch ?? meta.data?.headBranch ?? t("repo.detached")}
             </div>
           </div>
           <MainViewSwitch path={repo.path} />
-          <div className="flex flex-1 items-center justify-center gap-0.5">
+          <div data-tauri-drag-region className="flex flex-1 items-center justify-center gap-0.5">
             <span data-tour="undo" className="flex gap-0.5">
               <ToolButton
                 icon={<Undo2 size={16} />}

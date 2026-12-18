@@ -177,6 +177,7 @@
     "zoomReset": "Réinitialiser le zoom",
     "focusSearch": "Rechercher un dépôt",
     "openRepo": "Ouvrir un dépôt…",
+    "cloneRepo": "Cloner un dépôt…",
     "cycleTheme": "Changer de thème",
     "toggleLeftPanel": "Afficher/masquer le panneau de gauche",
     "toggleRightPanel": "Afficher/masquer le panneau de commit",

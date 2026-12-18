@@ -94,6 +94,7 @@ export function menuModel(
     items: drop([
       cmd("tab.new"),
       cmd("repo.openPicker"),
+      cmd("repo.clone"),
       cmd("repos.manage"),
       sep,
       cmd("tab.close"),
