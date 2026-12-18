@@ -146,6 +146,7 @@ export function CloneDialog({ open, onOpenChange, initialUrl = "" }: Props) {
         </Field>
         <Field
           label={t("clone.folderName")}
+          wrapHint={taken}
           hint={
             taken ? (
               <span className="text-warning">{t("clone.folderTaken", { path: destination })}</span>

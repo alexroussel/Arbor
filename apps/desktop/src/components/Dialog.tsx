@@ -61,16 +61,25 @@ export function Field({
   label,
   children,
   hint,
+  wrapHint = false,
 }: {
   label: ReactNode;
   children: ReactNode;
   hint?: ReactNode;
+  /** Let the hint run over several lines (a warning to read) instead of cutting it. */
+  wrapHint?: boolean;
 }) {
   return (
     <label className="mb-3.5 block">
       <span className="mb-1.5 block text-[0.923rem] font-medium text-fg-1">{label}</span>
       {children}
-      {hint && <span className="mt-1 block truncate text-[0.846rem] text-fg-2">{hint}</span>}
+      {hint && (
+        <span
+          className={`mt-1 block text-[0.846rem] text-fg-2 ${wrapHint ? "[overflow-wrap:anywhere]" : "truncate"}`}
+        >
+          {hint}
+        </span>
+      )}
     </label>
   );
 }

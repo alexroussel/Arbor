@@ -405,14 +405,14 @@
     "defaultHint": "L'option choisie devient celle par défaut.",
     "modes": {
       "fetchAll": "Récupérer tous les remotes",
-      "fastForward": "Pull (avance rapide si possible)",
-      "fastForwardOnly": "Pull (avance rapide uniquement)",
-      "rebase": "Pull (rebase)"
+      "fastForward": "Tirer (avance rapide si possible)",
+      "fastForwardOnly": "Tirer (avance rapide uniquement)",
+      "rebase": "Tirer (rebase)"
     }
   },
   "sync": {
     "fetched": "Tous les remotes ont été récupérés",
-    "pulled": "Pull terminé",
+    "pulled": "Tirage terminé",
     "pushed": "Push terminé",
     "forcePushed": "Push forcé (avec bail)",
     "noUpstreamTitle": "Pas de branche distante",
@@ -621,7 +621,7 @@
     "everyMinutes_other": "Toutes les {{count}} minutes",
     "autoFetch": "Fetch automatique",
     "autoFetchHint": "Récupère en arrière-plan tous les remotes du dépôt ouvert.",
-    "pullMode": "Pull par défaut",
+    "pullMode": "Tirer par défaut",
     "autoStash": "Remiser les modifications au checkout",
     "autoStashHint": "Les modifications non commitées sont remisées, puis réappliquées sur la nouvelle branche.",
     "compactGraph": "Lignes du graphe compactes",
