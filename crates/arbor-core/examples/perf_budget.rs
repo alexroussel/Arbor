@@ -1,16 +1,20 @@
 //! Opens a repository the way the app does and checks it against the performance budgets
-//! (ADR-045): time to open, and peak heap memory of the backend.
+//! (ADR-045): time to open, peak heap memory of the backend, and time from a file change to
+//! fresh status (ADR-055).
 //!
 //! cargo run --release -p arbor-core --example perf_budget -- target/fixtures/commits-100k \
-//!     --runs 3 --max-open-ms 1500 --max-heap-mb 150
+//!     --runs 3 --max-open-ms 1500 --max-heap-mb 150 --max-refresh-ms 200
 //!
 //! The open time is the best of `--runs` opens (the first warms the OS file cache, the
-//! others smooth out a noisy machine). Exits with status 1 when a budget is exceeded;
+//! others smooth out a noisy machine). The refresh time is the median of `--runs` edits of
+//! an untracked file, each from the write to the end of the status read the watcher's
+//! notification triggers. Exits with status 1 when a budget is exceeded;
 //! without budgets it only reports.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use arbor_core::git_exec::Git;
@@ -73,14 +77,16 @@ fn ms(d: Duration) -> f64 {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: perf_budget <repo> [--runs N] [--max-open-ms N] [--max-heap-mb N]";
+    let usage = "usage: perf_budget <repo> [--runs N] [--max-open-ms N] [--max-heap-mb N] [--max-refresh-ms N]";
     let repo = args.next().expect(usage);
-    let (mut max_open_ms, mut max_heap_mb, mut runs) = (None::<f64>, None::<f64>, 1.0);
+    let (mut max_open_ms, mut max_heap_mb, mut max_refresh_ms, mut runs) =
+        (None::<f64>, None::<f64>, None::<f64>, 1.0);
     while let Some(flag) = args.next() {
         let value = args.next().and_then(|v| v.parse().ok()).expect(usage);
         match flag.as_str() {
             "--max-open-ms" => max_open_ms = Some(value),
             "--max-heap-mb" => max_heap_mb = Some(value),
+            "--max-refresh-ms" => max_refresh_ms = Some(value),
             "--runs" => runs = value,
             _ => panic!("{usage}"),
         }
@@ -115,7 +121,16 @@ fn main() {
     let heap_mb = PEAK.load(Ordering::Relaxed) as f64 / (1024.0 * 1024.0);
     println!("best_open_ms={:.0} peak_heap_mb={heap_mb:.1}", ms(open));
 
+    let refresh = refresh_time(&git, path, (runs as usize).max(1));
+    println!("median_refresh_ms={:.0}", ms(refresh));
+
     let mut over = Vec::new();
+    if let Some(max) = max_refresh_ms.filter(|&max| ms(refresh) > max) {
+        over.push(format!(
+            "refresh took {:.0} ms, budget {max} ms",
+            ms(refresh)
+        ));
+    }
     if let Some(max) = max_open_ms.filter(|&max| ms(open) > max) {
         over.push(format!("open took {:.0} ms, budget {max} ms", ms(open)));
     }
@@ -126,4 +141,54 @@ fn main() {
         eprintln!("over budget: {}", over.join("; "));
         std::process::exit(1);
     }
+}
+
+/// Median time from writing a file in the working tree to the end of the status read the
+/// watcher's notification triggers, as an open repository tab refreshes.
+fn refresh_time(git: &Git, repo: &Path, runs: usize) -> Duration {
+    let (tx, rx) = mpsc::channel();
+    let watcher = arbor_core::watch::RepoWatcher::start(git.clone(), repo, move |change| {
+        let _ = tx.send(change);
+    })
+    .expect("watch");
+    // Let the OS watcher settle, then drop anything already queued.
+    std::thread::sleep(Duration::from_millis(500));
+    while rx.recv_timeout(Duration::from_millis(500)).is_ok() {}
+
+    let file = repo.join("arbor-perf-refresh.txt");
+    let mut times = Vec::new();
+    for run in 1..=runs {
+        let started = Instant::now();
+        std::fs::write(&file, format!("edit {run}\n")).expect("write");
+        let change = rx
+            .recv_timeout(Duration::from_secs(10))
+            .expect("no notification");
+        assert!(
+            change.worktree,
+            "the edit was not seen as a working tree change"
+        );
+        let notified = started.elapsed();
+        let status = arbor_core::status::status(git, repo).expect("status");
+        let took = started.elapsed();
+        assert!(
+            status
+                .unstaged
+                .iter()
+                .any(|f| f.path.ends_with("arbor-perf-refresh.txt")),
+            "the edit is missing from the status"
+        );
+        println!(
+            "refresh run={run} notified_ms={:.0} refresh_ms={:.0}",
+            ms(notified),
+            ms(took)
+        );
+        times.push(took);
+        // Let the next edit start from a quiet watcher.
+        std::thread::sleep(Duration::from_millis(300));
+        while rx.try_recv().is_ok() {}
+    }
+    drop(watcher);
+    let _ = std::fs::remove_file(&file);
+    times.sort();
+    times[times.len() / 2]
 }

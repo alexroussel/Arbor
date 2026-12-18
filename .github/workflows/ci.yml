@@ -121,11 +121,12 @@ jobs:
           git config --global user.name "CI"
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
-      - name: Open a 100k-commit repository (best of 3 < 1.5 s, backend heap < 150 MB)
+      - name: Open a 100k-commit repository (best of 3 < 1.5 s, backend heap < 150 MB, refresh < 250 ms)
         run: |
           node scripts/fixtures/generate.mjs commits-100k --force
           cargo run --release -p arbor-core --example perf_budget -- \
-            target/fixtures/commits-100k --runs 3 --max-open-ms 1500 --max-heap-mb 150
+            target/fixtures/commits-100k --runs 3 --max-open-ms 1500 --max-heap-mb 150 \
+            --max-refresh-ms 250
       - name: Third-party licenses allow shipping (ADR-050)
         run: pnpm run licenses --check
       - name: Build the app binary
