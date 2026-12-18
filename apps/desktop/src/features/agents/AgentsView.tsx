@@ -41,6 +41,7 @@ import {
 } from "./status";
 import { useAgentsUi } from "./store";
 import { agentSessionsKey, useAgentClis, useAgentSessions } from "./useAgents";
+import { plainInput } from "../../lib/plainInput";
 
 const stateClass: Record<LiveState, string> = {
   working: "bg-accent text-accent-fg",
@@ -146,6 +147,7 @@ export default function AgentsView({
         <label className="ml-auto flex h-7 w-44 shrink-0 items-center gap-1.5 rounded-ui bg-bg-2 px-2 ring-accent focus-within:ring-1">
           <Search size={13} className="text-fg-3" />
           <input
+            {...plainInput}
             className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-fg-3"
             placeholder={t("agents.search")}
             aria-label={t("agents.search")}

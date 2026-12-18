@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, ListFilter, Search, X } from "lucide-react";
 import { getBackend, unwrap, type GraphMeta } from "../../ipc";
 import { registerCommand } from "../../lib/commands";
 import { useErrorMessage } from "../welcome/useRepoActions";
+import { plainInput } from "../../lib/plainInput";
 
 /** Search state of one repository's graph (`Ctrl/Cmd+F`). */
 export function useGraphSearch(path: string, meta: GraphMeta | undefined) {
@@ -128,6 +129,7 @@ export function GraphSearch({
     <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-bg-2 px-3">
       <Search size={14} className="text-fg-2" />
       <input
+        {...plainInput}
         ref={input}
         value={search.query}
         onChange={(e) => search.setQuery(e.target.value)}
@@ -143,7 +145,6 @@ export function GraphSearch({
         placeholder={t("search.placeholder")}
         aria-label={t("commands.searchCommits")}
         className="min-w-0 flex-1 bg-transparent text-fg-0 outline-none placeholder:text-fg-3"
-        spellCheck={false}
       />
       <span
         className={`shrink-0 tabular-nums ${search.error ? "text-danger" : "text-fg-2"}`}

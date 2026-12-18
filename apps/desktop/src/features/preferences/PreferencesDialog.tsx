@@ -42,6 +42,7 @@ import { useSshKeyDialog } from "../signing/SshKeyDialog";
 import { Button } from "@arbor/ui";
 import { AiSettings } from "../ai/AiSettings";
 import type { SignatureFormat } from "../../ipc";
+import { plainInput } from "../../lib/plainInput";
 
 const SECTIONS: { id: PrefsSection; icon: typeof Settings2; later?: true }[] = [
   { id: "general", icon: Settings2 },
@@ -519,6 +520,7 @@ export function PreferencesDialog() {
                 className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-fg-3"
               />
               <input
+                {...plainInput}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("prefs.search")}

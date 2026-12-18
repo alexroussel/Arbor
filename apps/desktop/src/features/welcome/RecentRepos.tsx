@@ -13,6 +13,7 @@ import { useUi } from "../../app/store";
 import { Tip } from "../../components/Tip";
 import { RECENT_KEY, useOpenRepository } from "./useRepoActions";
 import { useShortcut } from "../../app/useShortcut";
+import { plainInput } from "../../lib/plainInput";
 
 function Highlight({ text, indices }: { text: string; indices: number[] }) {
   if (!indices.length) return <>{text}</>;
@@ -138,6 +139,7 @@ export function RecentRepos() {
         <div className="relative ml-auto w-[min(340px,50%)]">
           <Search size={14} className="absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-3" />
           <input
+            {...plainInput}
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}

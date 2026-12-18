@@ -9,6 +9,7 @@ import { relativeTime, useNow } from "../../lib/time";
 import { useErrorMessage } from "../welcome/useRepoActions";
 import { ProviderBadge } from "./ProviderBadge";
 import { PROVIDER_NAMES, useAccounts } from "./useAccounts";
+import { plainInput } from "../../lib/plainInput";
 
 type Protocol = "https" | "ssh";
 
@@ -108,6 +109,7 @@ export function RemoteRepoPicker({
         <label className="flex items-center gap-2 border-b border-line px-2.5">
           <Search size={13} className="shrink-0 text-fg-3" />
           <input
+            {...plainInput}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("clone.searchRepos")}

@@ -8,6 +8,7 @@ import { getCommands, getPaletteItems, type PaletteItem } from "../lib/commands"
 import { fuzzyMatch } from "../lib/fuzzy";
 import { formatKeys } from "../lib/keys";
 import { loadUsage, recordUse, usageScore } from "../lib/frequency";
+import { plainInput } from "../lib/plainInput";
 
 export const usePalette = create<{ open: boolean; setOpen: (open: boolean) => void }>((set) => ({
   open: false,
@@ -143,6 +144,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       <label className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
         <Search size={16} className="text-fg-2" />
         <input
+          {...plainInput}
           autoFocus
           value={query}
           onChange={(e) => {

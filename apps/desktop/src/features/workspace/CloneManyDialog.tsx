@@ -18,6 +18,7 @@ import { fuzzyFilter } from "../../lib/fuzzy";
 import { PROVIDER_NAMES, useAccounts } from "../integrations/useAccounts";
 import { joinPath, RECENT_KEY, repoNameFromUrl, useErrorMessage } from "../welcome/useRepoActions";
 import { runPool } from "./useWorkspace";
+import { plainInput } from "../../lib/plainInput";
 
 type CloneState = "queued" | "running" | "done" | { failed: string };
 
@@ -172,6 +173,7 @@ export function CloneManyDialog({
             <label className="flex items-center gap-2 border-b border-line px-2.5">
               <Search size={13} className="shrink-0 text-fg-3" />
               <input
+                {...plainInput}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("clone.searchRepos")}
