@@ -756,7 +756,9 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   Open With and the Dock icon accept them. Linux gets no folder MIME type, because some
   desktops would then open every folder in Arbor; the command line covers it.
 - **Consequences**: only one Arbor window runs at a time. The Explorer entry is in
-  English on every system.
+  English on every system. Tested on macOS: Finder shows no Open With for folders, so
+  folders reach Arbor through the Dock icon and `open -a Arbor`; a Finder service would
+  need native code and is left for later.
 
 ## ADR-050 — Third-party licenses from cargo metadata and pnpm, checked in CI
 

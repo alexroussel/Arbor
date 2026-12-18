@@ -154,8 +154,9 @@ service, a long-established client may suit you better for now.
 ## Quick start
 
 1. Install Git 2.40 or later, then Arbor.
-2. Open a folder, clone a URL, or start a new repository from the welcome screen, or use
-   **Open with Arbor** on a folder in your file manager.
+2. Open a folder, clone a URL, or start a new repository from the welcome screen. On
+   Windows, **Open with Arbor** is also in the context menu of folders; on macOS, drop a
+   folder on Arbor's Dock icon or run `open -a Arbor <folder>`.
 3. Click a commit to see it; click **Work in progress** to stage and commit.
 4. Not sure what an action does? Turn on learning mode in Preferences, or take the tour
    from the Help menu.
@@ -165,25 +166,26 @@ service, a long-established client may suit you better for now.
 <kbd>Ctrl</kbd> on Windows and Linux, <kbd>⌘</kbd> on macOS. All of them can be changed in
 Preferences > Shortcuts (<kbd>Ctrl/⌘ /</kbd>).
 
-| Action                           | Keys                                              |
-| -------------------------------- | ------------------------------------------------- |
-| Command palette                  | <kbd>Ctrl/⌘ P</kbd>                               |
-| Open a repository                | <kbd>Ctrl/⌘ O</kbd>                               |
-| New tab / close tab              | <kbd>Ctrl/⌘ T</kbd> / <kbd>Ctrl/⌘ W</kbd>         |
-| Search commits                   | <kbd>Ctrl/⌘ F</kbd>                               |
-| Undo / redo                      | <kbd>Ctrl/⌘ Z</kbd> / <kbd>Ctrl/⌘ Y</kbd>         |
-| Stage all                        | <kbd>Ctrl/⌘ Shift S</kbd>                         |
-| New branch from HEAD             | <kbd>Ctrl/⌘ Shift B</kbd>                         |
-| Go to HEAD                       | <kbd>Ctrl/⌘ Shift H</kbd>                         |
-| Toggle left panel / commit panel | <kbd>Ctrl/⌘ J</kbd> / <kbd>Ctrl/⌘ K</kbd>         |
-| Terminal                         | <kbd>Alt/⌥ T</kbd>                                |
-| Inbox                            | <kbd>Ctrl/⌘ Shift I</kbd>                         |
-| Refresh                          | <kbd>F5</kbd>                                     |
-| Zoom in / out / reset            | <kbd>Ctrl/⌘ +</kbd> / <kbd>-</kbd> / <kbd>0</kbd> |
+| Action                           | Keys                                                          |
+| -------------------------------- | ------------------------------------------------------------- |
+| Command palette                  | <kbd>Ctrl/⌘ P</kbd>                                           |
+| Open a repository                | <kbd>Ctrl/⌘ O</kbd>                                           |
+| New tab / close tab              | <kbd>Ctrl/⌘ T</kbd> / <kbd>Ctrl/⌘ W</kbd>                     |
+| Search commits                   | <kbd>Ctrl/⌘ F</kbd>                                           |
+| Undo / redo                      | <kbd>Ctrl/⌘ Z</kbd> / <kbd>Ctrl Y</kbd>, <kbd>⌘ Shift Z</kbd> |
+| Stage all                        | <kbd>Ctrl/⌘ Shift S</kbd>                                     |
+| New branch from HEAD             | <kbd>Ctrl/⌘ Shift B</kbd>                                     |
+| Go to HEAD                       | <kbd>Ctrl/⌘ Shift H</kbd>                                     |
+| Toggle left panel / commit panel | <kbd>Ctrl/⌘ J</kbd> / <kbd>Ctrl/⌘ K</kbd>                     |
+| Terminal                         | <kbd>Alt/⌥ T</kbd>                                            |
+| Inbox                            | <kbd>Ctrl/⌘ Shift I</kbd>                                     |
+| Refresh                          | <kbd>F5</kbd>, <kbd>⌘ R</kbd> on macOS                        |
+| Zoom in / out / reset            | <kbd>Ctrl/⌘ +</kbd> / <kbd>-</kbd> / <kbd>0</kbd>             |
 
 ## Build from source
 
-Requirements: Node ≥ 22, pnpm, Rust stable, Git ≥ 2.40, and the
+Requirements: Node ≥ 22, pnpm (`npm install -g pnpm`: Node 25 and later no longer ship
+Corepack), Rust stable, Git ≥ 2.40, and the
 [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
 ```sh
