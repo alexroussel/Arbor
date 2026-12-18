@@ -1,11 +1,8 @@
 cask "arbor" do
-  arch arm: "aarch64", intel: "x64"
+  version "0.1.1"
+  sha256 "54dd783596e9e28bd45e84f017b4fa591a319bdc1559133d98b256724c86a90e"
 
-  version "0.1.0"
-  sha256 arm:   "f2b9cf89679b3a55a55fc613928da6ae8324468a6a80f0a26974002a353d270d",
-         intel: "2914e35d33dfea44a6a05f7dba17637abefe426a0f5976487eb226f3ad0d96b8"
-
-  url "https://github.com/alexroussel/Arbor/releases/download/v#{version}/Arbor_#{version}_#{arch}.dmg"
+  url "https://github.com/alexroussel/Arbor/releases/download/v#{version}/Arbor_#{version}_universal.dmg"
   name "Arbor"
   desc "Visual Git client"
   homepage "https://alexroussel.github.io/Arbor/"
