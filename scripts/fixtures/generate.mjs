@@ -329,17 +329,21 @@ const fixtures = {
 
   lfs(dir) {
     const r = repo(dir);
-    r.write(
-      ".gitattributes",
-      "*.bin filter=lfs diff=lfs merge=lfs -text\n*.psd filter=lfs diff=lfs merge=lfs -text\n",
-    );
-    r.commit("Track binaries with LFS");
     let hasLfs = true;
     try {
       git(dir, ["lfs", "install", "--local"]);
     } catch {
       hasLfs = false;
+      // A global `git lfs install` left behind would still call the missing filter.
+      for (const key of ["process", "clean", "smudge"])
+        git(dir, ["config", `filter.lfs.${key}`, ""]);
+      git(dir, ["config", "filter.lfs.required", "false"]);
     }
+    r.write(
+      ".gitattributes",
+      "*.bin filter=lfs diff=lfs merge=lfs -text\n*.psd filter=lfs diff=lfs merge=lfs -text\n",
+    );
+    r.commit("Track binaries with LFS");
     r.write("assets/blob.bin", Buffer.alloc(4096, 7));
     r.commit(
       hasLfs ? "Add LFS asset" : "Add asset (git-lfs not installed: stored as a regular blob)",
@@ -384,6 +388,8 @@ for (const n of names) {
   }
 }
 mkdirSync(outRoot, { recursive: true });
+// One fixture failing (a tool missing on this machine) does not stop the others.
+const failed = [];
 for (const name of names) {
   const dir = join(outRoot, name);
   if (existsSync(dir)) {
@@ -401,7 +407,18 @@ for (const name of names) {
   console.log(`generating ${name}…`);
   // Worktrees and submodules reference sibling folders by absolute path, so build in place.
   const inPlace = ["worktrees", "submodules", "demo"].includes(name);
-  await fixtures[name](inPlace ? dir : tmp);
+  try {
+    await fixtures[name](inPlace ? dir : tmp);
+  } catch (e) {
+    console.error(`  failed: ${e.message}`);
+    failed.push(name);
+    rmSync(inPlace ? dir : tmp, { recursive: true, force: true });
+    continue;
+  }
   if (!inPlace) renameSync(tmp, dir);
   console.log(`  done in ${((Date.now() - started) / 1000).toFixed(1)} s → ${dir}`);
+}
+if (failed.length) {
+  console.error(`failed: ${failed.join(", ")}`);
+  process.exit(1);
 }
