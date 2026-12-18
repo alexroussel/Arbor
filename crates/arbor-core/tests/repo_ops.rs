@@ -153,6 +153,16 @@ fn clone_refuses_non_empty_destination() {
 }
 
 #[test]
+fn destination_is_free_only_when_missing_or_empty() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(repo::destination_is_free(&dir.path().join("missing")));
+    assert!(repo::destination_is_free(dir.path()));
+    std::fs::write(dir.path().join("x"), "x").unwrap();
+    assert!(!repo::destination_is_free(dir.path()));
+    assert!(!repo::destination_is_free(&dir.path().join("x")), "a file");
+}
+
+#[test]
 fn clone_failure_cleans_up() {
     let dir = tempfile::tempdir().unwrap();
     let dest = dir.path().join("nope");

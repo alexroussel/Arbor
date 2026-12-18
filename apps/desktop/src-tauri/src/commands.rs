@@ -462,6 +462,13 @@ pub async fn init_repository(
     Ok(info.into())
 }
 
+/// Whether a clone can go to `path` (it does not exist or is an empty folder).
+#[tauri::command]
+#[specta::specta]
+pub async fn clone_destination_free(path: String) -> IpcResult<bool> {
+    blocking(move || Ok(repo::destination_is_free(&PathBuf::from(path)))).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn clone_repository(

@@ -139,6 +139,17 @@ async initRepository(request: InitRequest) : Promise<Result<RepoInfo, IpcError>>
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Whether a clone can go to `path` (it does not exist or is an empty folder).
+ */
+async cloneDestinationFree(path: string) : Promise<Result<boolean, IpcError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("clone_destination_free", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async cloneRepository(request: CloneRequest) : Promise<Result<RepoInfo, IpcError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("clone_repository", { request }) };

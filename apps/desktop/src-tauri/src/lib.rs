@@ -29,6 +29,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::rename_project_folder,
             commands::open_repository,
             commands::init_repository,
+            commands::clone_destination_free,
             commands::clone_repository,
             commands::cancel_operation,
             commands::pick_folder,

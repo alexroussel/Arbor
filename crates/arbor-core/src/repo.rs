@@ -179,6 +179,14 @@ pub struct CloneOptions {
     pub depth: Option<u32>,
 }
 
+/// Whether `dest` can receive a clone: it does not exist or is an empty directory.
+pub fn destination_is_free(dest: &Path) -> bool {
+    match std::fs::read_dir(dest) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(_) => !dest.exists(),
+    }
+}
+
 /// Clones `url` into `dest`. `dest` must not exist or be an empty directory.
 pub fn clone(
     git: &Git,
@@ -192,7 +200,7 @@ pub fn clone(
     if url.is_empty() || url.starts_with('-') {
         return Err(Error::InvalidInput("invalid repository URL".into()));
     }
-    if dest.exists() && std::fs::read_dir(dest)?.next().is_some() {
+    if !destination_is_free(dest) {
         return Err(Error::DestinationNotEmpty(dest.to_path_buf()));
     }
     let mut args: Vec<String> = vec!["clone".into(), "--progress".into()];

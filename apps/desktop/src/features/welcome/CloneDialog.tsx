@@ -7,7 +7,7 @@ import { getBackend, unwrap } from "../../ipc";
 import { useUi } from "../../app/store";
 import { toast } from "../../components/Toaster";
 import { joinPath, repoNameFromUrl, fixFor, useErrorMessage } from "./useRepoActions";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RECENT_KEY } from "./useRepoActions";
 import { RemoteRepoPicker } from "../integrations/RemoteRepoPicker";
 
@@ -35,7 +35,15 @@ export function CloneDialog({ open, onOpenChange, initialUrl = "" }: Props) {
   const name = customName ?? repoNameFromUrl(url);
 
   const destination = parent && name ? joinPath(parent, name) : "";
-  const canSubmit = !!url.trim() && !!destination && !running;
+  // Checked as the user types, so a folder in use is flagged before Clone is clicked.
+  const free = useQuery({
+    queryKey: ["clone-destination-free", destination],
+    queryFn: async () =>
+      unwrap(await (await getBackend()).commands.cloneDestinationFree(destination)),
+    enabled: !!destination && !running,
+  });
+  const taken = free.data === false;
+  const canSubmit = !!url.trim() && !!destination && !running && !taken;
   const progress = running && op?.opId === running ? op : null;
 
   const browse = async () => {
@@ -138,7 +146,13 @@ export function CloneDialog({ open, onOpenChange, initialUrl = "" }: Props) {
         </Field>
         <Field
           label={t("clone.folderName")}
-          hint={destination ? t("clone.willCreate", { path: destination }) : undefined}
+          hint={
+            taken ? (
+              <span className="text-warning">{t("clone.folderTaken", { path: destination })}</span>
+            ) : destination ? (
+              t("clone.willCreate", { path: destination })
+            ) : undefined
+          }
         >
           <input
             value={name}

@@ -1130,6 +1130,10 @@ export function createMockBackend(
       remember(info);
       return ok(info);
     },
+    async cloneDestinationFree(path) {
+      // The demo workspace already holds the repositories it lists.
+      return ok(!recent.some((r) => r.path === path));
+    },
     async cloneRepository(request) {
       const { opId } = request;
       emit(opId, { kind: "start", label: `clone ${request.url}` });

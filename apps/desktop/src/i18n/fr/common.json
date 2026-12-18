@@ -54,6 +54,7 @@
     "shallow": "Clone superficiel (historique récent uniquement)",
     "depth": "Profondeur",
     "willCreate": "Sera créé dans {{path}}",
+    "folderTaken": "{{path}} existe déjà et n'est pas vide : choisissez un autre nom de dossier.",
     "submit": "Cloner",
     "cancel": "Annuler",
     "inProgress": "Clonage…",

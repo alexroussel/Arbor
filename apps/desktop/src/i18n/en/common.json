@@ -54,6 +54,7 @@
     "shallow": "Shallow clone (only recent history)",
     "depth": "Depth",
     "willCreate": "Will be created at {{path}}",
+    "folderTaken": "{{path}} already exists and is not empty: choose another folder name.",
     "submit": "Clone",
     "cancel": "Cancel",
     "inProgress": "Cloning…",
