@@ -310,8 +310,8 @@ jobs:
           cp "$RUNNER_TEMP/packages/winget/${version}/"*.yaml "$dir/"
           git add "$dir"
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "New version: AlexRoussel.Arbor version ${version}"
+            commit -m "Update: AlexRoussel.Arbor to ${version}"
           git push --force-with-lease "https://x-access-token:${TOKEN}@github.com/${owner}/winget-pkgs.git" "HEAD:refs/heads/${branch}"
           gh pr create --repo microsoft/winget-pkgs --head "${owner}:${branch}" \
-            --title "New version: AlexRoussel.Arbor version ${version}" \
+            --title "Update: AlexRoussel.Arbor to ${version}" \
             --body "Automated submission from the [Arbor release workflow](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
