@@ -200,6 +200,48 @@ fn undo_tags_and_stashes() {
 }
 
 #[test]
+fn undo_stash_pop_and_apply() {
+    let f = repo();
+    let g = git();
+    let mut j = Journal::default();
+    f.write("a.txt", "wip\n");
+    f.write("new.txt", "untracked\n");
+    branch::stash_push(&g, f.path(), Some("wip"), true).unwrap();
+    let stash = journal::ref_sha(&g, f.path(), "refs/stash").unwrap();
+    j.record(Entry::StashCreated { sha: stash.clone() });
+
+    // Pop, then undo: the entry is back and the changes are gone (kept in a restore point).
+    j.record(branch::stash_apply(&g, f.path(), 0, true).unwrap());
+    assert_eq!(f.read("a.txt"), "wip\n");
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(journal::ref_sha(&g, f.path(), "refs/stash").unwrap(), stash);
+    assert_eq!(f.read("a.txt"), "a\n");
+    assert!(!f.path().join("new.txt").exists());
+    assert_eq!(
+        f.git(&["log", "-1", "-g", "--format=%gs", "refs/stash"])
+            .trim(),
+        "On main: wip"
+    );
+    j.redo(&g, f.path()).unwrap();
+    assert_eq!(f.read("new.txt"), "untracked\n");
+    assert!(journal::ref_sha(&g, f.path(), "refs/stash").is_none());
+    j.undo(&g, f.path()).unwrap();
+
+    // Apply, then undo: the changes are gone, the entry stays.
+    j.record(branch::stash_apply(&g, f.path(), 0, false).unwrap());
+    j.undo(&g, f.path()).unwrap();
+    assert_eq!(f.read("a.txt"), "a\n");
+    assert_eq!(journal::ref_sha(&g, f.path(), "refs/stash").unwrap(), stash);
+
+    // Edited since: nothing is undone.
+    j.record(branch::stash_apply(&g, f.path(), 0, false).unwrap());
+    f.write("a.txt", "edited\n");
+    let err = j.undo(&g, f.path()).unwrap_err();
+    assert_eq!(err.code(), "invalid_input");
+    assert_eq!(f.read("a.txt"), "edited\n");
+}
+
+#[test]
 fn undo_discards_restores_work() {
     let f = repo();
     let g = git();

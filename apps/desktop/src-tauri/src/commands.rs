@@ -2192,8 +2192,11 @@ pub async fn stash_apply(
     index: u32,
     pop: bool,
 ) -> IpcResult<()> {
+    let journals = state.journals.clone();
     write(&state, &path, move |git, repo| {
-        branch::stash_apply(git, repo, index, pop)
+        let entry = branch::stash_apply(git, repo, index, pop)?;
+        record(&journals, repo, entry);
+        Ok(())
     })
     .await
 }

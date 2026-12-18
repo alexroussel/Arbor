@@ -79,7 +79,7 @@ pub(crate) fn parse_name(short: &str) -> (RestoreKind, String, u64) {
         "discard" | "discard-untracked" => (RestoreKind::Discard, ""),
         "discard-lines" => (RestoreKind::Lines, ""),
         "reset" => (RestoreKind::Reset, ""),
-        "stash" | "stash-rename" => (RestoreKind::Stash, ""),
+        "stash" | "stash-rename" | "stash-undo" => (RestoreKind::Stash, ""),
         "compose" => (RestoreKind::Compose, ""),
         _ => match head.strip_prefix("branch-") {
             Some(name) => (RestoreKind::Branch, name),
@@ -278,6 +278,11 @@ mod tests {
         assert_eq!(parse_name("discard-untracked-5").0, RestoreKind::Discard);
         assert_eq!(parse_name("discard-lines-5").0, RestoreKind::Lines);
         assert_eq!(parse_name("stash-rename-5").0, RestoreKind::Stash);
+        assert_eq!(parse_name("stash-undo-5").0, RestoreKind::Stash);
+        assert_eq!(
+            parse_name("amend-5"),
+            (RestoreKind::Operation, "amend".into(), 5)
+        );
         assert_eq!(
             parse_name("branch-feature-x-12"),
             (RestoreKind::Branch, "feature-x".into(), 12)

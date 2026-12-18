@@ -101,6 +101,16 @@ pub enum Entry {
         sha: String,
         message: String,
     },
+    /// A stash applied (`popped`: and removed from the list) while HEAD was `head`.
+    /// `changes` identifies the local changes right after (see [`local_changes_id`]); it is
+    /// empty when other local changes were already there, which makes the entry not undoable.
+    StashApplied {
+        sha: String,
+        message: String,
+        popped: bool,
+        head: String,
+        changes: String,
+    },
 }
 
 /// What the UI shows for an entry: a stable kind (translated by the frontend) and a detail.
@@ -156,6 +166,7 @@ impl Entry {
             Entry::StashCreated { .. } => ("stashCreated", String::new()),
             Entry::Composed { count, .. } => ("composed", count.to_string()),
             Entry::StashDropped { message, .. } => ("stashDropped", message.clone()),
+            Entry::StashApplied { message, .. } => ("stashApplied", message.clone()),
         };
         EntrySummary {
             kind: kind.into(),
@@ -212,6 +223,29 @@ pub fn ref_sha(git: &Git, repo: &Path, full_name: &str) -> Option<String> {
 
 fn changed() -> Error {
     Error::InvalidInput("the repository changed since this operation; nothing was undone".into())
+}
+
+/// Identifies the local changes: the tree of the tracked files and the list of untracked
+/// files. Two equal ids mean nothing was edited in between (untracked contents aside).
+pub fn local_changes_id(git: &Git, repo: &Path) -> Result<String> {
+    let snapshot = run(git, repo, &["stash", "create"])?;
+    let tree = match snapshot.trim() {
+        "" => String::new(),
+        commit => run(git, repo, &["rev-parse", &format!("{commit}^{{tree}}")])?
+            .trim()
+            .to_string(),
+    };
+    let untracked = run(
+        git,
+        repo,
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+    )?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&untracked, &mut hasher);
+    Ok(format!(
+        "{tree}:{:016x}",
+        std::hash::Hasher::finish(&hasher)
+    ))
 }
 
 fn expect(actual: Option<String>, expected: &str) -> Result<()> {
@@ -393,6 +427,41 @@ pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
         Entry::StashDropped { sha, message } => {
             run(git, repo, &["stash", "store", "-m", message, sha])?;
         }
+        Entry::StashApplied {
+            sha,
+            message,
+            popped,
+            head,
+            changes,
+        } => {
+            if changes.is_empty() {
+                return Err(Error::InvalidInput(
+                    "the stash was applied onto other local changes; nothing was undone".into(),
+                ));
+            }
+            expect(head_sha(git, repo), head)?;
+            if local_changes_id(git, repo)? != *changes {
+                return Err(changed());
+            }
+            // The changes go into a stash kept as a restore point, which clears them without
+            // losing anything; a popped stash then gets its entry back.
+            run(git, repo, &["stash", "push", "-q", "--include-untracked"])?;
+            if let Some(pushed) = ref_sha(git, repo, "refs/stash") {
+                let backup = format!(
+                    "{}stash-undo-{}",
+                    crate::status::BACKUP_PREFIX,
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0)
+                );
+                run(git, repo, &["update-ref", &backup, &pushed])?;
+                run(git, repo, &["stash", "drop", "-q"])?;
+            }
+            if *popped {
+                run(git, repo, &["stash", "store", "-m", message, sha])?;
+            }
+        }
     }
     Ok(())
 }
@@ -486,6 +555,14 @@ pub fn redo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
         Entry::StashDropped { sha, .. } => {
             expect(ref_sha(git, repo, "refs/stash"), sha)?;
             run(git, repo, &["stash", "drop", "-q"])?;
+        }
+        Entry::StashApplied { sha, popped, .. } => {
+            if *popped {
+                expect(ref_sha(git, repo, "refs/stash"), sha)?;
+                run(git, repo, &["stash", "pop", "-q"])?;
+            } else {
+                run(git, repo, &["stash", "apply", "-q", sha])?;
+            }
         }
         Entry::Discarded { .. } | Entry::LinesDiscarded { .. } | Entry::StashCreated { .. } => {
             return Err(Error::InvalidInput(

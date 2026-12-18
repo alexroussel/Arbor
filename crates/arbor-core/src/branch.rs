@@ -330,18 +330,34 @@ pub fn stash_push(
     Ok(())
 }
 
-pub fn stash_apply(git: &Git, repo: &Path, index: u32, pop: bool) -> Result<()> {
+/// Applies (or pops) a stash; returns the journal entry that undoes it.
+pub fn stash_apply(git: &Git, repo: &Path, index: u32, pop: bool) -> Result<crate::journal::Entry> {
+    let spec = stash_ref(index);
+    let sha = run(git, repo, &["rev-parse", "--verify", &spec])?
+        .trim()
+        .to_string();
+    let message = run(git, repo, &["log", "-1", "-g", "--format=%gs", &spec])?
+        .trim()
+        .to_string();
+    let head = crate::journal::head_sha(git, repo).unwrap_or_default();
+    let clean = status::status(git, repo)?.is_clean();
     run(
         git,
         repo,
-        &[
-            "stash",
-            if pop { "pop" } else { "apply" },
-            "-q",
-            &stash_ref(index),
-        ],
+        &["stash", if pop { "pop" } else { "apply" }, "-q", &spec],
     )?;
-    Ok(())
+    let changes = if clean {
+        crate::journal::local_changes_id(git, repo)?
+    } else {
+        String::new()
+    };
+    Ok(crate::journal::Entry::StashApplied {
+        sha,
+        message,
+        popped: pop,
+        head,
+        changes,
+    })
 }
 
 /// Drops a stash after saving it as a restore point.

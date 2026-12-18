@@ -561,6 +561,7 @@
       "discardLines": "abandon de lignes dans {{detail}}",
       "stashCreated": "remise",
       "stashDropped": "suppression de la remise « {{detail}} »",
+      "stashApplied": "restauration de la remise « {{detail}} »",
       "branchesDeleted": "suppression des branches {{detail}}",
       "reset": "réinitialisation de {{detail}}",
       "composed": "composition de {{detail}} commits"

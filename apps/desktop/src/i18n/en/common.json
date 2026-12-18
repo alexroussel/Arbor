@@ -561,6 +561,7 @@
       "discardLines": "discard of lines in {{detail}}",
       "stashCreated": "stash",
       "stashDropped": "deletion of stash “{{detail}}”",
+      "stashApplied": "restore of stash “{{detail}}”",
       "branchesDeleted": "deletion of branches {{detail}}",
       "reset": "reset of {{detail}}",
       "composed": "composing of {{detail}} commits"
