@@ -5,7 +5,8 @@
 //   node scripts/release/packages.mjs <tag> <owner/repo> <out dir>
 //
 // Writes `<out>/winget/<version>/*.yaml` (the three files a winget-pkgs submission holds)
-// and `<out>/homebrew/Casks/arbor.rb`. Reads the release with `gh`, so it needs no download.
+// and `<out>/homebrew/Casks/arbor.rb`, the cask the release workflow commits to `Casks/` of
+// this repository, which is its own Homebrew tap (ADR-057). Reads the release with `gh`, so it needs no download.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -86,7 +87,7 @@ export function wingetManifests({ version, repo, date, digests }) {
   };
 }
 
-/** The Homebrew cask for a tap (`<owner>/homebrew-arbor`). */
+/** The Homebrew cask, served from `Casks/` of the repository itself. */
 export function homebrewCask({ version, repo, digests }) {
   if (!VERSION_RE.test(version) || version.includes("-"))
     throw new Error(`the cask gets stable versions only, not ${version}`);
