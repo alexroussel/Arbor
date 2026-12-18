@@ -416,7 +416,7 @@
     "pushed": "Push terminé",
     "forcePushed": "Push forcé (avec bail)",
     "noUpstreamTitle": "Pas de branche distante",
-    "noUpstreamBody": "{{branch}} n'existe pas encore sur le remote. La créer sur origin et la suivre ?",
+    "noUpstreamBody": "{{branch}} ne suit aucune branche distante. La pousser vers origin/{{branch}} et la suivre ?",
     "createUpstream": "Pousser et suivre",
     "rejectedTitle": "Push refusé",
     "rejectedBody": "Le remote a des commits que {{branch}} n'a pas. Faites un pull d'abord, ou un push forcé : Arbor utilise --force-with-lease, qui refuse d'écraser du travail que vous n'avez pas récupéré.",
