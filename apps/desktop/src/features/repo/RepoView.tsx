@@ -2,6 +2,7 @@ import {
   Suspense,
   lazy,
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -400,6 +401,25 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   // Classes that hide the branch list beside an open diff when the repository view is narrow.
   const narrowDiff = openDiff ? "@max-[960px]:hidden" : "";
   const openKey = openDiff ? diffKey(openDiff) : null;
+  // A staged, committed or discarded file leaves its list: its diff follows it to the
+  // other list, or closes, instead of showing changes that are gone.
+  useEffect(() => {
+    const s = status.data;
+    const kind = openDiff?.target.kind;
+    if (!s || !openDiff || (kind !== "unstaged" && kind !== "staged")) return;
+    const [here, there] = kind === "unstaged" ? [s.unstaged, s.staged] : [s.staged, s.unstaged];
+    if (here.some((c) => c.path === openDiff.path)) return;
+    const moved = there.find((c) => c.path === openDiff.path);
+    setOpenDiff(
+      moved
+        ? {
+            ...openDiff,
+            status: moved.status,
+            target: { kind: kind === "unstaged" ? "staged" : "unstaged" },
+          }
+        : null,
+    );
+  }, [status.data, openDiff]);
   const headRowIndex = meta.data?.headRow ?? null;
   const effective = useMemo(
     () => selection ?? (wip ? [-1] : headRowIndex !== null ? [headRowIndex] : []),
