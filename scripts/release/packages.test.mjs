@@ -6,8 +6,7 @@ const hex = (c) => c.repeat(64);
 const digests = {
   "Arbor_1.2.3_x64-setup.exe": hex("a"),
   "Arbor_1.2.3_arm64-setup.exe": hex("b"),
-  "Arbor_1.2.3_aarch64.dmg": hex("c"),
-  "Arbor_1.2.3_x64.dmg": hex("d"),
+  "Arbor_1.2.3_universal.dmg": hex("c"),
 };
 const args = { version: "1.2.3", repo: "owner/Arbor", date: "2026-12-17", digests };
 
@@ -31,8 +30,9 @@ test("winget manifests list both installers with their hashes", () => {
 test("the cask pins both disk images", () => {
   const cask = homebrewCask(args);
   assert.match(cask, /version "1\.2\.3"/);
-  assert.match(cask, new RegExp(`arm: {3}"${hex("c")}"`));
-  assert.match(cask, new RegExp(`intel: "${hex("d")}"`));
+  assert.match(cask, new RegExp(`sha256 "${hex("c")}"`));
+  assert.match(cask, /Arbor_#\{version\}_universal\.dmg"/);
+  assert.doesNotMatch(cask, /\barch\b/);
   assert.match(cask, /homepage "https:\/\/owner\.github\.io\/Arbor\/"/);
   // The system Git is enough: no second copy from Homebrew.
   assert.doesNotMatch(cask, /depends_on/);

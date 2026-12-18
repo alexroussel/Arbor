@@ -23,11 +23,8 @@ const WINDOWS = [
   ["x64", (v) => `Arbor_${v}_x64-setup.exe`],
   ["arm64", (v) => `Arbor_${v}_arm64-setup.exe`],
 ];
-/** macOS disk images in Homebrew's `arch` names. */
-const MAC = [
-  ["arm", (v) => `Arbor_${v}_aarch64.dmg`],
-  ["intel", (v) => `Arbor_${v}_x64.dmg`],
-];
+/** The macOS disk image, one for every Mac (ADR-059). */
+const MAC = (v) => `Arbor_${v}_universal.dmg`;
 
 function need(digests, name) {
   const d = digests[name];
@@ -91,16 +88,13 @@ export function wingetManifests({ version, repo, date, digests }) {
 export function homebrewCask({ version, repo, digests }) {
   if (!VERSION_RE.test(version) || version.includes("-"))
     throw new Error(`the cask gets stable versions only, not ${version}`);
-  const [arm, intel] = MAC.map(([, file]) => need(digests, file(version)));
+  const sha256 = need(digests, MAC(version));
   const [owner, name] = repo.split("/");
   return `cask "arbor" do
-  arch arm: "aarch64", intel: "x64"
-
   version "${version}"
-  sha256 arm:   "${arm}",
-         intel: "${intel}"
+  sha256 "${sha256}"
 
-  url "https://github.com/${repo}/releases/download/v#{version}/Arbor_#{version}_#{arch}.dmg"
+  url "https://github.com/${repo}/releases/download/v#{version}/Arbor_#{version}_universal.dmg"
   name "Arbor"
   desc "Visual Git client"
   homepage "https://${owner.toLowerCase()}.github.io/${name}/"

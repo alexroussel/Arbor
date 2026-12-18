@@ -26,19 +26,19 @@ test("reads and writes the version of each kind of file", () => {
   assert.ok(!isPrerelease("1.0.0"));
 });
 
-test("keeps installers and update bundles, and names each macOS bundle", () => {
-  const mac = releaseFiles("aarch64-apple-darwin", "0.1.0", [
-    "dmg/Arbor_0.1.0_aarch64.dmg",
+test("keeps installers and update bundles, and names the macOS bundle", () => {
+  const mac = releaseFiles("universal-apple-darwin", "0.1.0", [
+    "dmg/Arbor_0.1.0_universal.dmg",
     "macos/Arbor.app/Contents/MacOS/arbor",
     "macos/Arbor.app.tar.gz",
     "macos/Arbor.app.tar.gz.sig",
   ]);
   assert.deepEqual(
-    mac.map((f) => [f.name, f.updater]),
+    mac.map((f) => [f.name, f.updaters]),
     [
-      ["Arbor_0.1.0_aarch64.dmg", null],
-      ["Arbor_0.1.0_aarch64.app.tar.gz", "darwin-aarch64"],
-      ["Arbor_0.1.0_aarch64.app.tar.gz.sig", null],
+      ["Arbor_0.1.0_universal.dmg", []],
+      ["Arbor_0.1.0_universal.app.tar.gz", ["darwin-aarch64", "darwin-x86_64"]],
+      ["Arbor_0.1.0_universal.app.tar.gz.sig", []],
     ],
   );
 
@@ -67,22 +67,12 @@ test("keeps installers and update bundles, and names each macOS bundle", () => {
     "msi/Arbor_0.1.0_arm64_en-US.msi.sig",
   ]);
   assert.deepEqual(
-    win.map((f) => [f.name, f.updater]),
+    win.map((f) => [f.name, f.updaters]),
     [
-      ["Arbor_0.1.0_arm64-setup.exe", "windows-aarch64"],
-      ["Arbor_0.1.0_arm64-setup.exe.sig", null],
-      ["Arbor_0.1.0_arm64_en-US.msi", null],
+      ["Arbor_0.1.0_arm64-setup.exe", ["windows-aarch64"]],
+      ["Arbor_0.1.0_arm64-setup.exe.sig", []],
+      ["Arbor_0.1.0_arm64_en-US.msi", []],
     ],
-  );
-
-  const universal = releaseFiles("universal-apple-darwin", "0.1.0", [
-    "dmg/Arbor_0.1.0_universal.dmg",
-    "macos/Arbor.app.tar.gz",
-    "macos/Arbor.app.tar.gz.sig",
-  ]);
-  assert.deepEqual(
-    universal.map((f) => f.name),
-    ["Arbor_0.1.0_universal.dmg"],
   );
 });
 

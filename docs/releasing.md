@@ -44,7 +44,7 @@ links to the new files. A pre-release leaves it unchanged.
 | System  | Files                                                                    |
 | ------- | ------------------------------------------------------------------------ |
 | Windows | `Arbor_<v>_x64-setup.exe`, `Arbor_<v>_x64_en-US.msi`, the same in arm64  |
-| macOS   | `Arbor_<v>_aarch64.dmg`, `Arbor_<v>_x64.dmg`, `Arbor_<v>_universal.dmg`  |
+| macOS   | `Arbor_<v>_universal.dmg`, for Apple silicon and Intel                   |
 | Linux   | `.AppImage`, `.deb` and `.rpm`, for x86_64 and aarch64                   |
 | All     | `latest.json` and the update bundles with their `.sig`, `SHA256SUMS.txt` |
 
@@ -59,7 +59,7 @@ the run:
 
 - **winget** (`AlexRoussel.Arbor`): the per-user installers of both processors, with Git
   as a dependency.
-- **Homebrew**: the cask `arbor` with both disk images. The job commits it to `Casks/` on
+- **Homebrew**: the cask `arbor` with the universal disk image. The job commits it to `Casks/` on
   `main`: the repository is its own tap, so there is no other repository to keep.
 
 The winget pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs)

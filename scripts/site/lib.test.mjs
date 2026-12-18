@@ -15,14 +15,12 @@ test("the page links only to files a release contains", () => {
     REPO: "o/r",
   });
   const linked = downloadFiles(html);
-  assert.ok(linked.length >= 13, `only ${linked.length} downloads found`);
+  assert.ok(linked.length >= 11, `only ${linked.length} downloads found`);
   // The names the release assembly keeps for the files tauri-action builds.
   const built = {
     "x86_64-pc-windows-msvc": ["Arbor_0.1.0_x64-setup.exe", "Arbor_0.1.0_x64_en-US.msi"],
     "aarch64-pc-windows-msvc": ["Arbor_0.1.0_arm64-setup.exe", "Arbor_0.1.0_arm64_en-US.msi"],
     "universal-apple-darwin": ["Arbor_0.1.0_universal.dmg"],
-    "aarch64-apple-darwin": ["Arbor_0.1.0_aarch64.dmg"],
-    "x86_64-apple-darwin": ["Arbor_0.1.0_x64.dmg"],
     "x86_64-unknown-linux-gnu": [
       "Arbor_0.1.0_amd64.AppImage",
       "Arbor_0.1.0_amd64.deb",

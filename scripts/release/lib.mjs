@@ -37,16 +37,14 @@ export function writeVersion(file, text, version) {
   return next;
 }
 
-/** Where each build target's files go, and its updater platform. */
+/** Where each build target's files go, and the updater platforms its update bundle serves. */
 export const TARGETS = {
-  "x86_64-pc-windows-msvc": { arch: "x64", updater: "windows-x86_64" },
-  "aarch64-pc-windows-msvc": { arch: "arm64", updater: "windows-aarch64" },
-  "aarch64-apple-darwin": { arch: "aarch64", updater: "darwin-aarch64" },
-  "x86_64-apple-darwin": { arch: "x64", updater: "darwin-x86_64" },
-  // Same app for both Macs; the per-processor builds serve updates.
-  "universal-apple-darwin": { arch: "universal", updater: null },
-  "x86_64-unknown-linux-gnu": { arch: "amd64", updater: "linux-x86_64" },
-  "aarch64-unknown-linux-gnu": { arch: "aarch64", updater: "linux-aarch64" },
+  "x86_64-pc-windows-msvc": { arch: "x64", updaters: ["windows-x86_64"] },
+  "aarch64-pc-windows-msvc": { arch: "arm64", updaters: ["windows-aarch64"] },
+  // One app for every Mac, which also updates both kinds (ADR-059).
+  "universal-apple-darwin": { arch: "universal", updaters: ["darwin-aarch64", "darwin-x86_64"] },
+  "x86_64-unknown-linux-gnu": { arch: "amd64", updaters: ["linux-x86_64"] },
+  "aarch64-unknown-linux-gnu": { arch: "aarch64", updaters: ["linux-aarch64"] },
 };
 
 /** Installers people download, by file name. */
@@ -57,7 +55,8 @@ const UPDATE_BUNDLE_RE = /(-setup\.exe|\.app\.tar\.gz|\.AppImage)$/;
 /**
  * Picks the files of one build to publish and the name each gets. `files` are paths
  * relative to the build's artifact folder, with `/` separators. Returns
- * `[{ from, name, updater }]`, where `updater` is the platform an update bundle serves.
+ * `[{ from, name, updaters }]`, where `updaters` are the platforms an update bundle serves
+ * (none for other files).
  */
 export function releaseFiles(target, version, files) {
   const info = TARGETS[target];
@@ -69,17 +68,15 @@ export function releaseFiles(target, version, files) {
     const base = from.split("/").pop();
     const sig = base.endsWith(".sig");
     const file = sig ? base.slice(0, -4) : base;
-    // An update-only bundle no updater platform uses (the universal macOS build's).
-    if (file.endsWith(".app.tar.gz") && !info.updater) continue;
-    // Every macOS build names its update bundle `Arbor.app.tar.gz`: tell them apart.
+    // The macOS build names its update bundle `Arbor.app.tar.gz`: give it the version.
     const name = file.endsWith(".app.tar.gz") ? `Arbor_${version}_${info.arch}.app.tar.gz` : file;
     if (sig) {
-      if (UPDATE_BUNDLE_RE.test(file)) picked.push({ from, name: `${name}.sig`, updater: null });
+      if (UPDATE_BUNDLE_RE.test(file)) picked.push({ from, name: `${name}.sig`, updaters: [] });
     } else if (INSTALLER_RE.test(file) || UPDATE_BUNDLE_RE.test(file)) {
       picked.push({
         from,
         name,
-        updater: UPDATE_BUNDLE_RE.test(file) ? info.updater : null,
+        updaters: UPDATE_BUNDLE_RE.test(file) ? info.updaters : [],
       });
     }
   }
@@ -87,9 +84,7 @@ export function releaseFiles(target, version, files) {
 }
 
 /** Every updater platform a release must serve once updates are signed. */
-export const UPDATER_PLATFORMS = Object.values(TARGETS)
-  .map((t) => t.updater)
-  .filter(Boolean);
+export const UPDATER_PLATFORMS = Object.values(TARGETS).flatMap((t) => t.updaters);
 
 /**
  * The updater manifest (`latest.json`). `bundles` are `{ platform, name, signature }`.

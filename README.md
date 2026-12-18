@@ -33,11 +33,11 @@ Get the installer for your system from **[the download page](https://alexroussel
   <a href="https://github.com/alexroussel/Arbor/releases/latest"><img alt="Download for Linux" src="https://img.shields.io/badge/Linux-AppImage%20%C2%B7%20.deb%20%C2%B7%20.rpm-f59e0b?style=for-the-badge" /></a>
 </p>
 
-| System  | Installers                        | Processors                      |
-| ------- | --------------------------------- | ------------------------------- |
-| Windows | `-setup.exe` (per user) or `.msi` | x64, ARM64                      |
-| macOS   | `.dmg`                            | Apple silicon, Intel, Universal |
-| Linux   | `.AppImage`, `.deb`, `.rpm`       | x64, ARM64                      |
+| System  | Installers                        | Processors                    |
+| ------- | --------------------------------- | ----------------------------- |
+| Windows | `-setup.exe` (per user) or `.msi` | x64, ARM64                    |
+| macOS   | `.dmg`                            | Apple silicon and Intel (one) |
+| Linux   | `.AppImage`, `.deb`, `.rpm`       | x64, ARM64                    |
 
 On macOS, Homebrew can install it:
 

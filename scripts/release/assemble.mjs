@@ -40,7 +40,7 @@ for (const target of Object.keys(TARGETS)) {
   } catch {
     throw new Error(`no build for ${target} in ${artifacts}`);
   }
-  for (const { from, name, updater } of releaseFiles(target, version, files)) {
+  for (const { from, name, updaters } of releaseFiles(target, version, files)) {
     const path = join(dir, from);
     const hash = sha256(path);
     const seen = published.get(name.toLowerCase());
@@ -52,7 +52,7 @@ for (const target of Object.keys(TARGETS)) {
     published.set(name.toLowerCase(), { name, hash });
     copyFileSync(path, join(out, name));
     if (name.endsWith(".sig")) signatures.set(name.slice(0, -4), readFileSync(path, "utf8"));
-    if (updater) bundles.push({ platform: updater, name });
+    for (const platform of updaters) bundles.push({ platform, name });
   }
 }
 

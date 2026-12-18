@@ -914,3 +914,16 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   little gain. The warning limit is raised to 4.5 MB to sit above Monaco.
 - **Consequences**: the build is quiet again. The warning now only fires for a chunk larger
   than Monaco, so watching the main chunk's size is a review matter.
+
+## ADR-059 — One universal build for macOS
+
+- **Context**: releases built three macOS apps: Apple silicon, Intel and universal. The
+  universal one already holds the other two, so the download page asked people to pick a
+  processor that a browser cannot detect (Safari reports Intel on Apple silicon), and the
+  release needed three macOS runners, which GitHub sometimes lacks.
+- **Decision**: only the universal app is built. Its disk image is the one macOS download
+  and the Homebrew cask's only file, and its update bundle serves both `darwin-aarch64`
+  and `darwin-x86_64` in `latest.json`, so installs of either earlier build keep updating.
+- **Consequences**: downloads and updates are about twice as large on macOS (14 MB instead
+  of 7 MB for 0.1.0), and a release has one macOS job instead of three. Intel Macs remain
+  supported for as long as Rust and Tauri target them.
