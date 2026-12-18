@@ -180,6 +180,12 @@ fn commits_with_description_and_co_authors_then_amends() {
     .unwrap();
     assert_ne!(amended, sha);
     assert_eq!(f.git(&["rev-list", "--count", "HEAD"]).trim(), "3");
+    let backup = f.git(&[
+        "for-each-ref",
+        "--format=%(objectname)",
+        "refs/arbor/backup/",
+    ]);
+    assert_eq!(backup.trim(), sha, "the amended commit has a restore point");
 }
 
 #[test]

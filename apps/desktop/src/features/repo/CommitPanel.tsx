@@ -187,6 +187,33 @@ export function WipPanel({
   const ai = useAiCommitMessage(path, draftKey, amend);
 
   const fail = (e: unknown) => toast.error(errorMessage(e), fixFor(e));
+
+  /** Amending starts from the last commit's message when nothing is typed yet; turning it
+   * off again clears that message if it was not edited. */
+  const [prefilled, setPrefilled] = useState<{ summary: string; description: string } | null>(null);
+  const toggleAmend = (on: boolean) => {
+    setAmend(on);
+    if (!on) {
+      if (
+        prefilled &&
+        prefilled.summary === draft.summary &&
+        prefilled.description === draft.description
+      )
+        setDraft(draftKey, null);
+      setPrefilled(null);
+      return;
+    }
+    const head = status.head;
+    if (!head || draft.summary.trim() || draft.description.trim()) return;
+    void (async () => {
+      const details = await (await getBackend()).commands.commitDetails(path, head);
+      if (details.status !== "ok") return;
+      const [summary = "", ...rest] = details.data.message.split("\n");
+      const message = { summary, description: rest.join("\n").trim() };
+      setPrefilled(message);
+      setDraft(draftKey, message);
+    })();
+  };
   const total = status.staged.length + status.unstaged.length + status.conflicted.length;
   const canCommit = (status.staged.length > 0 || amend) && draft.summary.trim().length > 0;
 
@@ -501,7 +528,7 @@ export function WipPanel({
         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-fg-1">
           {(
             [
-              ["amend", amend, setAmend],
+              ["amend", amend, toggleAmend],
               ["skipHooks", skipHooks, setSkipHooks],
               ["sign", sign, setSign],
               ["pushAfterCommit", pushAfterCommit, setPushAfterCommit],

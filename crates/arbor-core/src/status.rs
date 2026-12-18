@@ -398,6 +398,15 @@ pub fn commit_with_output(git: &Git, repo: &Path, req: &CommitRequest) -> Result
     let message = commit_message(req)?;
     let mut args: Vec<&str> = vec!["commit", "-q", "--cleanup=strip", "-m", &message];
     if req.amend {
+        // An amend rewrites history: the replaced commit stays reachable from a restore point.
+        let head = git
+            .command(["rev-parse", "--verify", "HEAD"])
+            .cwd(repo)
+            .run()?;
+        let backup = format!("{BACKUP_PREFIX}amend-{}", now_secs());
+        git.command(["update-ref", &backup, head.stdout.trim()])
+            .cwd(repo)
+            .run()?;
         args.push("--amend");
     }
     match req.sign {
