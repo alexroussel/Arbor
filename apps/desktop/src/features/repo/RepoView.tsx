@@ -42,6 +42,7 @@ import { useConflictSession } from "../merge/useConflictSession";
 import { sideLabels } from "../merge/labels";
 import { dropActions } from "./dropActions";
 import type { DiffFile } from "../diff/DiffView";
+import { followDiff } from "./followDiff";
 import { useAgentsUi } from "../agents/store";
 import { NewAgentDialog } from "../agents/NewAgentDialog";
 import { MainViewSwitch } from "../agents/MainViewSwitch";
@@ -404,21 +405,9 @@ export function RepoView({ repo }: { repo: RepoInfo }) {
   // A staged, committed or discarded file leaves its list: its diff follows it to the
   // other list, or closes, instead of showing changes that are gone.
   useEffect(() => {
-    const s = status.data;
-    const kind = openDiff?.target.kind;
-    if (!s || !openDiff || (kind !== "unstaged" && kind !== "staged")) return;
-    const [here, there] = kind === "unstaged" ? [s.unstaged, s.staged] : [s.staged, s.unstaged];
-    if (here.some((c) => c.path === openDiff.path)) return;
-    const moved = there.find((c) => c.path === openDiff.path);
-    setOpenDiff(
-      moved
-        ? {
-            ...openDiff,
-            status: moved.status,
-            target: { kind: kind === "unstaged" ? "staged" : "unstaged" },
-          }
-        : null,
-    );
+    if (!status.data) return;
+    const next = followDiff(status.data, openDiff);
+    if (next !== openDiff) setOpenDiff(next);
   }, [status.data, openDiff]);
   const headRowIndex = meta.data?.headRow ?? null;
   const effective = useMemo(
