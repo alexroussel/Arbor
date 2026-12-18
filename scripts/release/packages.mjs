@@ -105,6 +105,7 @@ export function homebrewCask({ version, repo, digests }) {
   end
 
   auto_updates true
+  depends_on :macos
 
   app "Arbor.app"
 

@@ -33,9 +33,11 @@ test("the cask pins both disk images", () => {
   assert.match(cask, new RegExp(`sha256 "${hex("c")}"`));
   assert.match(cask, /Arbor_#\{version\}_universal\.dmg"/);
   assert.doesNotMatch(cask, /\barch\b/);
+  // `brew style` wants a macOS-only cask to say so.
+  assert.match(cask, /^  depends_on :macos$/m);
   assert.match(cask, /homepage "https:\/\/owner\.github\.io\/Arbor\/"/);
   // The system Git is enough: no second copy from Homebrew.
-  assert.doesNotMatch(cask, /depends_on/);
+  assert.doesNotMatch(cask, /depends_on formula/);
   assert.match(cask, /Preferences\/dev\.arbor\.desktop\.plist/);
 });
 
