@@ -1,6 +1,6 @@
 cask "arbor" do
-  version "0.1.2"
-  sha256 "ab6828ee74e3c24b56aff98211da3738c805fa8afaad0811120c103a4c48324a"
+  version "0.1.3"
+  sha256 "4468268704be12b3e2b94d9e89e1962460b1883665542d9e38992121f78d16cc"
 
   url "https://github.com/alexroussel/Arbor/releases/download/v#{version}/Arbor_#{version}_universal.dmg"
   name "Arbor"
