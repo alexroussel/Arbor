@@ -13,7 +13,7 @@ use crate::git_exec::Git;
 use crate::{Error, Result};
 
 /// Quiet period before a batch of file events is reported.
-pub const DEBOUNCE: Duration = Duration::from_millis(150);
+pub const DEBOUNCE: Duration = Duration::from_millis(100);
 
 /// What changed in a repository since the last notification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
