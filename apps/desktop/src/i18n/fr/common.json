@@ -270,8 +270,8 @@
     "branch": "Branche",
     "undo": "Annuler",
     "redo": "Rétablir",
-    "pull": "Pull",
-    "push": "Push",
+    "pull": "Tirer",
+    "push": "Pousser",
     "branchAction": "Branche",
     "stash": "Remiser",
     "pop": "Restaurer",
@@ -612,7 +612,7 @@
     "help": "Syntaxe de recherche"
   },
   "prefs": {
-    "search": "Rechercher une préférence",
+    "search": "Rechercher",
     "results": "Résultats pour « {{query}} »",
     "noResults": "Aucune préférence ne correspond.",
     "later": "Cette section arrive dans une prochaine version d'Arbor.",

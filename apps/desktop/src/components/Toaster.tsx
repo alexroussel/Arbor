@@ -45,7 +45,8 @@ export function Toaster() {
   const dismiss = useToasts((s) => s.dismiss);
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-10 z-50 flex w-[360px] flex-col gap-2"
+      // Bottom centre, over the graph: the right corner holds the commit button.
+      className="pointer-events-none fixed bottom-10 left-1/2 z-50 flex w-[360px] -translate-x-1/2 flex-col gap-2"
       role="status"
       aria-live="polite"
     >
@@ -56,7 +57,7 @@ export function Toaster() {
             layout
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 24 }}
+            exit={{ opacity: 0, y: 12 }}
             transition={{ duration: 0.18 }}
             className="pointer-events-auto flex items-start gap-2.5 rounded-ui bg-bg-3 px-3 py-2.5 shadow-ui"
           >

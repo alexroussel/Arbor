@@ -469,7 +469,7 @@ function RowView({ row }: { row: Row }) {
     <div className="flex min-h-12 items-center gap-4 border-b border-[var(--border)] py-2">
       <div className="min-w-0 flex-1">
         <div className="text-fg-0">{row.label}</div>
-        {row.hint && <div className="truncate text-[0.885rem] text-fg-2">{row.hint}</div>}
+        {row.hint && <div className="text-[0.885rem] text-pretty text-fg-2">{row.hint}</div>}
       </div>
       {row.control}
     </div>
