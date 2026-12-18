@@ -264,6 +264,7 @@ fn finish(git: &Git, repo: &Path, pending: Pending, result: Result<String>) -> R
             return Err(e);
         }
     }
+    let state = skip_empty_steps(git, repo, state)?;
     let after = journal::head_sha(git, repo).unwrap_or_default();
     let (status, conflicts) = match state {
         Some(s) => (OpStatus::Paused, s.conflicts),
@@ -285,6 +286,38 @@ fn finish(git: &Git, repo: &Path, pending: Pending, result: Result<String>) -> R
         after,
         conflicts,
     })
+}
+
+/// A cherry-pick or revert whose change is already in the branch stops with nothing to
+/// commit: there is no conflict to resolve and `--continue` refuses to make an empty commit.
+/// Such steps are skipped, as `--empty=drop` would do (git 2.45+, newer than the minimum).
+fn skip_empty_steps(
+    git: &Git,
+    repo: &Path,
+    mut state: Option<PausedState>,
+) -> Result<Option<PausedState>> {
+    while let Some(s) = &state {
+        let cmd = match s.op {
+            PausedOp::CherryPick { .. } => "cherry-pick",
+            PausedOp::Revert { .. } => "revert",
+            _ => break,
+        };
+        if !s.conflicts.is_empty() || !index_matches_head(git, repo)? {
+            break;
+        }
+        // A skip may stop again, on a conflict or on the next empty step.
+        let _ = run(git, repo, &[cmd, "--skip"]);
+        state = paused(git, repo)?;
+    }
+    Ok(state)
+}
+
+fn index_matches_head(git: &Git, repo: &Path) -> Result<bool> {
+    let (code, _) = git
+        .command(["diff", "--cached", "--quiet", "HEAD", "--"])
+        .cwd(repo)
+        .run_unchecked()?;
+    Ok(code == Some(0))
 }
 
 // ---------------------------------------------------------------------------------------

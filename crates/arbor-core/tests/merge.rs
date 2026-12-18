@@ -253,6 +253,34 @@ fn cherry_picks_several_commits_oldest_first() {
 }
 
 #[test]
+fn cherry_pick_of_a_change_already_there_does_not_stop() {
+    let f = Fixture::new();
+    let g = git();
+    f.commit("a.txt", "base\n", "Base");
+    f.git(&["checkout", "-q", "-b", "topic"]);
+    let same = f.commit("a.txt", "base\nfix\n", "Fix on topic");
+    let other = f.commit("b.txt", "b\n", "Add b");
+    f.git(&["checkout", "-q", "main"]);
+    f.commit("a.txt", "base\nfix\n", "Same fix on main");
+    let before = f.head();
+
+    // Alone: nothing to do, and no pause left behind.
+    let out = merge::cherry_pick(&g, f.path(), std::slice::from_ref(&same)).unwrap();
+    assert_eq!(out.status, OpStatus::UpToDate);
+    assert_eq!(f.head(), before);
+    assert!(merge::paused(&g, f.path()).unwrap().is_none());
+
+    // With another commit: the empty one is dropped, the other applied.
+    let out = merge::cherry_pick(&g, f.path(), &[same, other]).unwrap();
+    assert_eq!(out.status, OpStatus::Done);
+    assert_eq!(
+        f.git(&["log", "--format=%s", "-2"]).trim(),
+        "Add b\nSame fix on main"
+    );
+    assert!(merge::paused(&g, f.path()).unwrap().is_none());
+}
+
+#[test]
 fn conflicting_cherry_pick_can_be_aborted() {
     let f = diverged(true);
     let g = git();
