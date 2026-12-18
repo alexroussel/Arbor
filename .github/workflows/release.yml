@@ -239,3 +239,77 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  packages:
+    # winget and Homebrew manifests for a stable release (ADR-057). Without the
+    # PACKAGES_TOKEN secret they are only kept as a workflow artifact.
+    name: Package managers
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    needs: publish
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HAS_TOKEN: ${{ secrets.PACKAGES_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Write the manifests
+        run: node scripts/release/packages.mjs "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/packages"
+
+      - name: Check the cask
+        run: |
+          brew tap-new --no-git local/arbor
+          tap="$(brew --repository)/Library/Taps/local/homebrew-arbor"
+          mkdir -p "$tap/Casks"
+          cp "$RUNNER_TEMP/packages/homebrew/Casks/arbor.rb" "$tap/Casks/"
+          brew style --cask local/arbor/arbor
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      - name: Update the Homebrew tap
+        if: env.HAS_TOKEN == 'true'
+        env:
+          TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY%%/*}"
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${owner}/homebrew-arbor.git" "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Casks"
+          cp "$RUNNER_TEMP/packages/homebrew/Casks/arbor.rb" "$RUNNER_TEMP/tap/Casks/"
+          cd "$RUNNER_TEMP/tap"
+          git add Casks/arbor.rb
+          if git diff --cached --quiet; then echo "Cask already up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "arbor ${GITHUB_REF_NAME#v}"
+          git push origin HEAD
+
+      - name: Open the winget pull request
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+          TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY%%/*}"
+          version="${GITHUB_REF_NAME#v}"
+          branch="arbor-${version}"
+          gh repo fork microsoft/winget-pkgs --clone=false || true
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/microsoft/winget-pkgs.git "$RUNNER_TEMP/winget"
+          cd "$RUNNER_TEMP/winget"
+          dir="manifests/a/AlexRoussel/Arbor/${version}"
+          git sparse-checkout set "manifests/a/AlexRoussel/Arbor"
+          git switch -c "$branch"
+          mkdir -p "$dir"
+          cp "$RUNNER_TEMP/packages/winget/${version}/"*.yaml "$dir/"
+          git add "$dir"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "New version: AlexRoussel.Arbor version ${version}"
+          git push --force-with-lease "https://x-access-token:${TOKEN}@github.com/${owner}/winget-pkgs.git" "HEAD:refs/heads/${branch}"
+          gh pr create --repo microsoft/winget-pkgs --head "${owner}:${branch}" \
+            --title "New version: AlexRoussel.Arbor version ${version}" \
+            --body "Automated submission from the [Arbor release workflow](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
