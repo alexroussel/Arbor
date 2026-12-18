@@ -392,7 +392,19 @@ export function WipPanel({
         >
           {status.conflicted.map((f) => (
             <FileMenu key={`c:${f.path}`} repo={path} path={f.path}>
-              <FileRow path={f.path} status="conflicted" />
+              <FileRow
+                path={f.path}
+                status="conflicted"
+                selected={openPath === `unstaged:${f.path}`}
+                onClick={() =>
+                  onOpenFile({
+                    path: f.path,
+                    oldPath: null,
+                    status: "conflicted",
+                    target: { kind: "unstaged" },
+                  })
+                }
+              />
             </FileMenu>
           ))}
           <Files
