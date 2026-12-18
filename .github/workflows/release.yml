@@ -177,6 +177,18 @@ jobs:
           projectPath: apps/desktop
           args: --target ${{ matrix.target }} ${{ steps.updater.outputs.args }} ${{ steps.windows_signing.outputs.args }}
 
+      # An unsigned build is signed ad hoc (bundle.macOS.signingIdentity "-"): a bundle whose
+      # resources are not sealed is reported as "damaged" by Gatekeeper, with no way to open
+      # it from the Finder. Refuse to publish one.
+      - name: Check the macOS signature
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="target/${{ matrix.target }}/release/bundle/macos/Arbor.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | grep -E "^(Identifier|Format|Signature|Sealed Resources|Info.plist)"
+
       # Expressions have no newline escape, so the JSON list of paths is turned into one
       # path per line in a shell step.
       - name: List artifacts

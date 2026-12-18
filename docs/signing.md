@@ -19,8 +19,12 @@ for the value without echoing it.
 
 Without signing, the installers work but the operating system warns before the first run:
 
-- **macOS**: Gatekeeper refuses to open the app. Open it once with right-click > Open, or
-  allow it in System Settings > Privacy & Security > Open Anyway.
+- **macOS**: the bundle is signed ad hoc (`bundle.macOS.signingIdentity` is `-`), and the
+  release job refuses a bundle that fails `codesign --verify --deep --strict`. Gatekeeper
+  still blocks the first launch: on macOS 15 and later, System Settings > Privacy &
+  Security > Open Anyway; on earlier versions, right-click > Open. A bundle that is not
+  signed at all (Arbor 0.1.0) is reported as "damaged" instead, with no Open Anyway:
+  only `xattr -dr com.apple.quarantine /Applications/Arbor.app` opens it.
 - **Windows**: SmartScreen shows "Windows protected your PC". Choose More info > Run anyway.
 - **Linux**: no signature is checked; AppImages need `chmod +x`.
 
