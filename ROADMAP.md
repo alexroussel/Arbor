@@ -288,5 +288,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partially done (see note)
 - [x] Never lose work: restore points before destructive ops + "Recovery" screen > Note: ADR-052: Repository > Restore points lists them and brings each back as a stash, a > new branch or copied file content. Checked in the mock; integration tests cover each kind.
 - [x] Strict CSP, minimal Tauri permissions per window, sanitized Markdown > Note: the webview may only listen to events, open https links and reveal a file; > folder pickers open from Rust. Commit messages render as React elements, never HTML.
 - [x] No telemetry
-- [ ] Performance budgets: cold start < 1.5 s, 100k repo graph < 1 s, 60 fps scroll,
-      refresh < 200 ms after file change, memory < 400 MB > Note: ADR-055: refresh measured in CI (173 ms on > the 100k fixture). Still missing: the web view's memory, which no check measures yet.
+- [x] Performance budgets: cold start < 1.5 s, 100k repo graph < 1 s, 60 fps scroll,
+      refresh < 200 ms after file change, memory < 400 MB > Note: ADR-055: refresh measured
+      in CI (173 ms on the 100k fixture). ADR-056: the whole app peaks at 249 MB after
+      scrolling the 100k-commit history to its first commit.

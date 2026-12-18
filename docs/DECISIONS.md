@@ -861,3 +861,18 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   triggers; CI fails above 250 ms for the median, leaving room for slower runners.
 - **Consequences**: 173 ms on the same machine. The time the web view takes to fetch and
   draw the new status is not included; it does not grow with the size of the repository.
+
+## ADR-056 — The whole app's memory measured by hand, the backend's in CI
+
+- **Context**: the 400 MB budget covers the whole app, but CI measures only the backend
+  heap (ADR-045). The web view runs in separate WebView2 (or WebKit) processes.
+- **Decision**: the whole app is measured by hand before a release that touches the graph
+  or the web view: the release build opens the 100k-commit fixture, a script drives the web
+  view through its DevTools port to scroll the graph from the newest commit to the first
+  one, and the private working set (what Task Manager shows as memory) of the app and all
+  its child processes is summed. CI keeps checking the backend heap, which grows with the
+  repository; the web view's share depends on the rows on screen, not on the history.
+- **Consequences**: Windows 11 x64, release build of 0.1.0, seven processes: 188 MB once
+  the repository is open, 249 MB right after scrolling the whole history, 227 MB ten
+  seconds later; the JavaScript heap was 89 MB. A regression in the web view is caught
+  only when someone measures, not on every push.
