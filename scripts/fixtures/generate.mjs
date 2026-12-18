@@ -334,6 +334,7 @@ const fixtures = {
       git(dir, ["lfs", "install", "--local"]);
     } catch {
       hasLfs = false;
+      console.warn("lfs: git-lfs is not installed; the binaries are committed as plain files");
       // A global `git lfs install` left behind would still call the missing filter.
       for (const key of ["process", "clean", "smudge"])
         git(dir, ["config", `filter.lfs.${key}`, ""]);
