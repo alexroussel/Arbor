@@ -809,7 +809,11 @@ pub fn resume(git: &Git, repo: &Path, action: PausedAction) -> Result<OpOutcome>
             return Err(Error::InvalidInput("a merge has no step to skip".into()))
         }
         // `git merge --continue` is `git commit` with the prepared message.
-        (PausedAction::Continue, "merge") => run(git, repo, &["commit", "--no-edit"]),
+        // `--cleanup=strip` drops the "# Conflicts:" lines git adds; without an editor it
+        // would keep them.
+        (PausedAction::Continue, "merge") => {
+            run(git, repo, &["commit", "--no-edit", "--cleanup=strip"])
+        }
         (PausedAction::Continue, _) => run(git, repo, &[cmd, "--continue"]),
         (PausedAction::Skip, _) => run(git, repo, &[cmd, "--skip"]),
         (PausedAction::Abort, _) => run(git, repo, &[cmd, "--abort"]),

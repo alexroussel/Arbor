@@ -142,6 +142,9 @@ fn conflicting_merge_pauses_then_continues_or_aborts() {
     assert_eq!(out.label, "merge feature into");
     assert_eq!(f.read("a.txt"), "resolved\n");
     assert!(merge::paused(&g, f.path()).unwrap().is_none());
+    let message = f.git(&["log", "-1", "--format=%B"]);
+    assert!(message.starts_with("Merge branch 'feature'"), "{message}");
+    assert!(!message.contains('#'), "conflict comments kept: {message}");
 
     // Abort.
     let f = diverged(true);
