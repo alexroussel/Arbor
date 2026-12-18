@@ -898,3 +898,6 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   the updater turned off.
 - **Consequences**: a release reaches Homebrew at once and winget after its review. Until
   the app is notarized, macOS still asks to confirm the first launch after `brew install`.
+  Tested on a Mac: the cask's Git dependency installed a second Git next to Apple's and let
+  Homebrew's cleanup remove unrelated formulae, so the cask no longer depends on Git; a
+  caveat says how to get it, and Arbor explains a missing or old Git itself.

@@ -34,6 +34,9 @@ test("the cask pins both disk images", () => {
   assert.match(cask, new RegExp(`arm: {3}"${hex("c")}"`));
   assert.match(cask, new RegExp(`intel: "${hex("d")}"`));
   assert.match(cask, /homepage "https:\/\/owner\.github\.io\/Arbor\/"/);
+  // The system Git is enough: no second copy from Homebrew.
+  assert.doesNotMatch(cask, /depends_on/);
+  assert.match(cask, /Preferences\/dev\.arbor\.desktop\.plist/);
 });
 
 test("pre-releases and missing hashes are refused", () => {
