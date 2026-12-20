@@ -62,10 +62,17 @@ pub struct RestorePoint {
 }
 
 /// Splits `<kind>-<time>` (time in seconds, or milliseconds for older composer points).
+/// A second point made in the same second carries a counter: `<kind>-<time>.<n>`.
 pub(crate) fn parse_name(short: &str) -> (RestoreKind, String, u64) {
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
     let (head, time) = match short.rsplit_once('-') {
-        Some((h, t)) if !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()) => {
-            (h, t.parse::<u64>().unwrap_or(0))
+        Some((h, t)) => {
+            let (t, n) = t.split_once('.').unwrap_or((t, "0"));
+            if digits(t) && digits(n) {
+                (h, t.parse::<u64>().unwrap_or(0))
+            } else {
+                (short, 0)
+            }
         }
         _ => (short, 0),
     };
@@ -291,6 +298,11 @@ mod tests {
             parse_name("cherry-pick-12"),
             (RestoreKind::Operation, "cherry-pick".into(), 12)
         );
+        assert_eq!(
+            parse_name("merge-12.2"),
+            (RestoreKind::Operation, "merge".into(), 12)
+        );
+        assert_eq!(parse_name("branch-v1.2-12").1, "v1.2");
         assert_eq!(
             parse_name("compose-1700000000123"),
             (RestoreKind::Compose, String::new(), 1_700_000_000)

@@ -174,6 +174,9 @@ struct Pending {
     label: String,
     branch: Option<String>,
     before: String,
+    /// The restore point made when the operation started in this call; `None` when it is
+    /// resumed from the journal.
+    backup: Option<String>,
 }
 
 fn start_op(git: &Git, repo: &Path, label: &str, kind: &str) -> Result<Pending> {
@@ -188,16 +191,28 @@ fn start_op(git: &Git, repo: &Path, label: &str, kind: &str) -> Result<Pending> 
         Head::Branch(b) => Some(b),
         Head::Detached(_) => None,
     };
-    let backup = format!("{BACKUP_PREFIX}{kind}-{}", now_secs());
-    git.command([
-        "update-ref",
-        "-m",
-        &format!("arbor-backup: {kind}"),
-        &backup,
-        &before,
-    ])
-    .cwd(repo)
-    .run()?;
+    // Two operations in the same second get distinct restore points: the ref is only
+    // created when it does not exist yet (empty old value).
+    let stamp = format!("{BACKUP_PREFIX}{kind}-{}", now_secs());
+    let mut backup = stamp.clone();
+    for n in 2.. {
+        let created = git
+            .command([
+                "update-ref",
+                "-m",
+                &format!("arbor-backup: {kind}"),
+                &backup,
+                &before,
+                "",
+            ])
+            .cwd(repo)
+            .run();
+        match created {
+            Ok(_) => break,
+            Err(e) if n > 50 => return Err(e),
+            Err(_) => backup = format!("{stamp}.{n}"),
+        }
+    }
     let dir = git_dir(git, repo)?;
     std::fs::write(
         dir.join(OP_FILE),
@@ -207,6 +222,7 @@ fn start_op(git: &Git, repo: &Path, label: &str, kind: &str) -> Result<Pending> 
         label: label.to_string(),
         branch,
         before,
+        backup: Some(backup),
     })
 }
 
@@ -220,6 +236,7 @@ fn read_op(dir: &Path) -> Option<Pending> {
         label,
         branch,
         before,
+        backup: None,
     })
 }
 
@@ -261,11 +278,15 @@ fn finish(git: &Git, repo: &Path, pending: Pending, result: Result<String>) -> R
     if let Err(e) = result {
         if state.is_none() {
             let _ = std::fs::remove_file(dir.join(OP_FILE));
+            drop_unused_backup(git, repo, &pending);
             return Err(e);
         }
     }
     let state = skip_empty_steps(git, repo, state)?;
     let after = journal::head_sha(git, repo).unwrap_or_default();
+    if state.is_none() {
+        drop_unused_backup(git, repo, &pending);
+    }
     let (status, conflicts) = match state {
         Some(s) => (OpStatus::Paused, s.conflicts),
         None => {
@@ -286,6 +307,20 @@ fn finish(git: &Git, repo: &Path, pending: Pending, result: Result<String>) -> R
         after,
         conflicts,
     })
+}
+
+/// Deletes the restore point of an operation that ended without moving HEAD (nothing to
+/// pick, already merged, refused): it would only point at the commit still checked out.
+fn drop_unused_backup(git: &Git, repo: &Path, pending: &Pending) {
+    let Some(backup) = &pending.backup else {
+        return;
+    };
+    if journal::head_sha(git, repo).as_deref() == Some(pending.before.as_str()) {
+        let _ = git
+            .command(["update-ref", "-d", backup, &pending.before])
+            .cwd(repo)
+            .run();
+    }
 }
 
 /// A cherry-pick or revert whose change is already in the branch stops with nothing to
@@ -830,6 +865,7 @@ pub fn resume(git: &Git, repo: &Path, action: PausedAction) -> Result<OpOutcome>
         label: String::new(),
         branch: None,
         before: journal::head_sha(git, repo).unwrap_or_default(),
+        backup: None,
     });
     let cmd = match state.op {
         PausedOp::Merge { .. } => "merge",

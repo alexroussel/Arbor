@@ -101,11 +101,21 @@ fn fast_forward_modes() {
 
     let out = merge::merge(&g, f.path(), "next", MergeMode::Auto).unwrap();
     assert_eq!(out.status, OpStatus::UpToDate);
+    assert_eq!(
+        backups(&f, "merge"),
+        1,
+        "only the fast-forward keeps a restore point"
+    );
 
     let d = diverged(false);
     let err = merge::merge(&g, d.path(), "feature", MergeMode::FastForwardOnly).unwrap_err();
     assert_eq!(err.code(), "git_failed");
     assert!(merge::paused(&g, d.path()).unwrap().is_none());
+    assert_eq!(
+        backups(&d, "merge"),
+        0,
+        "a refused merge leaves no restore point"
+    );
 }
 
 #[test]
@@ -269,6 +279,11 @@ fn cherry_pick_of_a_change_already_there_does_not_stop() {
     assert_eq!(out.status, OpStatus::UpToDate);
     assert_eq!(f.head(), before);
     assert!(merge::paused(&g, f.path()).unwrap().is_none());
+    assert_eq!(
+        backups(&f, "cherry-pick"),
+        0,
+        "no restore point for nothing"
+    );
 
     // With another commit: the empty one is dropped, the other applied.
     let out = merge::cherry_pick(&g, f.path(), &[same, other]).unwrap();
@@ -278,6 +293,11 @@ fn cherry_pick_of_a_change_already_there_does_not_stop() {
         "Add b\nSame fix on main"
     );
     assert!(merge::paused(&g, f.path()).unwrap().is_none());
+    assert_eq!(
+        backups(&f, "cherry-pick"),
+        1,
+        "a restore point for the real pick"
+    );
 }
 
 #[test]
