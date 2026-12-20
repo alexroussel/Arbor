@@ -17,7 +17,7 @@ import {
   GitCompare,
   X,
 } from "lucide-react";
-import { Button } from "@arbor/ui";
+import { Button, Skeleton } from "@arbor/ui";
 import { getBackend, unwrap, type DiffTarget, type FileStatus, type LineRef } from "../../ipc";
 import { useUi, type DiffMode } from "../../app/store";
 import { Tip } from "../../components/Tip";
@@ -550,6 +550,13 @@ export default function DiffView({
           className="absolute inset-0"
           style={{ visibility: textual ? "visible" : "hidden" }}
         />
+        {diff.isPending && (
+          <div className="absolute inset-0 space-y-2 bg-bg-1 p-4" data-testid="diff-loading">
+            {Array.from({ length: 8 }, (_, i) => (
+              <Skeleton key={i} className="h-4" />
+            ))}
+          </div>
+        )}
         {diff.isError && (
           <div className="absolute inset-0 flex items-center justify-center bg-bg-1 text-danger">
             {errorMessage(diff.error)}
