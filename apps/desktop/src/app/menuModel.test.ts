@@ -50,6 +50,14 @@ describe("menuModel", () => {
     ]);
   });
 
+  it("marks the Window and Help menus for macOS to fill in", () => {
+    const roles = menuModel(commands, t, true).map((s) => s.role);
+    expect(roles.filter(Boolean)).toEqual(["window", "help"]);
+    expect(menuModel(commands, t, true).find((s) => s.role === "window")?.text).toBe(
+      "appMenu.window",
+    );
+  });
+
   it("keeps Windows and Linux to the app's own menus, with preferences and exit under File", () => {
     const sections = menuModel(commands, t, false);
     expect(sections.map((s) => s.text)).toEqual([

@@ -35,18 +35,21 @@ async function build() {
         });
     }
   };
+  const model = menuModel(getCommands(), t, isMac());
   const sections = await Promise.all(
-    menuModel(getCommands(), t, isMac()).map(async (section) =>
+    model.map(async (section) =>
       Submenu.new({ text: section.text, items: await Promise.all(section.items.map(item)) }),
     ),
   );
-  return Menu.new({ items: sections });
+  const menu = await Menu.new({ items: sections });
+  const role = (r: "window" | "help") => sections[model.findIndex((s) => s.role === r)];
+  return { menu, windowMenu: role("window"), helpMenu: role("help") };
 }
 
 /** Opens the menu under the given point (Windows and Linux). */
 export async function popupAppMenu(x: number, y: number) {
   const { LogicalPosition } = await import("@tauri-apps/api/dpi");
-  const menu = await build();
+  const { menu } = await build();
   await menu.popup(new LogicalPosition(x, y));
 }
 
@@ -60,7 +63,16 @@ export function syncMacMenuBar(): () => void {
   const update = () => {
     clearTimeout(timer);
     // Commands come and go in bursts (a tab switch re-registers dozens).
-    timer = setTimeout(() => void build().then((menu) => menu.setAsAppMenu()), 100);
+    timer = setTimeout(
+      () =>
+        void build().then(async ({ menu, windowMenu, helpMenu }) => {
+          await menu.setAsAppMenu();
+          // Lets macOS list the open windows in Window, and add its search field to Help.
+          await windowMenu?.setAsWindowsMenuForNSApp();
+          await helpMenu?.setAsHelpMenuForNSApp();
+        }),
+      100,
+    );
   };
   update();
   const off = onRegistryChange(update);

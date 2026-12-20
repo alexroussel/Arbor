@@ -33,6 +33,8 @@ export type MenuEntry =
 export interface MenuSection {
   text: string;
   items: MenuEntry[];
+  /** The macOS Window or Help menu: the system adds the open windows, or a search field. */
+  role?: "window" | "help";
 }
 
 /** Commands whose shortcut the menu must not claim (see `menuModel`). */
@@ -183,11 +185,13 @@ export function menuModel(
   if (mac) {
     sections.push({
       text: t("appMenu.window"),
+      role: "window",
       items: [native("Minimize"), native("Maximize"), sep, native("BringAllToFront")],
     });
   }
   sections.push({
     text: t("appMenu.help"),
+    role: "help",
     items: [
       cmd("tour.start"),
       cmd("onboarding.show"),
