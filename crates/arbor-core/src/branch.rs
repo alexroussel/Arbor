@@ -213,13 +213,13 @@ pub fn delete_branch(git: &Git, repo: &Path, name: &str, force: bool) -> Result<
         repo,
         &["rev-parse", "--verify", &format!("refs/heads/{name}")],
     )?;
-    let backup = format!(
-        "{}branch-{}-{}",
-        status::BACKUP_PREFIX,
-        name.replace('/', "-"),
-        now_secs()
-    );
-    run(git, repo, &["update-ref", &backup, tip.trim()])?;
+    let backup = status::save_backup(
+        git,
+        repo,
+        &format!("branch-{}", name.replace('/', "-")),
+        tip.trim(),
+        "arbor-backup: branch",
+    )?;
     run(
         git,
         repo,
@@ -260,15 +260,15 @@ pub fn delete_branches(git: &Git, repo: &Path, names: &[String]) -> Result<Vec<D
         )?;
         tips.push(tip.trim().to_string());
     }
-    let stamp = now_secs();
     let mut deleted = Vec::with_capacity(names.len());
     for (name, sha) in names.iter().zip(tips) {
-        let backup = format!(
-            "{}branch-{}-{stamp}",
-            status::BACKUP_PREFIX,
-            name.replace('/', "-")
-        );
-        run(git, repo, &["update-ref", &backup, &sha])?;
+        let backup = status::save_backup(
+            git,
+            repo,
+            &format!("branch-{}", name.replace('/', "-")),
+            &sha,
+            "arbor-backup: branch",
+        )?;
         run(git, repo, &["branch", "-D", name])?;
         deleted.push(DeletedBranch {
             name: name.clone(),
@@ -295,13 +295,6 @@ pub fn set_upstream(git: &Git, repo: &Path, branch: &str, upstream: &str) -> Res
         &["branch", &format!("--set-upstream-to={upstream}"), branch],
     )?;
     Ok(())
-}
-
-fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 // --- stashes ---------------------------------------------------------------------------------
@@ -363,8 +356,7 @@ pub fn stash_apply(git: &Git, repo: &Path, index: u32, pop: bool) -> Result<crat
 /// Drops a stash after saving it as a restore point.
 pub fn stash_drop(git: &Git, repo: &Path, index: u32) -> Result<String> {
     let sha = run(git, repo, &["rev-parse", "--verify", &stash_ref(index)])?;
-    let backup = format!("{}stash-{}", status::BACKUP_PREFIX, now_secs());
-    run(git, repo, &["update-ref", &backup, sha.trim()])?;
+    let backup = status::save_backup(git, repo, "stash", sha.trim(), "arbor-backup: stash")?;
     run(git, repo, &["stash", "drop", "-q", &stash_ref(index)])?;
     Ok(backup)
 }
@@ -391,8 +383,7 @@ pub fn stash_rename(git: &Git, repo: &Path, index: u32, message: &str) -> Result
         Some(b) => format!("On {b}: {message}"),
         None => message.to_string(),
     };
-    let backup = format!("{}stash-rename-{}", status::BACKUP_PREFIX, now_secs());
-    run(git, repo, &["update-ref", &backup, sha])?;
+    status::save_backup(git, repo, "stash-rename", sha, "arbor-backup: stash rename")?;
     if index == 0 {
         // `stash store` of the commit already on top would be a no-op: drop it first.
         run(git, repo, &["stash", "drop", "-q", &stash_ref(0)])?;
@@ -525,13 +516,13 @@ pub fn reset(git: &Git, repo: &Path, target: &str, mode: ResetMode) -> Result<Re
         let stash = run(git, repo, &["stash", "create", "arbor-backup: reset"])?;
         let stash = stash.trim();
         if !stash.is_empty() {
-            let name = format!("{}reset-{}", status::BACKUP_PREFIX, now_secs());
-            run(
+            backup = Some(status::save_backup(
                 git,
                 repo,
-                &["update-ref", "-m", "arbor-backup: reset", &name, stash],
-            )?;
-            backup = Some(name);
+                "reset",
+                stash,
+                "arbor-backup: reset",
+            )?);
         }
     }
     run(git, repo, &["reset", "-q", mode.flag(), &after])?;

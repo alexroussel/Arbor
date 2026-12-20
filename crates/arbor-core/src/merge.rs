@@ -13,7 +13,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::git_exec::Git;
 use crate::journal::{self, Head};
-use crate::status::BACKUP_PREFIX;
 use crate::{Error, Result};
 
 fn validate_rev(rev: &str) -> Result<()> {
@@ -191,28 +190,8 @@ fn start_op(git: &Git, repo: &Path, label: &str, kind: &str) -> Result<Pending> 
         Head::Branch(b) => Some(b),
         Head::Detached(_) => None,
     };
-    // Two operations in the same second get distinct restore points: the ref is only
-    // created when it does not exist yet (empty old value).
-    let stamp = format!("{BACKUP_PREFIX}{kind}-{}", now_secs());
-    let mut backup = stamp.clone();
-    for n in 2.. {
-        let created = git
-            .command([
-                "update-ref",
-                "-m",
-                &format!("arbor-backup: {kind}"),
-                &backup,
-                &before,
-                "",
-            ])
-            .cwd(repo)
-            .run();
-        match created {
-            Ok(_) => break,
-            Err(e) if n > 50 => return Err(e),
-            Err(_) => backup = format!("{stamp}.{n}"),
-        }
-    }
+    let backup =
+        crate::status::save_backup(git, repo, kind, &before, &format!("arbor-backup: {kind}"))?;
     let dir = git_dir(git, repo)?;
     std::fs::write(
         dir.join(OP_FILE),

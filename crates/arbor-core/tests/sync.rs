@@ -220,6 +220,23 @@ fn stash_push_apply_pop_and_drop() {
 }
 
 #[test]
+fn stashes_dropped_in_the_same_second_keep_their_own_restore_point() {
+    let f = Fixture::new();
+    let g = git();
+    f.commit("a.txt", "base\n", "Base");
+    f.write("a.txt", "first\n");
+    branch::stash_push(&g, f.path(), Some("first"), false).unwrap();
+    f.write("a.txt", "second\n");
+    branch::stash_push(&g, f.path(), Some("second"), false).unwrap();
+
+    let a = branch::stash_drop(&g, f.path(), 0).unwrap();
+    let b = branch::stash_drop(&g, f.path(), 0).unwrap();
+    assert_ne!(a, b);
+    assert!(f.git(&["show", &format!("{a}:a.txt")]).contains("second"));
+    assert!(f.git(&["show", &format!("{b}:a.txt")]).contains("first"));
+}
+
+#[test]
 fn tags_create_push_and_delete() {
     let w = world();
     let g = git();

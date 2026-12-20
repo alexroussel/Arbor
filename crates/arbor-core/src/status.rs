@@ -249,6 +249,33 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// Creates the restore point `refs/arbor/backup/<stem>-<unix time>` on `sha` and returns
+/// its name. The ref is only created when it does not exist yet, so a second restore point
+/// made in the same second gets a counter (`<stem>-<time>.2`) instead of replacing the first.
+pub(crate) fn save_backup(
+    git: &Git,
+    repo: &Path,
+    stem: &str,
+    sha: &str,
+    message: &str,
+) -> Result<String> {
+    let stamp = format!("{BACKUP_PREFIX}{stem}-{}", now_secs());
+    let mut name = stamp.clone();
+    for n in 2.. {
+        // An empty old value makes update-ref refuse a ref that already exists.
+        let created = git
+            .command(["update-ref", "-m", message, &name, sha, ""])
+            .cwd(repo)
+            .run();
+        match created {
+            Ok(_) => break,
+            Err(e) if n > 50 => return Err(e),
+            Err(_) => name = format!("{stamp}.{n}"),
+        }
+    }
+    Ok(name)
+}
+
 /// Discards unstaged changes (and untracked files) of `paths`, keeping staged changes.
 ///
 /// Restore points are saved first under `refs/arbor/backup/discard-<unix time>` (tracked
@@ -265,32 +292,39 @@ pub fn discard(git: &Git, repo: &Path, paths: &[String]) -> Result<Vec<String>> 
     };
     let (untracked, tracked): (Vec<String>, Vec<String>) =
         paths.iter().cloned().partition(is_untracked);
-    let ts = now_secs();
     let mut backups = Vec::new();
     // `stash push --keep-index --include-untracked -- <untracked path>` is rejected by git,
     // so tracked and untracked files get one restore point each.
     if !tracked.is_empty() {
-        let name = format!("{BACKUP_PREFIX}discard-{ts}");
-        backup_stash(git, repo, &tracked, &["--keep-index"], &name)?;
-        backups.push(name);
+        backups.push(backup_stash(
+            git,
+            repo,
+            &tracked,
+            &["--keep-index"],
+            "discard",
+        )?);
     }
     if !untracked.is_empty() {
-        let name = format!("{BACKUP_PREFIX}discard-untracked-{ts}");
-        backup_stash(git, repo, &untracked, &["--include-untracked"], &name)?;
-        backups.push(name);
+        backups.push(backup_stash(
+            git,
+            repo,
+            &untracked,
+            &["--include-untracked"],
+            "discard-untracked",
+        )?);
     }
     Ok(backups)
 }
 
-/// Runs `git stash push <flags> -- paths`, moves the new stash to `backup` and drops it
-/// from the stash list.
+/// Runs `git stash push <flags> -- paths`, moves the new stash to a restore point named
+/// after `stem` and drops it from the stash list. Returns the restore point's name.
 fn backup_stash(
     git: &Git,
     repo: &Path,
     paths: &[String],
     flags: &[&str],
-    backup: &str,
-) -> Result<()> {
+    stem: &str,
+) -> Result<String> {
     let stash_tip = || {
         git.command(["rev-parse", "-q", "--verify", "refs/stash"])
             .cwd(repo)
@@ -317,11 +351,9 @@ fn backup_stash(
     let Some(after) = after.filter(|a| Some(a) != before.as_ref()) else {
         return Err(Error::InvalidInput("nothing to discard".into()));
     };
-    git.command(["update-ref", "-m", &message, backup, &after])
-        .cwd(repo)
-        .run()?;
+    let backup = save_backup(git, repo, stem, &after, &message)?;
     git.command(["stash", "drop", "-q"]).cwd(repo).run()?;
-    Ok(())
+    Ok(backup)
 }
 
 /// Deletes restore points older than [`BACKUP_RETENTION_SECS`]. Returns how many were removed.
@@ -403,10 +435,13 @@ pub fn commit_with_output(git: &Git, repo: &Path, req: &CommitRequest) -> Result
             .command(["rev-parse", "--verify", "HEAD"])
             .cwd(repo)
             .run()?;
-        let backup = format!("{BACKUP_PREFIX}amend-{}", now_secs());
-        git.command(["update-ref", &backup, head.stdout.trim()])
-            .cwd(repo)
-            .run()?;
+        save_backup(
+            git,
+            repo,
+            "amend",
+            head.stdout.trim(),
+            "arbor-backup: amend",
+        )?;
         args.push("--amend");
     }
     match req.sign {

@@ -447,15 +447,13 @@ pub fn undo(git: &Git, repo: &Path, entry: &Entry) -> Result<()> {
             // losing anything; a popped stash then gets its entry back.
             run(git, repo, &["stash", "push", "-q", "--include-untracked"])?;
             if let Some(pushed) = ref_sha(git, repo, "refs/stash") {
-                let backup = format!(
-                    "{}stash-undo-{}",
-                    crate::status::BACKUP_PREFIX,
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.as_secs())
-                        .unwrap_or(0)
-                );
-                run(git, repo, &["update-ref", &backup, &pushed])?;
+                crate::status::save_backup(
+                    git,
+                    repo,
+                    "stash-undo",
+                    &pushed,
+                    "arbor-backup: stash undo",
+                )?;
                 run(git, repo, &["stash", "drop", "-q"])?;
             }
             if *popped {

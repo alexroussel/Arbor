@@ -11,12 +11,10 @@
 //! | discard   | index → worktree   | worktree, reversed  | context        | dropped        |
 
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
 use crate::git_exec::Git;
-use crate::status::BACKUP_PREFIX;
 use crate::{Error, Result};
 
 /// Which pair of versions to compare.
@@ -489,13 +487,6 @@ pub fn build_partial_patch(
     Some(format!("--- {old_header}\n+++ b/{path}\n{body}"))
 }
 
-fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
 /// Stages, unstages or discards the selected lines of one file.
 /// Discard saves the previous file content under `refs/arbor/backup/discard-lines-<time>`
 /// and returns that ref.
@@ -534,11 +525,13 @@ pub fn apply_lines(
             .cwd(repo)
             .run()?
             .stdout;
-        let name = format!("{BACKUP_PREFIX}discard-lines-{}", now_secs());
-        git.command(["update-ref", &name, blob.trim()])
-            .cwd(repo)
-            .run()?;
-        backup = Some(name);
+        backup = Some(crate::status::save_backup(
+            git,
+            repo,
+            "discard-lines",
+            blob.trim(),
+            "arbor-backup: discard lines",
+        )?);
     }
 
     let git_dir = git
