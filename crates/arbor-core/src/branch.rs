@@ -355,10 +355,40 @@ pub fn stash_apply(git: &Git, repo: &Path, index: u32, pop: bool) -> Result<crat
 
 /// Drops a stash after saving it as a restore point.
 pub fn stash_drop(git: &Git, repo: &Path, index: u32) -> Result<String> {
-    let sha = run(git, repo, &["rev-parse", "--verify", &stash_ref(index)])?;
-    let backup = status::save_backup(git, repo, "stash", sha.trim(), "arbor-backup: stash")?;
+    let entry = stash_ref(index);
+    let sha = run(git, repo, &["rev-parse", "--verify", &entry])?;
+    let saved = under_stash_name(git, repo, &entry, sha.trim())?;
+    let backup = status::save_backup(git, repo, "stash", &saved, "arbor-backup: stash")?;
     run(git, repo, &["stash", "drop", "-q", &stash_ref(index)])?;
     Ok(backup)
+}
+
+/// The stash commit `sha`, as a commit whose message is the name shown for `entry`. A renamed
+/// stash has its new name in the stash list only, which the drop erases.
+fn under_stash_name(git: &Git, repo: &Path, entry: &str, sha: &str) -> Result<String> {
+    let name = run(git, repo, &["log", "-1", "-g", "--format=%gs", entry])?;
+    let out = run(git, repo, &["log", "-1", "--format=%s%n%T %P", sha])?;
+    let (subject, objects) = out.trim_end().split_once('\n').unwrap_or_default();
+    let mut objects = objects.split_whitespace();
+    let name = name.trim();
+    let Some(tree) = objects
+        .next()
+        .filter(|_| !name.is_empty() && name != subject)
+    else {
+        return Ok(sha.to_string());
+    };
+    let mut args = vec![
+        "-c",
+        "user.name=Arbor",
+        "-c",
+        "user.email=backup@arbor.invalid",
+    ];
+    args.extend(["commit-tree", tree]);
+    for parent in objects {
+        args.extend(["-p", parent]);
+    }
+    args.extend(["-m", name]);
+    Ok(run(git, repo, &args)?.trim().to_string())
 }
 
 /// Renames a stash entry. Git has no rename: the same commit is stored again with the new

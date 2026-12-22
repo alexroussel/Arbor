@@ -3,6 +3,20 @@ import type { RestorePoint } from "../../ipc";
 export const restorePointsKey = (path: string) => ["restore-points", path] as const;
 
 /**
+ * Whole days left before a restore point is deleted. `now` is refreshed once a minute, so it
+ * can be behind a point just made: that one still has its full time left, not more.
+ */
+export function daysLeft(point: RestorePoint, now: number): number {
+  const from = Math.max(now, point.createdAt * 1000);
+  return Math.max(0, Math.ceil((point.expiresAt * 1000 - from) / 86_400_000));
+}
+
+/** The message of a dropped stash, without git's "On <branch>: " prefix. */
+export function stashName(point: RestorePoint): string {
+  return point.kind === "stash" ? point.summary.replace(/^On [^:]+: /, "") : "";
+}
+
+/**
  * A free branch name for a restore point: the deleted branch's own name when it is free,
  * else a `restored/…` name, numbered when taken.
  */

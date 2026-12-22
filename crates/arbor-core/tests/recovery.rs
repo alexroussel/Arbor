@@ -78,6 +78,29 @@ fn hard_reset_changes_and_dropped_stashes_are_listed_as_changes() {
 }
 
 #[test]
+fn a_dropped_stash_keeps_the_name_it_was_given() {
+    let f = repo();
+    let g = git();
+    f.write("a.txt", "stashed\n");
+    f.write("new.txt", "untracked\n");
+    branch::stash_push(&g, f.path(), Some("first name"), true).unwrap();
+    branch::stash_rename(&g, f.path(), 0, "second name").unwrap();
+    let name = branch::stash_drop(&g, f.path(), 0).unwrap();
+
+    let points = recovery::list(&g, f.path()).unwrap();
+    let dropped = points.iter().find(|p| p.name == name).unwrap();
+    assert_eq!(dropped.summary, "On main: second name");
+    assert_eq!(dropped.files, ["a.txt", "new.txt"]);
+
+    recovery::restore_to_stash(&g, f.path(), &name).unwrap();
+    let top = f.git(&["log", "-1", "-g", "--format=%gs", "refs/stash"]);
+    assert_eq!(top.trim(), "On main: second name");
+    f.git(&["stash", "pop", "-q"]);
+    assert_eq!(f.read("a.txt"), "stashed\n");
+    assert_eq!(f.read("new.txt"), "untracked\n");
+}
+
+#[test]
 fn deleted_branch_comes_back_as_a_new_branch_only() {
     let f = repo();
     let g = git();

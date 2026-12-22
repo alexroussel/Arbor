@@ -1983,6 +1983,7 @@
       "lines": "Lines discarded from a file",
       "reset": "Changes cleared by a hard reset",
       "stash": "Dropped stash",
+      "stashNamed": "Dropped stash “{{name}}”",
       "branch": "Deleted branch {{name}}",
       "operation": "Before {{op}}",
       "compose": "Staged changes before composing commits"

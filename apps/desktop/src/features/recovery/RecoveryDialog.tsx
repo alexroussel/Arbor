@@ -21,7 +21,7 @@ import { copyText } from "../../lib/clipboard";
 import { isValidRefName } from "../../lib/refName";
 import { relativeTime, useNow } from "../../lib/time";
 import { useErrorMessage } from "../welcome/useRepoActions";
-import { restorePointsKey, suggestBranchName } from "./recovery";
+import { daysLeft, restorePointsKey, stashName, suggestBranchName } from "./recovery";
 
 /** Which repository's restore points are shown (Repository > Restore points). */
 export const useRecovery = create<{ openFor: string | null; show: (path: string | null) => void }>(
@@ -128,7 +128,9 @@ export function RecoveryDialog({ path, localBranches, refresh }: Props) {
       ? t("recovery.kind.branch", { name: p.label })
       : p.kind === "operation"
         ? t("recovery.kind.operation", { op: p.label })
-        : t(`recovery.kind.${p.kind}`);
+        : stashName(p)
+          ? t("recovery.kind.stashNamed", { name: stashName(p) })
+          : t(`recovery.kind.${p.kind}`);
 
   const detail = (p: RestorePoint) => {
     if (p.files.length > 0) {
@@ -163,13 +165,14 @@ export function RecoveryDialog({ path, localBranches, refresh }: Props) {
         <ul className="space-y-1.5" aria-label={t("recovery.title")}>
           {list.map((p) => {
             const Icon = ICONS[p.kind];
-            const days = Math.max(0, Math.ceil((p.expiresAt * 1000 - now) / 86_400_000));
             return (
               <li key={p.name} className="flex items-center gap-3 rounded-md bg-bg-1 px-3 py-2">
                 <Icon size={16} className="shrink-0 text-fg-2" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
-                    <span className="truncate font-medium">{title(p)}</span>
+                    <span className="truncate font-medium" title={title(p)}>
+                      {title(p)}
+                    </span>
                     {p.createdAt > 0 && (
                       <span className="shrink-0 text-[0.846rem] text-fg-2">
                         {relativeTime(t, p.createdAt * 1000, now, i18n.language)}
@@ -181,7 +184,7 @@ export function RecoveryDialog({ path, localBranches, refresh }: Props) {
                   </div>
                   {p.expiresAt > 0 && (
                     <div className="text-[0.846rem] text-fg-3">
-                      {t("recovery.expires", { count: days })}
+                      {t("recovery.expires", { count: daysLeft(p, now) })}
                     </div>
                   )}
                 </div>

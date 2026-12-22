@@ -1983,6 +1983,7 @@
       "lines": "Lignes annulées dans un fichier",
       "reset": "Modifications effacées par un reset hard",
       "stash": "Stash supprimé",
+      "stashNamed": "Stash « {{name}} » supprimé",
       "branch": "Branche {{name}} supprimée",
       "operation": "Avant {{op}}",
       "compose": "Modifications indexées avant la composition des commits"
