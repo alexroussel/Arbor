@@ -6,7 +6,8 @@ import { lastFetchKey } from "./useAutoFetch";
 
 /**
  * Watches the repository on disk while its view is open, and refreshes what changed:
- * the status and diffs for working tree edits, the graph for ref changes.
+ * the status and diffs for working tree edits, the graph for ref changes. Nothing is watched
+ * while another tab is shown, so data kept from an earlier visit is refreshed on return.
  */
 export function useRepoWatcher(path: string) {
   const qc = useQueryClient();
@@ -17,6 +18,9 @@ export function useRepoWatcher(path: string) {
     const refresh = (queryKey: readonly unknown[]) =>
       void qc.invalidateQueries({ queryKey }, { cancelRefetch: false });
     // Resolves to whether this view holds a watch, so cleanup releases exactly that one.
+    const returning = qc
+      .getQueriesData({ queryKey: ["graph", path] })
+      .some(([, data]) => data !== undefined);
     const watching = getBackend().then(async ({ commands, onRepoChanged }) => {
       if (disposed) return false;
       unsubscribe = await onRepoChanged(({ path: changed, change }) => {
@@ -36,7 +40,20 @@ export function useRepoWatcher(path: string) {
       });
       if (disposed) return false;
       // A repository on a drive that cannot be watched still works, without live refresh.
-      return (await commands.watchRepository(path)).status === "ok";
+      const held = (await commands.watchRepository(path)).status === "ok";
+      // Once the watch is on, so that no change falls between the two.
+      if (returning && !disposed) {
+        for (const key of [
+          ["graph", path],
+          statusKey(path),
+          ["diff", path],
+          lastFetchKey(path),
+          worktreesKey(path),
+          submodulesKey(path),
+        ])
+          refresh(key);
+      }
+      return held;
     });
     return () => {
       disposed = true;
