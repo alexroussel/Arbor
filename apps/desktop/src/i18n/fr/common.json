@@ -382,6 +382,8 @@
     "before": "Avant",
     "after": "Après",
     "noChanges": "Aucune modification textuelle",
+    "splitOnly_one": "{{count}} ligne supprimée : affichage côte à côte, la vue qui reste rapide à cette taille.",
+    "splitOnly_other": "{{count}} lignes supprimées : affichage côte à côte, la vue qui reste rapide à cette taille.",
     "image": {
       "mode": "Comparaison d’images",
       "side": "Côte à côte",

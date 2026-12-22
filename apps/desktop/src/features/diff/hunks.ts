@@ -16,6 +16,12 @@ export interface HunkInfo {
   lastNew: number;
 }
 
+/**
+ * Deleted lines above which only the side-by-side view is offered. The other views draw every
+ * deleted line at once, on screen or not, which freezes the page for a rewritten large file.
+ */
+export const MAX_INLINE_DELETIONS = 2000;
+
 /** Walks hunk lines to number every `+` / `-` line the way the backend does. */
 export function analyzeHunks(hunks: Hunk[]): HunkInfo[] {
   return hunks.map((hunk, index) => {
@@ -35,13 +41,13 @@ export function analyzeHunks(hunks: Hunk[]): HunkInfo[] {
         newNo++;
       }
     }
-    const anchors = changes.map((c) => c.anchor);
     return {
       index,
       hunk,
       changes,
-      firstNew: anchors.length ? Math.min(...anchors) : hunk.newStart,
-      lastNew: anchors.length ? Math.max(...anchors) : hunk.newStart,
+      // Anchors only grow along the hunk.
+      firstNew: changes[0]?.anchor ?? hunk.newStart,
+      lastNew: changes[changes.length - 1]?.anchor ?? hunk.newStart,
     };
   });
 }

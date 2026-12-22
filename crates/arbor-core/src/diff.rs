@@ -10,6 +10,7 @@
 //! | unstage   | HEAD → index       | index, reversed     | context        | dropped        |
 //! | discard   | index → worktree   | worktree, reversed  | context        | dropped        |
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -66,7 +67,7 @@ pub struct FileDiff {
 }
 
 /// A line picked for a partial operation, by its number on one side of the diff.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct LineRef {
@@ -376,6 +377,8 @@ pub fn build_partial_patch(
     selected: &[LineRef],
     op: PartialOp,
 ) -> Option<String> {
+    // A whole hunk of a large file is as many picks as lines: look them up, do not scan.
+    let selected: HashSet<LineRef> = selected.iter().copied().collect();
     let keep_unselected_added = !matches!(op, PartialOp::Stage);
     let mut body = String::new();
     let mut any = false;

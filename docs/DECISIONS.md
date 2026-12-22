@@ -927,3 +927,14 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Consequences**: downloads and updates are about twice as large on macOS (14 MB instead
   of 7 MB for 0.1.0), and a release has one macOS job instead of three. Intel Macs remain
   supported for as long as Rust and Tauri target them.
+
+## ADR-060 — Very large rewrites are shown side by side
+
+- **Context**: tested on a Mac, a file with 150,000 rewritten lines froze Arbor. The hunk and
+  inline views draw every deleted line at once, on screen or not; the side-by-side view only
+  draws the visible ones.
+- **Decision**: above 2,000 deleted lines the diff opens side by side and the other two views
+  are disabled, with a line saying why. The preferred view is kept for other files. A "file too
+  large, show anyway" screen was rejected: it adds a click and still freezes afterwards.
+- **Consequences**: staging, editing and searching work the same on these files. Above that
+  size the word-level highlight may be missing, because its computation stops after a second.

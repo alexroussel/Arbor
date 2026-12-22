@@ -382,6 +382,8 @@
     "before": "Before",
     "after": "After",
     "noChanges": "No textual changes",
+    "splitOnly_one": "{{count}} deleted line: shown side by side, the view that stays fast at this size.",
+    "splitOnly_other": "{{count}} deleted lines: shown side by side, the view that stays fast at this size.",
     "image": {
       "mode": "Image comparison",
       "side": "Side by side",

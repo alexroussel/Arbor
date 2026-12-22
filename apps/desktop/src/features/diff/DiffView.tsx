@@ -29,7 +29,13 @@ import { openDiffInTool, useDefaultTool } from "../tools/useExternalTools";
 import { fixFor, useErrorMessage } from "../welcome/useRepoActions";
 import { useRepoMutation } from "../repo/useRepoData";
 import { StatusBadge } from "../repo/FileList";
-import { analyzeHunks, linesInNewRange, linesInOldRange, type HunkInfo } from "./hunks";
+import {
+  analyzeHunks,
+  linesInNewRange,
+  linesInOldRange,
+  MAX_INLINE_DELETIONS,
+  type HunkInfo,
+} from "./hunks";
 import { applyTheme, languageFor, monaco } from "./monaco";
 import { openBlame, openHistory } from "../history/store";
 
@@ -82,7 +88,7 @@ export default function DiffView({
   const errorMessage = useErrorMessage();
   const qc = useQueryClient();
   const theme = useUi((s) => s.theme);
-  const mode = useUi((s) => s.diffMode);
+  const preferredMode = useUi((s) => s.diffMode);
   const wrap = useUi((s) => s.diffWrap);
   const minimap = useUi((s) => s.diffMinimap);
   const diffTool = useDefaultTool("diff");
@@ -111,6 +117,13 @@ export default function DiffView({
   const kind = file.target.kind;
   const editable = kind === "unstaged" && file.status !== "deleted";
   const hunks = useMemo(() => analyzeHunks(diff.data?.hunks ?? []), [diff.data]);
+  const deletions = useMemo(
+    () => hunks.reduce((n, h) => n + h.changes.filter((c) => c.ref.old).length, 0),
+    [hunks],
+  );
+  const additions = hunks.reduce((n, h) => n + h.changes.length, 0) - deletions;
+  const splitOnly = deletions > MAX_INLINE_DELETIONS;
+  const mode = splitOnly ? "split" : preferredMode;
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ["diff", repoPath] });
@@ -232,7 +245,7 @@ export default function DiffView({
           side === "new"
             ? linesInNewRange(info, sel.startLineNumber, end)
             : linesInOldRange(info, sel.startLineNumber, end);
-        picked.push(...lines);
+        for (const line of lines) picked.push(line);
       };
       if (mod.hasTextFocus() || !orig.hasTextFocus()) pick(mod.getSelection(), "new");
       else pick(orig.getSelection(), "old");
@@ -258,26 +271,7 @@ export default function DiffView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per mount
   }, []);
 
-  // Models.
-  useEffect(() => {
-    const editor = editorRef.current;
-    const d = diff.data;
-    if (!editor || !d || d.binary) return;
-    const language = languageFor(file.path);
-    const previous = editor.getModel();
-    const original = monaco.editor.createModel(d.oldText, language);
-    const modified = monaco.editor.createModel(d.newText, language);
-    editor.setModel({ original, modified });
-    previous?.original.dispose();
-    previous?.modified.dispose();
-    setDirty(false);
-    const sub = modified.onDidChangeContent(() => setDirty(modified.getValue() !== d.newText));
-    renderZones();
-    return () => sub.dispose();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [diff.data, file.path]);
-
-  // Options.
+  // Options, before the models: a large diff must never be laid out inline first.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -289,8 +283,32 @@ export default function DiffView({
       minimap: { enabled: minimap },
       readOnly: !editable,
       glyphMargin: false,
+      // Past this time the changed block is shown whole, without word-level changes.
+      maxComputationTime: splitOnly ? 1000 : 5000,
     });
-  }, [mode, wrap, minimap, ignoreWhitespace, editable]);
+  }, [mode, splitOnly, wrap, minimap, ignoreWhitespace, editable]);
+
+  // Models.
+  useEffect(() => {
+    const editor = editorRef.current;
+    const d = diff.data;
+    if (!editor || !d || d.binary) return;
+    const language = languageFor(file.path);
+    const original = monaco.editor.createModel(d.oldText, language);
+    const modified = monaco.editor.createModel(d.newText, language);
+    editor.setModel({ original, modified });
+    setDirty(false);
+    const sub = modified.onDidChangeContent(() => setDirty(modified.getValue() !== d.newText));
+    renderZones();
+    return () => {
+      sub.dispose();
+      // Emptied before the options of the next file apply: they may bring back the inline view.
+      if (editorRef.current) editor.setModel(null);
+      original.dispose();
+      modified.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diff.data, file.path]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -342,8 +360,6 @@ export default function DiffView({
     void refresh();
     onClose();
   };
-  const additions = hunks.reduce((n, h) => n + h.changes.filter((c) => !c.ref.old).length, 0);
-  const deletions = hunks.reduce((n, h) => n + h.changes.filter((c) => c.ref.old).length, 0);
   const slash = file.path.lastIndexOf("/");
 
   return (
@@ -384,7 +400,8 @@ export default function DiffView({
                   key={m}
                   role="radio"
                   aria-checked={mode === m}
-                  className={`h-6 rounded-[4px] px-2 text-[0.885rem] ${
+                  disabled={splitOnly && m !== "split"}
+                  className={`h-6 rounded-[4px] px-2 text-[0.885rem] disabled:opacity-40 ${
                     mode === m ? "bg-bg-4 text-fg-0" : "text-fg-2 hover:text-fg-0"
                   }`}
                   onClick={() => setDiffPref({ diffMode: m })}
@@ -543,6 +560,11 @@ export default function DiffView({
             </>
           )}
         </div>
+      )}
+      {textual && splitOnly && (
+        <p className="shrink-0 border-b border-border px-3 py-1.5 text-[0.923rem] text-fg-2">
+          {t("diff.splitOnly", { count: deletions })}
+        </p>
       )}
       <div className="relative min-h-0 flex-1">
         <div

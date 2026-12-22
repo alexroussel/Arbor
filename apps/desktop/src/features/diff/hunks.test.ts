@@ -24,6 +24,16 @@ describe("hunk analysis", () => {
     expect(info?.lastNew).toBe(5);
   });
 
+  it("takes a hunk that rewrites a very long file", () => {
+    const n = 200_000;
+    const lines = [...Array<string>(n).fill("-a"), ...Array<string>(n).fill("+b")];
+    const [info] = analyzeHunks([
+      { oldStart: 1, oldLines: n, newStart: 1, newLines: n, header: "", lines },
+    ]);
+    expect(info?.changes).toHaveLength(2 * n);
+    expect([info?.firstNew, info?.lastNew]).toEqual([1, n]);
+  });
+
   it("maps a new-side selection to added lines and anchored removals", () => {
     const info = analyzeHunks([hunk]);
     expect(linesInNewRange(info, 2, 2)).toEqual([
