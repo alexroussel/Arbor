@@ -946,7 +946,6 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
 - **Decision**: the cask lives in
   [alexroussel/homebrew-tap](https://github.com/alexroussel/homebrew-tap), which looks for new
   releases every four hours and updates it. The release workflow only handles winget and no
-  longer needs a Mac for it. `tap_migrations.json` stays here to send installs made from the
-  earlier tap to the new one.
+  longer needs a Mac for it.
 - **Consequences**: `brew tap alexroussel/tap` needs no URL and serves every app. A release
   reaches Homebrew within a few hours instead of at once, and needs no token.
