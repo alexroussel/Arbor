@@ -248,16 +248,15 @@ jobs:
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   packages:
-    # winget and Homebrew manifests for a stable release (ADR-057). The cask is committed
-    # to Casks/ on main (the repository is its own tap); the winget pull request needs the
+    # winget manifests for a stable release (ADR-057). The pull request needs the
     # PACKAGES_TOKEN secret, without which the manifests are only kept as an artifact.
+    # Homebrew follows the releases by itself (ADR-061).
     name: Package managers
     if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
     needs: publish
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     permissions:
-      # To commit the cask to main.
-      contents: write
+      contents: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HAS_TOKEN: ${{ secrets.PACKAGES_TOKEN != '' }}
@@ -269,33 +268,10 @@ jobs:
       - name: Write the manifests
         run: node scripts/release/packages.mjs "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/packages"
 
-      - name: Check the cask
-        run: |
-          brew tap-new --no-git local/arbor
-          tap="$(brew --repository)/Library/Taps/local/homebrew-arbor"
-          mkdir -p "$tap/Casks"
-          cp "$RUNNER_TEMP/packages/homebrew/Casks/arbor.rb" "$tap/Casks/"
-          brew style --cask local/arbor/arbor
-
       - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: ${{ runner.temp }}/packages
-
-      - name: Commit the cask to main
-        run: |
-          set -euo pipefail
-          cp "$RUNNER_TEMP/packages/homebrew/Casks/arbor.rb" Casks/arbor.rb
-          git add Casks/arbor.rb
-          if git diff --cached --quiet; then echo "Cask already up to date"; exit 0; fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "chore(release): update the Homebrew cask to ${GITHUB_REF_NAME#v}"
-          # main may have moved since the checkout.
-          for attempt in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep 5
-          done
-          exit 1
 
       - name: Open the winget pull request
         if: env.HAS_TOKEN == 'true'

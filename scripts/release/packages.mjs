@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// Package manager manifests for a published release: winget (Windows) and a Homebrew cask
-// (macOS), from the release's file names and SHA-256 digests.
+// winget manifests for a published release, from its file names and SHA-256 digests.
+// The Homebrew cask lives in alexroussel/homebrew-tap (ADR-061).
 //
 //   node scripts/release/packages.mjs <tag> <owner/repo> <out dir>
 //
-// Writes `<out>/winget/<version>/*.yaml` (the three files a winget-pkgs submission holds)
-// and `<out>/homebrew/Casks/arbor.rb`, the cask the release workflow commits to `Casks/` of
-// this repository, which is its own Homebrew tap (ADR-057). Reads the release with `gh`, so it needs no download.
+// Writes `<out>/winget/<version>/*.yaml` (the three files a winget-pkgs submission holds).
+// Reads the release with `gh`, so it needs no download.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,8 +22,6 @@ const WINDOWS = [
   ["x64", (v) => `Arbor_${v}_x64-setup.exe`],
   ["arm64", (v) => `Arbor_${v}_arm64-setup.exe`],
 ];
-/** The macOS disk image, one for every Mac (ADR-059). */
-const MAC = (v) => `Arbor_${v}_universal.dmg`;
 
 function need(digests, name) {
   const d = digests[name];
@@ -84,46 +81,6 @@ export function wingetManifests({ version, repo, date, digests }) {
   };
 }
 
-/** The Homebrew cask, served from `Casks/` of the repository itself. */
-export function homebrewCask({ version, repo, digests }) {
-  if (!VERSION_RE.test(version) || version.includes("-"))
-    throw new Error(`the cask gets stable versions only, not ${version}`);
-  const sha256 = need(digests, MAC(version));
-  const [owner, name] = repo.split("/");
-  return `cask "arbor" do
-  version "${version}"
-  sha256 "${sha256}"
-
-  url "https://github.com/${repo}/releases/download/v#{version}/Arbor_#{version}_universal.dmg"
-  name "Arbor"
-  desc "Visual Git client"
-  homepage "https://${owner.toLowerCase()}.github.io/${name}/"
-
-  livecheck do
-    url :url
-    strategy :github_latest
-  end
-
-  auto_updates true
-  depends_on :macos
-
-  app "Arbor.app"
-
-  zap trash: [
-    "~/Library/Application Support/dev.arbor.desktop",
-    "~/Library/Caches/dev.arbor.desktop",
-    "~/Library/Preferences/dev.arbor.desktop.plist",
-    "~/Library/WebKit/dev.arbor.desktop",
-  ]
-
-  caveats <<~EOS
-    Arbor needs Git 2.40 or later: the Xcode Command Line Tools provide it
-    (xcode-select --install), or brew install git.
-  EOS
-end
-`;
-}
-
 /** File name to hex SHA-256, from `gh release view --json assets` output. */
 export function digestsFromAssets(assets) {
   return Object.fromEntries(
@@ -147,15 +104,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const version = tag.replace(/^v/, "");
   const digests = digestsFromAssets(release.assets);
   const date = release.publishedAt.slice(0, 10);
-  const files = {
-    ...Object.fromEntries(
-      Object.entries(wingetManifests({ version, repo, date, digests })).map(([f, c]) => [
-        join("winget", version, f),
-        c,
-      ]),
-    ),
-    [join("homebrew", "Casks", "arbor.rb")]: homebrewCask({ version, repo, digests }),
-  };
+  const files = Object.fromEntries(
+    Object.entries(wingetManifests({ version, repo, date, digests })).map(([f, c]) => [
+      join("winget", version, f),
+      c,
+    ]),
+  );
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(dirname(join(out, file)), { recursive: true });
     writeFileSync(join(out, file), content);

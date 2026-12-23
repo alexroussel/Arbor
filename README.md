@@ -42,8 +42,9 @@ Get the installer for your system from **[the download page](https://alexroussel
 On macOS, Homebrew can install it:
 
 ```sh
-brew tap alexroussel/arbor https://github.com/alexroussel/Arbor
-brew install --cask alexroussel/arbor/arbor
+brew tap alexroussel/tap
+brew trust alexroussel/tap # Homebrew 7 and later
+brew install --cask arbor
 ```
 
 winget and Flathub are not available yet. Installers may be

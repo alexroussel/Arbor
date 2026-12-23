@@ -53,14 +53,10 @@ subjects are written for users (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ## Package managers
 
-After a stable release is published, the **Package managers** job writes the manifests
+After a stable release is published, the **Package managers** job writes the winget manifests
 with `scripts/release/packages.mjs` (ADR-057) and keeps them as the `packages` artifact of
-the run:
-
-- **winget** (`AlexRoussel.Arbor`): the per-user installers of both processors, with Git
-  as a dependency.
-- **Homebrew**: the cask `arbor` with the universal disk image. The job commits it to `Casks/` on
-  `main`: the repository is its own tap, so there is no other repository to keep.
+the run. The package is `AlexRoussel.Arbor`: the per-user installers of both processors, with
+Git as a dependency.
 
 The winget pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs)
 is opened from a fork of it when the `PACKAGES_TOKEN` secret is set: a classic personal
@@ -68,13 +64,18 @@ access token with the `public_repo` scope (it forks winget-pkgs, pushes to the f
 opens the pull request), stored with `gh secret set PACKAGES_TOKEN`. winget reviews each
 pull request, usually within a few days.
 
+Homebrew needs nothing here: [alexroussel/homebrew-tap](https://github.com/alexroussel/homebrew-tap)
+holds the cask and looks for new releases every four hours (ADR-061). To publish one right
+away: `gh workflow run update.yml --repo alexroussel/homebrew-tap`.
+
 Users then install with:
 
 ```sh
 winget install AlexRoussel.Arbor
 
-brew tap alexroussel/arbor https://github.com/alexroussel/Arbor
-brew install --cask alexroussel/arbor/arbor
+brew tap alexroussel/tap
+brew trust alexroussel/tap # Homebrew 7 and later
+brew install --cask arbor
 ```
 
 To write the manifests of an existing release by hand:

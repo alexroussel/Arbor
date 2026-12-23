@@ -938,3 +938,15 @@ with. Signing format (`gpg.format`) is still taken from git's configuration.
   large, show anyway" screen was rejected: it adds a click and still freezes afterwards.
 - **Consequences**: staging, editing and searching work the same on these files. Above that
   size the word-level highlight may be missing, because its computation stops after a second.
+
+## ADR-061 — One Homebrew tap for all the apps
+
+- **Context**: this repository was its own Homebrew tap (ADR-057). With a second app doing the
+  same, each app repeated the cask workflow, and users had to tap a URL per app.
+- **Decision**: the cask lives in
+  [alexroussel/homebrew-tap](https://github.com/alexroussel/homebrew-tap), which looks for new
+  releases every four hours and updates it. The release workflow only handles winget and no
+  longer needs a Mac for it. `tap_migrations.json` stays here to send installs made from the
+  earlier tap to the new one.
+- **Consequences**: `brew tap alexroussel/tap` needs no URL and serves every app. A release
+  reaches Homebrew within a few hours instead of at once, and needs no token.
